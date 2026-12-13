@@ -36,7 +36,7 @@ jobs:
           output="$(mktemp)"
           trap 'rm -f "$output"' EXIT
           for attempt in 1 2; do
-            if ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest 2>&1 | tee "$output"; then
+            if ./gradlew --no-daemon spotlessCheck testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest 2>&1 | tee "$output"; then
               exit 0
             fi
             if [[ "$attempt" == 2 ]] || ! grep -q 'Received status code 429' "$output"; then

@@ -11,8 +11,7 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
         private var instance: CheckStore? = null
 
         @Synchronized
-        fun shared(context: Context): CheckStore =
-            instance ?: CheckStore(context.applicationContext).also { instance = it }
+        fun shared(context: Context): CheckStore = instance ?: CheckStore(context.applicationContext).also { instance = it }
     }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -33,7 +32,11 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
             put("at_ms", check.checkedAtMs)
             put("rssi_dbm", check.rssiDbm)
             put("long_range", if (check.longRange) 1 else 0)
-            check.fix?.let { put("lat", it.latitude); put("lon", it.longitude); put("accuracy", it.accuracyM) }
+            check.fix?.let {
+                put("lat", it.latitude)
+                put("lon", it.longitude)
+                put("accuracy", it.accuracyM)
+            }
         }
         val id = writableDatabase.insertOrThrow("checks", null, values)
         return check.copy(id = id)
@@ -47,25 +50,26 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
         }
     }
 
-    fun history(beforeId: Long?, limit: Int): List<Check> =
-        if (beforeId == null) query("ORDER BY id DESC LIMIT ?", arrayOf(limit.toString()))
-        else query("WHERE id < ? ORDER BY id DESC LIMIT ?", arrayOf(beforeId.toString(), limit.toString()))
+    fun history(beforeId: Long?, limit: Int): List<Check> = if (beforeId == null) {
+        query("ORDER BY id DESC LIMIT ?", arrayOf(limit.toString()))
+    } else {
+        query("WHERE id < ? ORDER BY id DESC LIMIT ?", arrayOf(beforeId.toString(), limit.toString()))
+    }
 
-    fun latestPins(limit: Int): List<Check> =
-        query("WHERE lat IS NOT NULL ORDER BY id DESC LIMIT ?", arrayOf(limit.toString()))
+    fun latestPins(limit: Int): List<Check> = query("WHERE lat IS NOT NULL ORDER BY id DESC LIMIT ?", arrayOf(limit.toString()))
 
     fun unpinnedCount(): Int = count("WHERE lat IS NULL")
 
     fun surveyCount(surveyId: Long): Int = count("WHERE survey = ?", arrayOf(surveyId.toString()))
 
-    private fun count(clause: String, args: Array<String>? = null): Int =
-        readableDatabase.rawQuery("SELECT COUNT(*) FROM checks $clause", args).use {
-            it.moveToFirst()
-            it.getInt(0)
-        }
+    private fun count(clause: String, args: Array<String>? = null): Int = readableDatabase.rawQuery("SELECT COUNT(*) FROM checks $clause", args).use {
+        it.moveToFirst()
+        it.getInt(0)
+    }
 
     private fun select(clause: String, args: Array<String>? = null): Cursor = readableDatabase.rawQuery(
-        "SELECT id, survey, result, at_ms, lat, lon, accuracy, rssi_dbm, long_range FROM checks $clause", args,
+        "SELECT id, survey, result, at_ms, lat, lon, accuracy, rssi_dbm, long_range FROM checks $clause",
+        args,
     )
 
     private fun query(clause: String, args: Array<String>? = null): List<Check> = select(clause, args).use { cursor ->
@@ -75,8 +79,12 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
     }
 
     private fun Cursor.readCheck() = Check(
-        getLong(0), getLong(1), Result.valueOf(getString(2)), getLong(3),
+        getLong(0),
+        getLong(1),
+        Result.valueOf(getString(2)),
+        getLong(3),
         if (isNull(4)) null else GpsFix(getDouble(4), getDouble(5), getFloat(6), 0),
-        if (isNull(7)) null else getInt(7), getInt(8) != 0,
+        if (isNull(7)) null else getInt(7),
+        getInt(8) != 0,
     )
 }

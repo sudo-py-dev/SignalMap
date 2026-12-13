@@ -3,12 +3,12 @@ package dev.sudopy.signalmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import org.junit.Rule
@@ -18,6 +18,7 @@ class CheckSheetTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
     @Test fun shippedMenuHasNoDemoMode() {
+        waitForSurvey()
         rule.onNodeWithText(rule.activity.getString(R.string.location_later)).fetchSemanticsNodeOrNullForTest()?.let {
             rule.onNodeWithText(rule.activity.getString(R.string.location_later)).performClick()
         }
@@ -26,10 +27,14 @@ class CheckSheetTest {
         rule.onNodeWithText("Sample checks").assertDoesNotExist()
     }
 
-    private fun androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNodeOrNullForTest() =
-        try { fetchSemanticsNode() } catch (_: AssertionError) { null }
+    private fun androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNodeOrNullForTest() = try {
+        fetchSemanticsNode()
+    } catch (_: AssertionError) {
+        null
+    }
 
     @Test fun shortRangeIsDefaultAndLongRangeDoesNotRequireRssi() {
+        waitForSurvey()
         val later = rule.onNodeWithText(rule.activity.getString(R.string.location_later))
         if (later.fetchSemanticsNodeOrNullForTest() != null) later.performClick()
         rule.waitUntil(10_000L) { rule.onAllNodes(hasTestTag("log-check") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
@@ -41,5 +46,11 @@ class CheckSheetTest {
         rule.onNodeWithTag("GOOD").assertIsEnabled()
         rule.onNodeWithTag("optional-rssi").performTextInput("bogus")
         rule.onNodeWithTag("GOOD").assertIsNotEnabled()
+    }
+
+    private fun waitForSurvey() {
+        rule.waitUntil(10_000L) {
+            rule.onAllNodes(hasTestTag("log-check")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
     }
 }

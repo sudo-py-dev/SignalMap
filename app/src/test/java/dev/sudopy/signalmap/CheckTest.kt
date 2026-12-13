@@ -1,9 +1,9 @@
 package dev.sudopy.signalmap
 
-import org.junit.Assert.*
-import org.junit.Test
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
 
 class CheckTest {
     private val base = GpsFix(32.1, 34.7, 8f, 10_000L)
@@ -32,10 +32,12 @@ class CheckTest {
     }
 
     @Test fun plotUsesShortCrossingAcrossTheDateLine() {
-        val points = projectChecks(listOf(
-            Check(1, 1, Result.GOOD, 0, base.copy(longitude = 179.9)),
-            Check(2, 1, Result.WEAK, 0, base.copy(longitude = -179.9)),
-        ))
+        val points = projectChecks(
+            listOf(
+                Check(1, 1, Result.GOOD, 0, base.copy(longitude = 179.9)),
+                Check(2, 1, Result.WEAK, 0, base.copy(longitude = -179.9)),
+            ),
+        )
         assertTrue(points[0].x < points[1].x)
     }
 

@@ -62,8 +62,10 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
             try {
                 withContext(Dispatchers.IO) {
                     InitialSurvey(
-                        store.history(null, HISTORY_PAGE), store.latestPins(MAP_LIMIT + 1),
-                        store.unpinnedCount(), restoredSession?.let(store::surveyCount) ?: 0,
+                        store.history(null, HISTORY_PAGE),
+                        store.latestPins(MAP_LIMIT + 1),
+                        store.unpinnedCount(),
+                        restoredSession?.let(store::surveyCount) ?: 0,
                     )
                 }.let { initial ->
                     historyRows.addAll(initial.history)
@@ -163,9 +165,8 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
     }
 }
 
-internal fun hasPreciseLocation(context: Context): Boolean =
-    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
-        PackageManager.PERMISSION_GRANTED
+internal fun hasPreciseLocation(context: Context): Boolean = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+    PackageManager.PERMISSION_GRANTED
 
 internal suspend fun findUsableLocation(context: Context, tap: Long): GpsFix? {
     val manager = context.getSystemService(LocationManager::class.java)
@@ -175,11 +176,14 @@ internal suspend fun findUsableLocation(context: Context, tap: Long): GpsFix? {
             callbackFlow {
                 val listener = object : LocationListenerCompat {
                     override fun onLocationChanged(location: Location) {
-                        trySend(GpsFix(
-                            location.latitude, location.longitude,
-                            if (location.hasAccuracy()) location.accuracy else -1f,
-                            location.elapsedRealtimeNanos / 1_000_000,
-                        ))
+                        trySend(
+                            GpsFix(
+                                location.latitude,
+                                location.longitude,
+                                if (location.hasAccuracy()) location.accuracy else -1f,
+                                location.elapsedRealtimeNanos / 1_000_000,
+                            ),
+                        )
                     }
 
                     override fun onProviderDisabled(provider: String) {
