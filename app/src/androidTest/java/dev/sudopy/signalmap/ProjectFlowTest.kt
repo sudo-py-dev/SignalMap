@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -45,7 +46,7 @@ class ProjectFlowTest {
                 rule.onNodeWithTag("project-picker").performClick()
                 rule.onNodeWithTag("project-new").performClick()
                 rule.onNodeWithTag("project-name").performTextInput(name)
-                rule.onNodeWithTag("project-create").performClick()
+                rule.onNodeWithTag("project-create").performScrollTo().performClick()
                 waitFor(context.getString(R.string.no_checks))
                 rule.onNodeWithText(reading).assertDoesNotExist()
                 rule.onNodeWithTag("project-picker").assert(hasText(name))
