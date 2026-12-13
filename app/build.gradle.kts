@@ -64,6 +64,34 @@ android {
     lint { warningsAsErrors = false }
 }
 
+// These host-only configurations are registered by AGP's Unified Test Platform.
+val testToolConfigurations = listOf(
+    "unified-test-platform-core",
+    "unified-test-platform-android-test-plugin-host-emulator-control",
+)
+val testToolNettyVersion = "4.1.137.Final"
+configurations.configureEach {
+    if (name in testToolConfigurations) {
+        withDependencies {
+            add(project.dependencies.enforcedPlatform("io.netty:netty-bom:$testToolNettyVersion"))
+        }
+    }
+}
+
+tasks.register("verifyTestToolNetty") {
+    doLast {
+        testToolConfigurations.forEach { configurationName ->
+            val modules = configurations.getByName(configurationName).incoming.resolutionResult.allComponents
+                .mapNotNull { it.moduleVersion }
+                .filter { it.group == "io.netty" && it.name != "netty-bom" }
+            check(modules.any { it.name == "netty-handler" } && modules.all { it.version == testToolNettyVersion }) {
+                "$configurationName did not resolve the expected Netty runtime: $modules"
+            }
+            logger.lifecycle("$configurationName uses Netty $testToolNettyVersion")
+        }
+    }
+}
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
     implementation("androidx.activity:activity-compose:1.9.0")
