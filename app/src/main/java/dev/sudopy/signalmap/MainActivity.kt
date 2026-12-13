@@ -858,11 +858,9 @@ class MainActivity : AppCompatActivity() {
                 retry++
             })
             if (locationNotice != 0) {
-                LaunchedEffect(recenterRequest, pendingRecenterFix) {
-                    if (!pendingRecenterFix) {
-                        delay(5_000)
-                        locationNotice = 0
-                    }
+                LaunchedEffect(recenterRequest, locationNotice) {
+                    delay(if (locationNotice == R.string.osm_location_centering) 1_200L else 2_500L)
+                    locationNotice = 0
                 }
                 GlassPanel(Modifier.align(Alignment.TopCenter).padding(top = Dimens.primaryControl + Dimens.spaceL), overContent = true) {
                     Text(stringResource(locationNotice), Modifier.padding(Dimens.spaceM).semantics { liveRegion = LiveRegionMode.Polite })

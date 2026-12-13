@@ -83,45 +83,45 @@ internal val GlassActionShape = CircleShape
 private val GlassSheetShape = RoundedCornerShape(topStart = SignalMapDimensions.spaceXxl, topEnd = SignalMapDimensions.spaceXxl)
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF0066BA),
+    primary = Color(0xFF242528),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFCDEBFF),
-    onPrimaryContainer = Color(0xFF003D66),
-    secondaryContainer = Color(0xFFD4EEFF),
-    onSecondaryContainer = Color(0xFF003D66),
-    tertiary = Color(0xFF006E80),
-    surface = Color(0xFFF5FBFF),
-    onSurface = Color(0xFF092337),
-    onSurfaceVariant = Color(0xFF354E62),
-    surfaceContainer = Color(0xFFEAF6FF),
-    surfaceContainerHigh = Color(0xFFD4E9F9),
-    background = Color(0xFFE8F1FD),
-    outline = Color(0xFF627D90),
+    primaryContainer = Color(0xFFD3D5D8),
+    onPrimaryContainer = Color(0xFF17181A),
+    secondaryContainer = Color(0xFFE0E1E4),
+    onSecondaryContainer = Color(0xFF17181A),
+    tertiary = Color(0xFF3E4349),
+    surface = Color(0xFFF8F8F9),
+    onSurface = Color(0xFF17181B),
+    onSurfaceVariant = Color(0xFF46484F),
+    surfaceContainer = Color(0xFFEFEFF1),
+    surfaceContainerHigh = Color(0xFFDFE0E3),
+    background = Color(0xFFECEDEF),
+    outline = Color(0xFF73767B),
     error = Color(0xFF9D2937),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF67D9FF),
-    onPrimary = Color(0xFF002B41),
-    primaryContainer = Color(0xFF114C68),
-    onPrimaryContainer = Color(0xFFDFF6FF),
-    secondaryContainer = Color(0xFF214562),
-    onSecondaryContainer = Color(0xFFCDF1FF),
-    tertiary = Color(0xFF72E6DA),
-    surface = Color(0xFF112438),
-    onSurface = Color(0xFFF4FAFF),
-    onSurfaceVariant = Color(0xFFD0E2F2),
-    surfaceContainer = Color(0xFF162D42),
-    surfaceContainerHigh = Color(0xFF25425D),
-    background = Color(0xFF071423),
-    outline = Color(0xFF91A9C1),
+    primary = Color(0xFFF2F2F4),
+    onPrimary = Color(0xFF17181A),
+    primaryContainer = Color(0xFF44464B),
+    onPrimaryContainer = Color(0xFFF9F9FA),
+    secondaryContainer = Color(0xFF393A3E),
+    onSecondaryContainer = Color(0xFFECECEF),
+    tertiary = Color(0xFFDADCE0),
+    surface = Color(0xFF202124),
+    onSurface = Color(0xFFF7F7F8),
+    onSurfaceVariant = Color(0xFFD3D4D7),
+    surfaceContainer = Color(0xFF27282B),
+    surfaceContainerHigh = Color(0xFF3B3C40),
+    background = Color(0xFF121315),
+    outline = Color(0xFF97999D),
     error = Color(0xFFF3A7AF),
 )
 
 private data class GlassFinish(val highlight: Color, val tint: Color, val edge: Color, val overlay: Color)
 
-private val LightFinish = GlassFinish(Color(0xA6FFFFFF), Color(0x35DBF4FF), Color(0xDCFFFFFF), Color(0xD5F2FAFF))
-private val DarkFinish = GlassFinish(Color(0x223FAAFF), Color(0x07142D45), Color(0x509FDCFF), Color(0xE0091C30))
+private val LightFinish = GlassFinish(Color(0x86FFFFFF), Color(0x2ADADBDD), Color(0xF5FFFFFF), Color(0xCFF9F9FA))
+private val DarkFinish = GlassFinish(Color(0x22FFFFFF), Color(0x06000000), Color(0x62FFFFFF), Color(0xC9232427))
 private val LocalGlassFinish = staticCompositionLocalOf { LightFinish }
 private val SurveyTypography = Typography().let {
     it.copy(titleLarge = it.titleLarge.copy(fontWeight = FontWeight.SemiBold))
@@ -130,8 +130,8 @@ private val SurveyTypography = Typography().let {
 @Composable
 internal fun SignalMapTheme(dark: Boolean, content: @Composable () -> Unit) {
     val colors = if (dark) DarkColors else LightColors
-    val glow = if (dark) Color(0xFF164663) else Color(0xFFADF0FF)
-    val lowerGlow = if (dark) Color(0xFF1A3157) else Color(0xFFC7D5FF)
+    val glow = if (dark) Color(0xFF3A3B3E) else Color(0xFFFFFFFF)
+    val lowerGlow = if (dark) Color(0xFF24252A) else Color(0xFFD6D8DC)
     MaterialTheme(colorScheme = colors, typography = SurveyTypography) {
         CompositionLocalProvider(
             LocalGlassFinish provides if (dark) DarkFinish else LightFinish,
@@ -167,14 +167,16 @@ internal fun GlassPanel(
     content: @Composable () -> Unit,
 ) {
     val finish = LocalGlassFinish.current
-    val sheen = remember(finish) { Brush.linearGradient(listOf(finish.highlight, finish.tint)) }
+    val sheen = remember(finish) {
+        Brush.linearGradient(0f to finish.highlight, 0.45f to finish.tint, 1f to finish.highlight.copy(alpha = 0.09f))
+    }
     Surface(
         modifier = modifier,
         shape = shape,
         color = if (overContent) finish.overlay else Color.Transparent,
-        shadowElevation = if (overContent) 6.dp else 0.dp,
+        shadowElevation = if (overContent) 4.dp else 0.dp,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, Brush.linearGradient(listOf(finish.edge, finish.edge.copy(alpha = 0.09f), finish.edge))),
+        border = BorderStroke(1.dp, Brush.linearGradient(listOf(finish.edge, finish.edge.copy(alpha = 0.08f), finish.edge.copy(alpha = 0.38f)))),
     ) {
         Box(Modifier.background(sheen)) {
             content()

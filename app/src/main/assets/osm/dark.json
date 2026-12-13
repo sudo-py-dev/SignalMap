@@ -13,7 +13,7 @@
       "id": "background",
       "type": "background",
       "paint": {
-        "background-color": "#1B2734"
+        "background-color": "#222326"
       }
     },
     {
@@ -22,7 +22,7 @@
       "source": "osm",
       "source-layer": "landuse",
       "paint": {
-        "fill-color": "#203D38",
+        "fill-color": "#2D3833",
         "fill-opacity": 0.75
       },
       "minzoom": 7
@@ -33,7 +33,7 @@
       "source": "osm",
       "source-layer": "water",
       "paint": {
-        "fill-color": "#172D49"
+        "fill-color": "#242E38"
       },
       "filter": [
         "==",
@@ -49,8 +49,8 @@
       "source": "osm",
       "source-layer": "buildings",
       "paint": {
-        "fill-color": "#344456",
-        "fill-outline-color": "#4D5C69"
+        "fill-color": "#34363A",
+        "fill-outline-color": "#494B50"
       },
       "minzoom": 14
     },
@@ -60,7 +60,7 @@
       "source": "osm",
       "source-layer": "roads",
       "paint": {
-        "line-color": "#4D5C69",
+        "line-color": "#494B50",
         "line-width": [
           "interpolate",
           [
@@ -90,7 +90,7 @@
       "source": "osm",
       "source-layer": "roads",
       "paint": {
-        "line-color": "#617384",
+        "line-color": "#66696E",
         "line-width": [
           "interpolate",
           [
@@ -120,7 +120,7 @@
       "source": "osm",
       "source-layer": "roads",
       "paint": {
-        "line-color": "#8491A3",
+        "line-color": "#96999F",
         "line-width": [
           "interpolate",
           [
