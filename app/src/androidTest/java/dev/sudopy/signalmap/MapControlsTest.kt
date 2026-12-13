@@ -1,6 +1,7 @@
 package dev.sudopy.signalmap
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -22,14 +23,15 @@ class MapControlsTest {
         var taps = 0
         rule.setContent {
             SignalMapTheme(dark = true) {
-                Box(Modifier.fillMaxSize().testTag("test-map")) {
-                    OfflineMapsButton(onOpen = { taps++ })
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f).testTag("test-map"))
+                    OfflineMapsBar(onOpen = { taps++ })
                 }
             }
         }
         val map = rule.onNodeWithTag("test-map").fetchSemanticsNode().boundsInRoot
         val button = rule.onNodeWithTag("offline-maps")
-        assertTrue(button.fetchSemanticsNode().boundsInRoot.top > map.center.y)
+        assertTrue(button.fetchSemanticsNode().boundsInRoot.top >= map.bottom)
         button.performTouchInput { click(center) }
         rule.runOnIdle { assertEquals(1, taps) }
     }
