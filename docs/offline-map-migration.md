@@ -13,3 +13,9 @@ Use the Settings default when opening a live map. A picker on the live map chang
 - MapLibre local archives: https://github.com/maplibre/maplibre-native/blob/main/platform/android/docs/data/PMTiles.md
 - Protomaps schema: https://docs.protomaps.com/basemaps/layers
 - OpenStreetMap attribution: https://osmfoundation.org/wiki/Licence/Attribution_Guidelines
+
+## Regional pack delivery
+
+Offer Northern Israel first in a curated catalog, followed by individually installed regions. Use versioned public GitHub Release assets with a pinned SHA-256 and exact byte length, and display size and descriptive coverage before the user taps Download. With no published asset, do not show a download that will fail. Do not send survey coordinates, current GPS or viewport to select/download a region.
+
+The download verifier allows only this project's map-data release URLs and GitHub's asset redirects. Stream into internal storage, verify PMTiles v3 header, pinned byte length and SHA-256, then atomically replace the active file. Keep any previous valid file on error and leave surveys in the separate local database. The catalog may avoid package-size growth and can list packs for Central/coastal, Jerusalem area, South/Negev, and Eilat/Arava once coverage and assets are verified. Packs are geographically bounded, and region selection is not arbitrary viewport download.
