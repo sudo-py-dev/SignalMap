@@ -8,4 +8,4 @@ indent_style = space
 indent_size = 4
 ktlint_code_style = intellij_idea
 ktlint_function_naming_ignore_when_annotated_with = Composable
-ij_kotlin_packages_to_use_import_on_demand = androidx.compose.foundation.layout.*,androidx.compose.material3.*,androidx.compose.runtime.*,androidx.compose.ui.semantics.*,com.google.maps.android.compose.*,org.junit.Assert.*
+ij_kotlin_packages_to_use_import_on_demand = androidx.compose.foundation.layout.*,androidx.compose.material3.*,androidx.compose.runtime.*,androidx.compose.ui.semantics.*,org.junit.Assert.*

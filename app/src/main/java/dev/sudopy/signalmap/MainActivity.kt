@@ -169,8 +169,14 @@ class MainActivity : AppCompatActivity() {
                 if (settings) {
                     SettingsScreen(
                         defaultMapLayer = MapLayer.fromId(preferences.getString("map-layer", null)),
-                        onMapLayer = { mapLayer = it; preferences.edit().putString("map-layer", it.id).apply() },
-                        onMapPacks = { settings = false; packSheet = true },
+                        onMapLayer = {
+                            mapLayer = it
+                            preferences.edit().putString("map-layer", it.id).apply()
+                        },
+                        onMapPacks = {
+                            settings = false
+                            packSheet = true
+                        },
                         theme = theme,
                         language = LanguageChoice.current(),
                         onBack = { settings = false },
@@ -481,7 +487,12 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        if (packSheet) MapPacksSheet(mapPackDirectory, onDismiss = { packSheet = false }, onInstalled = { mapArchive = it; packSheet = false })
+        if (packSheet) {
+            MapPacksSheet(mapPackDirectory, onDismiss = { packSheet = false }, onInstalled = {
+                mapArchive = it
+                packSheet = false
+            })
+        }
         if (showLocationIntro) LocationIntro()
         if (projectPickerOpen) ProjectSheet(survey, onDismiss = { projectPickerOpen = false })
         if (options) CheckSheet()
@@ -714,15 +725,25 @@ class MainActivity : AppCompatActivity() {
                 onPan = { following = false },
                 onPick = { latitude, longitude ->
                     if (!survey.busy && !survey.surveyStopped && survey.ready) {
-                        mapPoint(latitude, longitude)?.let { view.signalHaptic(); pickedPoint = it; following = false }
+                        mapPoint(latitude, longitude)?.let {
+                            view.signalHaptic()
+                            pickedPoint = it
+                            following = false
+                        }
                     }
                 },
-                onLoaded = { loaded = it; if (it) timedOut = false },
+                onLoaded = {
+                    loaded = it
+                    if (it) timedOut = false
+                },
                 modifier = Modifier.fillMaxSize().padding(insets),
             )
         }
         Box(Modifier.fillMaxSize().padding(insets)) {
-            MapOverlays(pinned.size, unpinned, loaded, timedOut, onRetry = { timedOut = false; retry++ })
+            MapOverlays(pinned.size, unpinned, loaded, timedOut, onRetry = {
+                timedOut = false
+                retry++
+            })
             if (archive == null) {
                 GlassPanel(Modifier.align(Alignment.Center).padding(Dimens.spaceL)) {
                     Column(Modifier.padding(Dimens.spaceM)) {
@@ -735,9 +756,15 @@ class MainActivity : AppCompatActivity() {
                 TextButton(onClick = { layerPicker = true }) { Text(stringResource(mapLayer.label)) }
                 DropdownMenu(layerPicker, onDismissRequest = { layerPicker = false }) {
                     MapLayer.entries.forEach { layer ->
-                        DropdownMenuItem(text = { Text(stringResource(layer.label)) }, onClick = { mapLayer = layer; layerPicker = false })
+                        DropdownMenuItem(text = { Text(stringResource(layer.label)) }, onClick = {
+                            mapLayer = layer
+                            layerPicker = false
+                        })
                     }
-                    DropdownMenuItem(text = { Text(stringResource(R.string.osm_download_area)) }, onClick = { packSheet = true; layerPicker = false })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.osm_download_area)) }, onClick = {
+                        packSheet = true
+                        layerPicker = false
+                    })
                 }
             }
         }
@@ -785,6 +812,4 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
-
-
 }

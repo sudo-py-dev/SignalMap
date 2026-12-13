@@ -36,10 +36,13 @@ internal fun offlineStyle(context: Context, layer: MapLayer, file: File?): Strin
         val land = background.getJSONObject("paint").getString("background-color")
         background.getJSONObject("paint").put("background-color", water)
         style.put("sources", JSONObject().put("world", JSONObject().put("type", "geojson").put("data", "asset://osm/world-overview.geojson")))
-        style.put("layers", org.json.JSONArray().put(background).put(
-            JSONObject().put("id", "world-land").put("type", "fill").put("source", "world")
-                .put("paint", JSONObject().put("fill-color", land)),
-        ))
+        style.put(
+            "layers",
+            org.json.JSONArray().put(background).put(
+                JSONObject().put("id", "world-land").put("type", "fill").put("source", "world")
+                    .put("paint", JSONObject().put("fill-color", land)),
+            ),
+        )
         return style.toString()
     }
     style.getJSONObject("sources").getJSONObject("osm").put("url", "pmtiles://${file.toURI().toASCIIString().replaceFirst("file:/", "file:///")}")
@@ -65,7 +68,10 @@ internal fun OfflineFieldMap(
     val latestPan by rememberUpdatedState(onPan)
     val latestPick by rememberUpdatedState(onPick)
     val latestLoaded by rememberUpdatedState(onLoaded)
-    val view = remember(context) { MapLibre.getInstance(context.applicationContext); MapView(context) }
+    val view = remember(context) {
+        MapLibre.getInstance(context.applicationContext)
+        MapView(context)
+    }
     var map by remember(view) { mutableStateOf<MapLibreMap?>(null) }
     var tilesReady by remember(view, archive, layer) { mutableStateOf(false) }
     DisposableEffect(view, lifecycle) {
@@ -78,7 +84,10 @@ internal fun OfflineFieldMap(
             instance.addOnCameraMoveStartedListener { reason ->
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) latestPan()
             }
-            instance.addOnMapClickListener { point -> latestPick(point.latitude, point.longitude); true }
+            instance.addOnMapClickListener { point ->
+                latestPick(point.latitude, point.longitude)
+                true
+            }
             map = instance
         }
         val observer = LifecycleEventObserver { _, event ->
@@ -118,18 +127,22 @@ internal fun OfflineFieldMap(
     LaunchedEffect(map, tilesReady, pinned, picked, live) {
         val instance = map?.takeIf { tilesReady } ?: return@LaunchedEffect
         instance.clear()
-        pinned.forEach { check -> check.fix?.let { fix ->
-            instance.addMarker(MarkerOptions().position(LatLng(fix.latitude, fix.longitude)).title(context.getString(check.result.label)))
-        } }
+        pinned.forEach { check ->
+            check.fix?.let { fix ->
+                instance.addMarker(MarkerOptions().position(LatLng(fix.latitude, fix.longitude)).title(context.getString(check.result.label)))
+            }
+        }
         picked?.let { instance.addMarker(MarkerOptions().position(LatLng(it.latitude, it.longitude)).title(context.getString(R.string.map_point_picked))) }
         live?.let { instance.addMarker(MarkerOptions().position(LatLng(it.latitude, it.longitude)).title(context.getString(R.string.map_recenter))) }
     }
     LaunchedEffect(map, tilesReady, following, live) {
         val fix = live?.takeIf { following && tilesReady && archive != null } ?: return@LaunchedEffect
         val target = LatLng(fix.latitude, fix.longitude)
-        map?.let { if (it.cameraPosition.target?.distanceTo(target)?.let { distance -> distance >= 8 } != false) {
-            it.animateCamera(CameraUpdateFactory.newLatLngZoom(target, maxOf(it.cameraPosition.zoom, 15.0)), 400)
-        } }
+        map?.let {
+            if (it.cameraPosition.target?.distanceTo(target)?.let { distance -> distance >= 8 } != false) {
+                it.animateCamera(CameraUpdateFactory.newLatLngZoom(target, maxOf(it.cameraPosition.zoom, 15.0)), 400)
+            }
+        }
     }
     Box(modifier) {
         AndroidView(factory = { view }, modifier = Modifier.fillMaxSize().testTag(if (tilesReady) "map-tiles-ready" else "map-tiles-loading"))

@@ -31,6 +31,7 @@ internal fun downloadOfflineMapPack(directory: File, entry: MapPackDownload): Fi
                     check(length < 0 || length == entry.pack.sizeBytes) { "Unexpected map pack response size" }
                     return installOfflineMapPack(directory, entry.pack, connection.inputStream)
                 }
+
                 HttpURLConnection.HTTP_MOVED_PERM,
                 HttpURLConnection.HTTP_MOVED_TEMP,
                 303,
@@ -41,6 +42,7 @@ internal fun downloadOfflineMapPack(directory: File, entry: MapPackDownload): Fi
                     check(next.isOfficialMapAsset() || next.isGitHubAssetHost()) { "Unexpected map pack redirect" }
                     url = next
                 }
+
                 else -> error("Map pack download failed (${connection.responseCode})")
             }
         } finally {

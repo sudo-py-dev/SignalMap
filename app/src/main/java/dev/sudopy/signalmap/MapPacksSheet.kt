@@ -46,9 +46,11 @@ internal fun MapPacksSheet(directory: File, onDismiss: () -> Unit, onInstalled: 
         }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) start {
-            val source = checkNotNull(context.contentResolver.openInputStream(uri))
-            installOfflineMapPack(directory, NorthernIsraelPack, source)
+        if (uri != null) {
+            start {
+                val source = checkNotNull(context.contentResolver.openInputStream(uri))
+                installOfflineMapPack(directory, NorthernIsraelPack, source)
+            }
         }
     }
     GlassSheet(onDismiss = { if (!busy) onDismiss() }) {
