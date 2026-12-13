@@ -1,18 +1,24 @@
 package dev.sudopy.signalmap
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -30,8 +37,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
 @Composable
@@ -45,87 +54,153 @@ internal fun ProjectSheet(survey: SurveyModel, onDismiss: () -> Unit) {
     val view = LocalView.current
     val working = survey.changingProject
     val validName = projectName(name) != null
+    val projects = remember(survey.projects, survey.project.id) {
+        survey.projects.sortedBy { it.id != survey.project.id }
+    }
+    val leaveForm = {
+        creating = false
+        survey.clearProjectError()
+    }
+    val create = {
+        if (validName && !working) {
+            view.signalHaptic()
+            survey.createProject(name)
+        }
+    }
     LaunchedEffect(survey.project.id) {
         if (survey.project.id != openedFrom) onDismiss()
     }
-    GlassSheet(onDismiss = { if (!working) onDismiss() }) {
-        Column(
-            Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(Dimens.spaceL),
+    GlassSheet(
+        onDismiss = { if (!working) onDismiss() },
+        expandOnOpen = true,
+    ) {
+        BackHandler(enabled = creating && !working, onBack = leaveForm)
+        LazyColumn(
+            Modifier.fillMaxWidth().imePadding().selectableGroup(),
+            contentPadding = PaddingValues(start = Dimens.spaceL, end = Dimens.spaceL, bottom = Dimens.spaceXl),
             verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
         ) {
-            Text(
-                stringResource(if (creating) R.string.project_new else R.string.projects),
-                style = MaterialTheme.typography.titleLarge,
-            )
-            if (creating) {
-                GlassField(
-                    value = name,
-                    onValueChange = {
-                        if (it.length <= PROJECT_NAME_LIMIT + 1) name = it
-                        survey.clearProjectError()
-                    },
-                    enabled = !working,
-                    label = { Text(stringResource(R.string.project_name)) },
-                    supportingText = {
-                        if (name.isNotEmpty() && !validName) Text(stringResource(R.string.project_name_error, PROJECT_NAME_LIMIT))
-                    },
-                    isError = name.isNotEmpty() && !validName,
-                    modifier = Modifier.fillMaxWidth().testTag("project-name"),
-                )
-                GlassAction(
-                    onClick = {
-                        view.signalHaptic()
-                        survey.createProject(name)
-                    },
-                    enabled = !working && validName,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.primaryControl).testTag("project-create"),
-                ) { Text(stringResource(R.string.project_create)) }
-                GlassTextAction(onClick = {
-                    view.signalHaptic()
-                    creating = false
-                    survey.clearProjectError()
-                }, enabled = !working) { Text(stringResource(R.string.cancel)) }
-            } else {
-                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
-                    survey.projects.forEach { candidate ->
-                        val selected = candidate.id == survey.project.id
-                        GlassPanel(Modifier.fillMaxWidth(), GlassControlShape) {
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget)
-                                    .selectable(selected, enabled = !working, role = Role.RadioButton) {
-                                        view.signalHaptic()
-                                        if (selected) onDismiss() else survey.selectProject(candidate)
-                                    }.padding(horizontal = Dimens.spaceM),
-                                horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                GlassChoiceMark(selected)
-                                Text(candidate.label())
-                            }
+            item {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (creating) {
+                        GlassIconButton(onClick = leaveForm, enabled = !working) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back))
                         }
                     }
+                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
+                        Text(
+                            stringResource(if (creating) R.string.project_new else R.string.projects),
+                            Modifier.semantics { heading() },
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                        Text(
+                            stringResource(
+                                when {
+                                    creating -> R.string.project_new_hint
+                                    survey.session != null -> R.string.project_switch_hint
+                                    else -> R.string.project_picker_hint
+                                },
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
-                GlassAction(
-                    onClick = {
+            }
+            if (creating) {
+                item {
+                    GlassField(
+                        value = name,
+                        onValueChange = {
+                            if (it.length <= PROJECT_NAME_LIMIT + 1) name = it
+                            survey.clearProjectError()
+                        },
+                        enabled = !working,
+                        label = { Text(stringResource(R.string.project_name)) },
+                        supportingText = {
+                            if (name.isNotEmpty() && !validName) {
+                                Text(
+                                    stringResource(R.string.project_name_error, PROJECT_NAME_LIMIT),
+                                )
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { create() }),
+                        isError = name.isNotEmpty() && !validName,
+                        modifier = Modifier.fillMaxWidth().testTag("project-name"),
+                    )
+                }
+                item {
+                    GlassAction(
+                        onClick = create,
+                        enabled = !working && validName,
+                        modifier = Modifier.fillMaxWidth().testTag("project-create"),
+                    ) { Text(stringResource(R.string.project_create)) }
+                }
+            } else {
+                item {
+                    GlassAction(
+                        onClick = {
+                            view.signalHaptic()
+                            survey.clearProjectError()
+                            creating = true
+                        },
+                        enabled = !working,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Outlined.CreateNewFolder, null, Modifier.padding(end = Dimens.spaceS))
+                        Text(stringResource(R.string.project_new))
+                    }
+                }
+                items(projects, key = SurveyProject::id) { candidate ->
+                    val selected = candidate.id == survey.project.id
+                    ProjectRow(candidate, selected, enabled = !working) {
                         view.signalHaptic()
-                        survey.clearProjectError()
-                        creating = true
-                    },
-                    enabled = !working,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.primaryControl),
-                ) {
-                    Icon(Icons.Outlined.CreateNewFolder, null, Modifier.padding(end = Dimens.spaceS))
-                    Text(stringResource(R.string.project_new))
+                        if (selected) onDismiss() else survey.selectProject(candidate)
+                    }
                 }
             }
-            if (working) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
-            if (survey.projectError != 0) {
-                Text(
-                    stringResource(survey.projectError),
-                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    color = MaterialTheme.colorScheme.error,
-                )
+            if (working) {
+                item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator() } }
             }
+            if (survey.projectError != 0) {
+                item {
+                    Text(
+                        stringResource(survey.projectError),
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProjectRow(project: SurveyProject, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    GlassPanel(Modifier.fillMaxWidth(), GlassControlShape) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = Dimens.primaryControl)
+                .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+                .padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.Place, null)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
+                Text(project.label(), style = MaterialTheme.typography.titleMedium)
+                if (selected) {
+                    Text(
+                        stringResource(R.string.project_active),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+            GlassChoiceMark(selected)
         }
     }
 }

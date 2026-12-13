@@ -4,6 +4,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -37,6 +38,9 @@ class ProjectFlowTest {
                 if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) {
                     rule.onNodeWithText(later).performClick()
                 }
+                if (BuildConfig.HAS_MAPS_KEY) {
+                    rule.onNodeWithContentDescription(context.getString(R.string.saved_checks)).performClick()
+                }
                 val reading = context.getString(R.string.rssi_value, -117)
                 rule.onNodeWithText(reading).assertExists()
                 rule.onNodeWithTag("project-picker").performClick()
@@ -46,7 +50,8 @@ class ProjectFlowTest {
                 waitFor(context.getString(R.string.no_checks))
                 rule.onNodeWithText(reading).assertDoesNotExist()
                 rule.onNodeWithTag("project-picker").performClick()
-                rule.onNodeWithText(context.getString(R.string.default_project)).performClick()
+                rule.onNodeWithText(context.getString(R.string.project_active)).assertExists()
+                rule.onNodeWithText(context.getString(R.string.default_project), substring = true).performClick()
                 waitFor(reading)
             }
         } finally {

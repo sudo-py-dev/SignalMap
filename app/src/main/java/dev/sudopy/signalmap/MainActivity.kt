@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
@@ -324,13 +325,19 @@ class MainActivity : AppCompatActivity() {
                                 horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                                Icon(
+                                    Icons.Outlined.Place,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(Dimens.inlineProgress),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                                 Text(
                                     survey.project.label(),
                                     Modifier.weight(1f, fill = false),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.bodyMedium,
                                 )
                                 Icon(Icons.Outlined.ArrowDropDown, null, Modifier.size(Dimens.inlineProgress))
                             }

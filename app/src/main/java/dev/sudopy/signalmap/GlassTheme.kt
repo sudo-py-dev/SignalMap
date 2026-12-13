@@ -30,6 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -198,9 +199,14 @@ internal fun GlassIconButton(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun GlassSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun GlassSheet(
+    onDismiss: () -> Unit,
+    expandOnOpen: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = expandOnOpen),
         shape = GlassSheetShape,
         containerColor = LocalGlassFinish.current.overlay,
         contentColor = MaterialTheme.colorScheme.onSurface,
