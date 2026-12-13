@@ -189,7 +189,7 @@ tasks.register("verifyAndroidBuildHelpers") {
         val shared = mapOf("commons-lang3" to "3.22.0", "httpclient" to "4.5.14")
         val listenerCrypto = setOf("bcprov-jdk18on", "bcpkix-jdk18on", "bcutil-jdk18on")
             .associateWith { "1.87" }
-        val scoped = mapOf(host to shared + mapOf("jose4j" to "0.9.6", "jdom2" to "2.0.6.1"), listener to shared + listenerCrypto)
+        val scoped = mapOf(host to shared + mapOf("jose4j" to "0.9.7", "jdom2" to "2.0.6.1"), listener to shared + listenerCrypto)
         scoped.forEach { (configuration, expected) ->
             val selected = configuration.incoming.resolutionResult.allComponents
                 .mapNotNull { it.moduleVersion }
