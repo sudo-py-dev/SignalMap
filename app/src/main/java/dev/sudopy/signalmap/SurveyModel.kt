@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
+import android.database.sqlite.SQLiteConstraintException
 import android.graphics.Bitmap
 import android.location.Location
 import android.location.LocationManager
@@ -16,6 +17,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
@@ -24,6 +26,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 class SurveyModel(application: Application) : AndroidViewModel(application) {
     internal val store = CheckStore.shared(application)
+    private val projectPreferences = application.getSharedPreferences("survey_projects", Context.MODE_PRIVATE)
     private var started = false
     private val historyRows = mutableStateListOf<Check>()
     internal val history: List<Check> get() = historyRows
@@ -37,6 +40,16 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
         private set
     internal var sessionCount by mutableIntStateOf(0)
         private set
+    internal var surveyStopped by mutableStateOf(false)
+        private set
+    internal var projects by mutableStateOf(emptyList<SurveyProject>())
+        private set
+    internal var project by mutableStateOf(SurveyProject(DEFAULT_PROJECT_ID, null))
+        private set
+    internal var changingProject by mutableStateOf(false)
+        private set
+    internal var projectError by mutableIntStateOf(0)
+        private set
     internal var ready by mutableStateOf(false)
         private set
     internal var busy by mutableStateOf(false)
@@ -49,33 +62,28 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
         private set
     internal var historyError by mutableStateOf(false)
         private set
-    private var loadingOlder = false
+    private var olderJob: Job? = null
     internal var pendingImage: Bitmap? = null
 
     internal data class Notice(val message: Int, val result: Result? = null)
 
-    internal fun start(restoredSession: Long?) {
+    internal fun start(restoredSession: Long?, restoredProjectId: Long) {
         if (started) return
         started = true
-        session = restoredSession
+        val selectedId = projectPreferences.getLong("selected", DEFAULT_PROJECT_ID)
+        val stopped = wasStopped(selectedId)
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) {
-                    InitialSurvey(
-                        store.history(null, HISTORY_PAGE),
-                        store.latestPins(MAP_LIMIT + 1),
-                        store.unpinnedCount(),
-                        restoredSession?.let(store::surveyCount) ?: 0,
-                    )
-                }.let { initial ->
-                    historyRows.addAll(initial.history)
-                    hasOlder = initial.history.size == HISTORY_PAGE
-                    pins = initial.pins.take(MAP_LIMIT)
-                    hasOlderPins = initial.pins.size > MAP_LIMIT
-                    unpinned = initial.unpinned
-                    sessionCount = initial.sessionCount
-                    ready = true
+                val loaded = withContext(Dispatchers.IO) {
+                    val available = store.projects()
+                    val selected = available.firstOrNull { it.id == selectedId } ?: available.first()
+                    val activeSession = restoredSession.takeIf { restoredProjectId == selected.id && !stopped }
+                    Startup(available, ProjectSelection(selected, loadSurvey(selected.id, activeSession)), activeSession)
                 }
+                projects = loaded.projects
+                val selection = loaded.selection
+                applySurvey(selection.project, selection.survey, loaded.session, stopped && selection.project.id == selectedId)
+                ready = true
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 status = Notice(R.string.open_error)
@@ -85,35 +93,114 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
 
     internal fun loadOlder() {
         val beforeId = historyRows.lastOrNull()?.id ?: return
-        if (!hasOlder || loadingOlder) return
-        loadingOlder = true
+        if (!hasOlder || olderJob?.isActive == true || changingProject) return
+        val projectId = project.id
         historyError = false
-        viewModelScope.launch {
+        olderJob = viewModelScope.launch {
             try {
-                val page = withContext(Dispatchers.IO) { store.history(beforeId, HISTORY_PAGE) }
+                val page = withContext(Dispatchers.IO) { store.history(beforeId, HISTORY_PAGE, projectId) }
                 historyRows.addAll(page)
                 hasOlder = page.size == HISTORY_PAGE
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 historyError = true
-            } finally {
-                loadingOlder = false
             }
         }
     }
 
+    internal fun selectProject(selected: SurveyProject) {
+        if (selected.id == project.id) return
+        changeProject { ProjectSelection(selected, loadSurvey(selected.id, null)) }
+    }
+
+    internal fun createProject(name: String) {
+        if (projectName(name) == null) return
+        changeProject {
+            val created = store.createProject(name)
+            ProjectSelection(created, InitialSurvey(), created = true)
+        }
+    }
+
+    internal fun clearProjectError() {
+        projectError = 0
+    }
+
+    private fun changeProject(load: () -> ProjectSelection) {
+        if (busy || !ready || changingProject) return
+        changingProject = true
+        clearProjectError()
+        viewModelScope.launch {
+            try {
+                val selection = withContext(Dispatchers.IO) { load() }
+                olderJob?.cancel()
+                olderJob = null
+                val endedProjectId = project.id.takeIf { session != null }
+                if (selection.created) projects = projects + selection.project
+                applySurvey(selection.project, selection.survey, activeSession = null, stopped = wasStopped(selection.project.id))
+                status = null
+                rememberProject(endedProjectId)
+            } catch (error: SQLiteConstraintException) {
+                projectError = R.string.project_duplicate
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                projectError = R.string.project_open_error
+            } finally {
+                changingProject = false
+            }
+        }
+    }
+
+    private fun loadSurvey(projectId: Long, activeSession: Long?) = InitialSurvey(
+        store.history(null, HISTORY_PAGE, projectId),
+        store.latestPins(MAP_LIMIT + 1, projectId),
+        store.unpinnedCount(projectId),
+        activeSession?.let { store.surveyCount(it, projectId) } ?: 0,
+    )
+
+    private fun applySurvey(selected: SurveyProject, loaded: InitialSurvey, activeSession: Long?, stopped: Boolean) {
+        project = selected
+        session = activeSession
+        surveyStopped = stopped
+        historyRows.clear()
+        historyRows.addAll(loaded.history)
+        hasOlder = loaded.history.size == HISTORY_PAGE
+        historyError = false
+        pins = loaded.pins.take(MAP_LIMIT)
+        hasOlderPins = loaded.pins.size > MAP_LIMIT
+        unpinned = loaded.unpinned
+        sessionCount = loaded.sessionCount
+    }
+
+    private fun wasStopped(projectId: Long): Boolean = projectPreferences.getBoolean("stopped_$projectId", false)
+
+    private fun rememberProject(endedProjectId: Long? = null) {
+        val editor = projectPreferences.edit().putLong("selected", project.id).putBoolean("stopped_${project.id}", surveyStopped)
+        endedProjectId?.let { editor.putBoolean("stopped_$it", true) }
+        editor.apply()
+    }
+
     internal fun endSurvey() {
-        if (busy || !ready) return
+        if (busy || !ready || changingProject || session == null) return
         session = null
         sessionCount = 0
+        surveyStopped = true
+        rememberProject()
         status = Notice(R.string.survey_ended)
     }
 
+    internal fun startSurvey() {
+        if (!ready || changingProject || !surveyStopped) return
+        surveyStopped = false
+        rememberProject()
+        status = null
+    }
+
     internal fun log(result: Result, rssiDbm: Int?, longRange: Boolean) {
-        if (busy || !ready) return
+        if (busy || !ready || changingProject || surveyStopped) return
         busy = true
         val at = System.currentTimeMillis()
         val surveyId = session ?: at
+        val projectId = project.id
         val tap = SystemClock.elapsedRealtime()
         val context = getApplication<Application>()
         val precise = hasPreciseLocation(context)
@@ -122,7 +209,7 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
             try {
                 val fix = if (precise) findUsableLocation(context, tap) else null
                 val saved = withContext(Dispatchers.IO) {
-                    store.save(Check(0, surveyId, result, at, fix, rssiDbm, longRange))
+                    store.save(Check(0, surveyId, result, at, fix, rssiDbm, longRange), projectId)
                 }
                 historyRows.add(0, saved)
                 session = surveyId
@@ -153,11 +240,14 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
     }
 
     private data class InitialSurvey(
-        val history: List<Check>,
-        val pins: List<Check>,
-        val unpinned: Int,
-        val sessionCount: Int,
+        val history: List<Check> = emptyList(),
+        val pins: List<Check> = emptyList(),
+        val unpinned: Int = 0,
+        val sessionCount: Int = 0,
     )
+
+    private data class ProjectSelection(val project: SurveyProject, val survey: InitialSurvey, val created: Boolean = false)
+    private data class Startup(val projects: List<SurveyProject>, val selection: ProjectSelection, val session: Long?)
 
     private companion object {
         const val HISTORY_PAGE = 200

@@ -8,6 +8,15 @@ import org.junit.Test
 class CheckTest {
     private val base = GpsFix(32.1, 34.7, 8f, 10_000L)
 
+    @Test
+    fun projectNamesAreTrimmedAndBounded() {
+        assertEquals("North ridge", projectName("  North ridge  "))
+        assertEquals("מזרח", projectName("מזרח"))
+        assertNull(projectName("   "))
+        assertNull(projectName("North\nRidge"))
+        assertNull(projectName("a".repeat(PROJECT_NAME_LIMIT + 1)))
+    }
+
     @Test fun rejectsInvalidStaleOrInaccurateFixes() {
         assertTrue(usableFix(base, 10_000, 10_000))
         assertFalse(usableFix(base.copy(elapsedMs = 4_999), 10_000, 10_000))

@@ -13,4 +13,5 @@ Use a map-free build and, separately, an authorized keyed build. Do not claim th
 - Use a 320 dp-wide device or emulator at Android large text (200%) in Hebrew and English. Verify the explanation scrolls as needed, both stacked actions remain reachable, and labels wrap without clipping.
 
 - On a keyed build, open saved checks from the map toolbar, rotate, then use Back to return to the map. With unavailable tiles, verify that the loading notice becomes a recovery card, retry can load tiles after reconnecting, and Saved checks remains reachable.
+- Upgrade a database with saved checks and confirm they appear in General. Create two projects and verify that pins, saved checks, CSV, and PNG stay within the selected project. End a survey and verify logging stays paused after restarting the app.
 - Verify tap and toggle feedback when opening menus or choosing options. Confirm a distinct haptic after a check is saved, including a check without a GPS pin. Turn off system touch feedback and confirm it stays off. Test on a recent device and Android 8–10.

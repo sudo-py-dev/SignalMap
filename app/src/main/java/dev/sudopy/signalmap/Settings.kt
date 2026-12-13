@@ -5,13 +5,12 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -48,7 +47,6 @@ internal enum class LanguageChoice(val tag: String, val label: Int) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsScreen(
     theme: ThemeChoice,
@@ -57,14 +55,13 @@ internal fun SettingsScreen(
     onTheme: (ThemeChoice) -> Unit,
     onLanguage: (LanguageChoice) -> Unit,
 ) {
-    var choice by remember { mutableStateOf(0) }
     BackHandler(onBack = onBack)
     Scaffold(containerColor = Color.Transparent, topBar = {
-        TopAppBar(title = { Text(stringResource(R.string.settings)) }, navigationIcon = {
-            GlassIconButton(onClick = onBack, modifier = Modifier.padding(start = Dimens.spaceL, end = Dimens.spaceS)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+        GlassToolbar(title = { Text(stringResource(R.string.settings)) }, navigation = {
+            GlassIconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back))
             }
-        }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent))
+        })
     }) { insets ->
         Column(
             Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(Dimens.spaceL),
@@ -76,7 +73,7 @@ internal fun SettingsScreen(
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
-            SettingRow(Icons.Default.Palette, R.string.theme_title, theme.label) { choice = R.string.theme_title }
+            SettingPicker(Icons.Outlined.Palette, R.string.theme_title, theme, ThemeChoice.entries, ThemeChoice::label, onTheme)
             Spacer(Modifier.height(Dimens.spaceS))
             Text(
                 stringResource(R.string.language),
@@ -84,67 +81,45 @@ internal fun SettingsScreen(
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
-            SettingRow(Icons.Default.Language, R.string.app_language, language.label) { choice = R.string.app_language }
+            SettingPicker(Icons.Outlined.Language, R.string.app_language, language, LanguageChoice.entries, LanguageChoice::label, onLanguage)
         }
     }
-    if (choice != 0) {
-        val chooseTheme = choice == R.string.theme_title
-        val view = LocalView.current
-        GlassDialog(onDismiss = { choice = 0 }, title = { Text(stringResource(choice)) }, text = {
-            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
-                if (chooseTheme) {
-                    ThemeChoice.entries.forEach { item ->
-                        ChoiceRow(item.label, item == theme) {
-                            choice = 0
-                            onTheme(item)
-                        }
-                    }
-                } else {
-                    LanguageChoice.entries.forEach { item ->
-                        ChoiceRow(item.label, item == language) {
-                            choice = 0
-                            onLanguage(item)
-                        }
-                    }
+}
+
+@Composable
+private fun <T> SettingPicker(icon: ImageVector, title: Int, selected: T, choices: List<T>, label: (T) -> Int, onSelect: (T) -> Unit) {
+    val view = LocalView.current
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth()) {
+        GlassPanel(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = Dimens.primaryControl)
+                    .clickable(role = Role.Button) {
+                        view.signalHaptic()
+                        open = true
+                    }.padding(Dimens.spaceL),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(icon, null)
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(label(selected)),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.size(Dimens.selectionIcon))
+            }
+        }
+        GlassMenu(expanded = open, onDismiss = { open = false }) {
+            choices.forEach { item ->
+                GlassChoiceItem(stringResource(label(item)), item == selected) {
+                    open = false
+                    onSelect(item)
                 }
             }
-        }, confirmButton = {
-            TextButton(onClick = {
-                view.signalHaptic()
-                choice = 0
-            }) { Text(stringResource(R.string.cancel)) }
-        })
-    }
-}
-
-@Composable private fun SettingRow(icon: ImageVector, title: Int, selected: Int, onClick: () -> Unit) {
-    val view = LocalView.current
-    GlassPanel(Modifier.fillMaxWidth()) {
-        ListItem(
-            modifier = Modifier.clickable(role = Role.Button, onClick = {
-                view.signalHaptic()
-                onClick()
-            }),
-            headlineContent = { Text(stringResource(title)) },
-            supportingContent = { Text(stringResource(selected)) },
-            leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        )
-    }
-}
-
-@Composable private fun ChoiceRow(label: Int, selected: Boolean, onClick: () -> Unit) {
-    val view = LocalView.current
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget)
-            .selectable(selected, onClick = {
-                if (!selected) view.signalHaptic()
-                onClick()
-            }, role = Role.RadioButton),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = null)
-        Text(stringResource(label))
+        }
     }
 }

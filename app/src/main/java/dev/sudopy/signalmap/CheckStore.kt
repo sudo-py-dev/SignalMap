@@ -6,7 +6,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-internal class CheckStore(context: Context, name: String = "checks.db") : SQLiteOpenHelper(context, name, null, 2) {
+internal class CheckStore(context: Context, name: String = "checks.db") : SQLiteOpenHelper(context, name, null, 3) {
     companion object {
         private var instance: CheckStore? = null
 
@@ -15,7 +15,8 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
     }
 
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE checks (id INTEGER PRIMARY KEY, survey INTEGER NOT NULL, result TEXT NOT NULL, at_ms INTEGER NOT NULL, lat REAL, lon REAL, accuracy REAL, rssi_dbm INTEGER, long_range INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("CREATE TABLE checks (id INTEGER PRIMARY KEY, survey INTEGER NOT NULL, result TEXT NOT NULL, at_ms INTEGER NOT NULL, lat REAL, lon REAL, accuracy REAL, rssi_dbm INTEGER, long_range INTEGER NOT NULL DEFAULT 0, project_id INTEGER NOT NULL DEFAULT $DEFAULT_PROJECT_ID)")
+        createProjects(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -23,10 +24,33 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
             db.execSQL("ALTER TABLE checks ADD COLUMN rssi_dbm INTEGER")
             db.execSQL("ALTER TABLE checks ADD COLUMN long_range INTEGER NOT NULL DEFAULT 0")
         }
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE checks ADD COLUMN project_id INTEGER NOT NULL DEFAULT $DEFAULT_PROJECT_ID")
+            createProjects(db)
+        }
     }
 
-    fun save(check: Check): Check {
+    private fun createProjects(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT COLLATE NOCASE UNIQUE)")
+        db.execSQL("INSERT INTO projects (id) VALUES (?)", arrayOf(DEFAULT_PROJECT_ID))
+        db.execSQL("CREATE INDEX checks_project_history ON checks (project_id, id)")
+    }
+
+    fun projects(): List<SurveyProject> = readableDatabase.rawQuery("SELECT id, name FROM projects ORDER BY id", null).use { cursor ->
+        buildList {
+            while (cursor.moveToNext()) add(SurveyProject(cursor.getLong(0), cursor.getString(1)))
+        }
+    }
+
+    fun createProject(rawName: String): SurveyProject {
+        val name = requireNotNull(projectName(rawName))
+        val id = writableDatabase.insertOrThrow("projects", null, ContentValues().apply { put("name", name) })
+        return SurveyProject(id, name)
+    }
+
+    fun save(check: Check, projectId: Long = DEFAULT_PROJECT_ID): Check {
         val values = ContentValues().apply {
+            put("project_id", projectId)
             put("survey", check.surveyId)
             put("result", check.result.name)
             put("at_ms", check.checkedAtMs)
@@ -42,25 +66,25 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
         return check.copy(id = id)
     }
 
-    fun load(): List<Check> = query("ORDER BY id")
+    fun load(projectId: Long = DEFAULT_PROJECT_ID): List<Check> = query("WHERE project_id = ? ORDER BY id", arrayOf(projectId.toString()))
 
-    fun writeCsv(out: Appendable) {
-        select("ORDER BY id").use { cursor ->
+    fun writeCsv(out: Appendable, projectId: Long = DEFAULT_PROJECT_ID) {
+        select("WHERE project_id = ? ORDER BY id", arrayOf(projectId.toString())).use { cursor ->
             writeCsvRows(generateSequence { if (cursor.moveToNext()) cursor.readCheck() else null }, out)
         }
     }
 
-    fun history(beforeId: Long?, limit: Int): List<Check> = if (beforeId == null) {
-        query("ORDER BY id DESC LIMIT ?", arrayOf(limit.toString()))
+    fun history(beforeId: Long?, limit: Int, projectId: Long = DEFAULT_PROJECT_ID): List<Check> = if (beforeId == null) {
+        query("WHERE project_id = ? ORDER BY id DESC LIMIT ?", arrayOf(projectId.toString(), limit.toString()))
     } else {
-        query("WHERE id < ? ORDER BY id DESC LIMIT ?", arrayOf(beforeId.toString(), limit.toString()))
+        query("WHERE project_id = ? AND id < ? ORDER BY id DESC LIMIT ?", arrayOf(projectId.toString(), beforeId.toString(), limit.toString()))
     }
 
-    fun latestPins(limit: Int): List<Check> = query("WHERE lat IS NOT NULL ORDER BY id DESC LIMIT ?", arrayOf(limit.toString()))
+    fun latestPins(limit: Int, projectId: Long = DEFAULT_PROJECT_ID): List<Check> = query("WHERE project_id = ? AND lat IS NOT NULL ORDER BY id DESC LIMIT ?", arrayOf(projectId.toString(), limit.toString()))
 
-    fun unpinnedCount(): Int = count("WHERE lat IS NULL")
+    fun unpinnedCount(projectId: Long = DEFAULT_PROJECT_ID): Int = count("WHERE project_id = ? AND lat IS NULL", arrayOf(projectId.toString()))
 
-    fun surveyCount(surveyId: Long): Int = count("WHERE survey = ?", arrayOf(surveyId.toString()))
+    fun surveyCount(surveyId: Long, projectId: Long = DEFAULT_PROJECT_ID): Int = count("WHERE project_id = ? AND survey = ?", arrayOf(projectId.toString(), surveyId.toString()))
 
     private fun count(clause: String, args: Array<String>? = null): Int = readableDatabase.rawQuery("SELECT COUNT(*) FROM checks $clause", args).use {
         it.moveToFirst()

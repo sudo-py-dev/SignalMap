@@ -3,12 +3,48 @@ package dev.sudopy.signalmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class CheckStoreTest {
+    @Test
+    fun migratesOlderChecksAndKeepsProjectQueriesSeparate() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "checks-v2-test-${UUID.randomUUID()}.db"
+        try {
+            context.openOrCreateDatabase(name, 0, null).use { db ->
+                db.execSQL(
+                    "CREATE TABLE checks (id INTEGER PRIMARY KEY, survey INTEGER NOT NULL, result TEXT NOT NULL, at_ms INTEGER NOT NULL, lat REAL, lon REAL, accuracy REAL, rssi_dbm INTEGER, long_range INTEGER NOT NULL DEFAULT 0)",
+                )
+                db.execSQL("INSERT INTO checks (id, survey, result, at_ms) VALUES (7, 100, 'WEAK', 123)")
+                db.version = 2
+            }
+            CheckStore(context, name).use { store ->
+                assertEquals(listOf(SurveyProject(DEFAULT_PROJECT_ID, null)), store.projects())
+                val site = store.createProject("  North ridge ")
+                assertEquals("North ridge", site.name)
+                val saved = store.save(Check(0, 100, Result.GOOD, 456, GpsFix(0.001, 0.002, 9f, 0)), site.id)
+                assertEquals(listOf(7L), store.history(null, 10).map(Check::id))
+                assertEquals(listOf(saved), store.history(null, 10, site.id))
+                assertEquals(listOf(saved), store.latestPins(10, site.id))
+                assertEquals(emptyList<Check>(), store.latestPins(10))
+                assertEquals(1, store.unpinnedCount())
+                assertEquals(0, store.unpinnedCount(site.id))
+                assertEquals(1, store.surveyCount(100, site.id))
+                assertEquals(listOf(saved), store.load(site.id))
+                val csv = StringBuilder().also { store.writeCsv(it, site.id) }.toString()
+                assertTrue("GOOD" in csv)
+                assertFalse("WEAK" in csv)
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun pagesRemainStableAcrossInsertsAndExportsIncludeOlderRows() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "checks-test-${UUID.randomUUID()}.db"
