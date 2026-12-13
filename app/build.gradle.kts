@@ -2,7 +2,7 @@ import java.util.Properties
 
 plugins {
     id("com.android.application") version "9.3.1"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.2.10"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
     id("com.diffplug.spotless") version "8.12.0"
 }
 
@@ -116,4 +116,15 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+tasks.register("verifyKotlinBuildPlugin") {
+    doLast {
+        val kotlin = buildscript.configurations.getByName("classpath").incoming.resolutionResult.allComponents
+            .mapNotNull { it.moduleVersion }
+            .filter { it.group == "org.jetbrains.kotlin" && it.name == "kotlin-gradle-plugin" }
+            .map { it.version }
+            .toSet()
+        check(kotlin == setOf("2.4.21")) { "Unexpected Kotlin Gradle plugin versions: $kotlin" }
+    }
 }
