@@ -89,6 +89,7 @@ class MainActivity : AppCompatActivity() {
     private var recenterRequest by mutableIntStateOf(0)
     private var locationNotice by mutableIntStateOf(0)
     private var pendingRecenterFix by mutableStateOf(false)
+    private var acknowledgedRecenterRequest by mutableIntStateOf(0)
     private var packSheet by mutableStateOf(false)
     private var packDownloadingId by mutableStateOf<String?>(null)
     private var packProgress by mutableIntStateOf(0)
@@ -891,6 +892,9 @@ class MainActivity : AppCompatActivity() {
                     if (it) timedOut = false
                 },
                 modifier = Modifier.fillMaxSize(),
+                onRecentered = { request ->
+                    if (request == recenterRequest) acknowledgedRecenterRequest = request
+                },
             )
         }
         val shade = MaterialTheme.colorScheme.background
@@ -905,9 +909,26 @@ class MainActivity : AppCompatActivity() {
                 retry++
             })
             if (locationNotice != 0) {
-                LaunchedEffect(recenterRequest, locationNotice) {
-                    delay(if (locationNotice == R.string.osm_location_centering) 1_200L else 2_500L)
-                    locationNotice = 0
+                LaunchedEffect(recenterRequest, locationNotice, acknowledgedRecenterRequest) {
+                    when {
+                        locationNotice == R.string.gps_wait -> {
+                            delay(15_000L)
+                            locationNotice = R.string.osm_location_still_waiting
+                        }
+
+                        locationNotice == R.string.osm_location_still_waiting ||
+                            locationNotice == R.string.osm_location_camera_unavailable -> Unit
+
+                        acknowledgedRecenterRequest == recenterRequest -> {
+                            delay(1_500L)
+                            locationNotice = 0
+                        }
+
+                        else -> {
+                            delay(8_000L)
+                            locationNotice = R.string.osm_location_camera_unavailable
+                        }
+                    }
                 }
                 GlassPanel(Modifier.align(Alignment.TopCenter).padding(top = Dimens.primaryControl + Dimens.spaceL), overContent = true) {
                     Text(stringResource(locationNotice), Modifier.padding(Dimens.spaceM).semantics { liveRegion = LiveRegionMode.Polite })

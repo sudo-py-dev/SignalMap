@@ -92,6 +92,7 @@ internal fun OfflineFieldMap(
     onClearPick: () -> Unit,
     initialCamera: CameraPosition? = null,
     onSaveCamera: (CameraPosition) -> Unit = {},
+    onRecentered: (Int) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -102,6 +103,7 @@ internal fun OfflineFieldMap(
     val latestClear by rememberUpdatedState(onClearPick)
     val latestSavedPoint by rememberUpdatedState(onSavedPoint)
     val latestLoaded by rememberUpdatedState(onLoaded)
+    val latestRecentered by rememberUpdatedState(onRecentered)
     val view = remember(context) {
         MapLibre.getInstance(context.applicationContext)
         MapView(context)
@@ -210,18 +212,17 @@ internal fun OfflineFieldMap(
             style.setPointLayer(id, result.style.ink.toArgb(), 7f, pinned.filter { it.result == result }.mapNotNull { it.fix })
         }
     }
-    var previousTarget by remember(view, following, archive, recenterRequest, styleReady) { mutableStateOf<GpsFix?>(null) }
+    var previousTarget by remember(view, following, archive, recenterRequest) { mutableStateOf<GpsFix?>(null) }
     val centered = following && previousTarget != null && live != null
-    val freePosition = live.takeUnless { centered }
-    LaunchedEffect(map, styleReady, picked, freePosition) {
+    LaunchedEffect(map, styleReady, picked, live) {
         val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
         style.setPointLayer("picked-point", 0xFF234E91.toInt(), 8f, listOfNotNull(picked))
-        val locations = listOfNotNull(freePosition)
+        val locations = listOfNotNull(live)
         style.setPointLayer("live-halo", 0x402798FF, 19f, locations, stroke = 0f)
         style.setPointLayer("live-position", 0xFF007AFF.toInt(), 8f, locations, stroke = 3f)
     }
-    LaunchedEffect(map, styleReady, following, cameraHint, archive, recenterRequest) {
-        val fix = cameraHint?.takeIf { following && styleReady && usableCameraFix(it, SystemClock.elapsedRealtime()) } ?: return@LaunchedEffect
+    LaunchedEffect(map, cameraInitialized, following, cameraHint, archive, recenterRequest) {
+        val fix = cameraHint?.takeIf { following && cameraInitialized && usableCameraFix(it, SystemClock.elapsedRealtime()) } ?: return@LaunchedEffect
         if (!shouldMoveCamera(previousTarget, fix)) return@LaunchedEffect
         val target = LatLng(fix.latitude, fix.longitude)
         map?.let {
@@ -236,6 +237,12 @@ internal fun OfflineFieldMap(
             val update = CameraUpdateFactory.newCameraPosition(position)
             if (previous == null) {
                 it.moveCamera(update)
+                val actual = it.cameraPosition.target
+                if (actual != null && kotlin.math.abs(actual.latitude - fix.latitude) < 0.00001 &&
+                    kotlin.math.abs(actual.longitude - fix.longitude) < 0.00001
+                ) {
+                    latestRecentered(recenterRequest)
+                }
             } else {
                 val duration = (fix.elapsedMs - previous.elapsedMs).coerceIn(250, 1100).toInt()
                 it.easeCamera(update, duration, false)
@@ -286,13 +293,6 @@ internal fun OfflineFieldMap(
                 drawIntoCanvas {
                     it.nativeCanvas.drawMapNames(nearby, bounds, layer == MapLayer.DARK, density, pins, projection::toScreenLocation)
                 }
-            }
-        }
-        if (centered) {
-            Canvas(Modifier.fillMaxSize()) {
-                drawCircle(Color(0x402798FF), 19f * density)
-                drawCircle(Color.White, 11f * density)
-                drawCircle(Color(0xFF007AFF), 8f * density)
             }
         }
     }
