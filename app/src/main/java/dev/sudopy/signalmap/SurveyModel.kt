@@ -22,6 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -272,7 +273,7 @@ internal fun hasPreciseLocation(context: Context): Boolean = ContextCompat.check
     PackageManager.PERMISSION_GRANTED
 
 internal suspend fun findUsableLocation(context: Context, tap: Long): GpsFix? = withTimeoutOrNull(10_000L) {
-    gpsFixes(context, 0L).firstUsableFix(tap, SystemClock::elapsedRealtime)
+    gpsFixes(context, 0L).map(LocationSample::fix).firstUsableFix(tap, SystemClock::elapsedRealtime)
 }
 
 private fun Location.toFix() = GpsFix(
@@ -287,9 +288,9 @@ private fun Location.toFix() = GpsFix(
  * phone has one, so the map finds the user indoors too; plain GPS otherwise. Checks still only use a
  * reading that passes [usableFix].
  */
-internal fun liveFixes(context: Context, intervalMs: Long): Flow<GpsFix> {
+internal fun liveFixes(context: Context, intervalMs: Long): Flow<LocationSample> {
     val manager = context.getSystemService(LocationManager::class.java)
-    val fused = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && LocationManager.FUSED_PROVIDER in manager.allProviders
+    val fused = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && manager.isProviderEnabled(LocationManager.FUSED_PROVIDER)
     return gpsFixes(context, intervalMs, if (fused) LocationManager.FUSED_PROVIDER else LocationManager.GPS_PROVIDER)
 }
 
@@ -297,11 +298,11 @@ internal fun liveFixes(context: Context, intervalMs: Long): Flow<GpsFix> {
  * Location readings while collected. Ends quietly when GPS is off, permission is missing, or the provider is
  * turned off, so callers can simply restart collection when those change.
  */
-internal fun gpsFixes(context: Context, intervalMs: Long, provider: String = LocationManager.GPS_PROVIDER): Flow<GpsFix> = callbackFlow {
+private fun gpsFixes(context: Context, intervalMs: Long, provider: String = LocationManager.GPS_PROVIDER): Flow<LocationSample> = callbackFlow {
     val manager = context.getSystemService(LocationManager::class.java)
     val listener = object : LocationListenerCompat {
         override fun onLocationChanged(location: Location) {
-            trySend(location.toFix())
+            trySend(LocationSample(location.toFix(), cached = false))
         }
 
         override fun onProviderDisabled(provider: String) {
@@ -312,7 +313,7 @@ internal fun gpsFixes(context: Context, intervalMs: Long, provider: String = Loc
         if (!manager.isProviderEnabled(provider)) {
             close()
         } else {
-            manager.getLastKnownLocation(provider)?.let { trySend(it.toFix()) }
+            manager.getLastKnownLocation(provider)?.let { trySend(LocationSample(it.toFix(), cached = true)) }
             manager.requestLocationUpdates(provider, intervalMs, 0f, listener, Looper.getMainLooper())
         }
     } catch (_: SecurityException) {
@@ -322,3 +323,5 @@ internal fun gpsFixes(context: Context, intervalMs: Long, provider: String = Loc
     }
     awaitClose { manager.removeUpdates(listener) }
 }
+
+internal data class LocationSample(val fix: GpsFix, val cached: Boolean)

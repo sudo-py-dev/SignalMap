@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.os.SystemClock
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +63,7 @@ internal fun OfflineFieldMap(
     pinned: List<Check>,
     picked: GpsFix?,
     live: GpsFix?,
+    cameraHint: GpsFix?,
     following: Boolean,
     onPan: () -> Unit,
     onPick: (Double, Double) -> Unit,
@@ -185,13 +187,15 @@ internal fun OfflineFieldMap(
             )
         }
     }
-    LaunchedEffect(map, tilesReady, following, live) {
-        val fix = live?.takeIf { following && tilesReady && archive != null } ?: return@LaunchedEffect
+    var previousTarget by remember(view, following, archive) { mutableStateOf<GpsFix?>(null) }
+    LaunchedEffect(map, tilesReady, following, cameraHint) {
+        val fix = cameraHint?.takeIf { following && tilesReady && archive != null && usableCameraFix(it, SystemClock.elapsedRealtime()) } ?: return@LaunchedEffect
+        if (!shouldMoveCamera(previousTarget, fix)) return@LaunchedEffect
         val target = LatLng(fix.latitude, fix.longitude)
         map?.let {
-            if (it.cameraPosition.target?.distanceTo(target)?.let { distance -> distance >= 8 } != false) {
-                it.animateCamera(CameraUpdateFactory.newLatLngZoom(target, maxOf(it.cameraPosition.zoom, 15.0)), 400)
-            }
+            val update = CameraUpdateFactory.newLatLngZoom(target, maxOf(it.cameraPosition.zoom, 15.0))
+            if (previousTarget == null) it.moveCamera(update) else it.animateCamera(update, 400)
+            previousTarget = fix
         }
     }
     Box(modifier) {

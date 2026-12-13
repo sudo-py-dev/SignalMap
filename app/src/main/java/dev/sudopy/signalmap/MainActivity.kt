@@ -61,7 +61,6 @@ import java.util.Date
 import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
 private const val LIVE_FIX_INTERVAL_MS = 1_000L
-private const val LIVE_FIX_MAX_ACCURACY_M = 100f
 
 class MainActivity : AppCompatActivity() {
     private val survey by lazy { ViewModelProvider(this)[SurveyModel::class.java] }
@@ -75,6 +74,7 @@ class MainActivity : AppCompatActivity() {
     private var showLocationIntro by mutableStateOf(false)
     private val locationPrefs by lazy { getSharedPreferences("location_prompt", MODE_PRIVATE) }
     private var liveFix by mutableStateOf<GpsFix?>(null)
+    private var cameraFix by mutableStateOf<GpsFix?>(null)
     private var following by mutableStateOf(true)
     private var mapLayer by mutableStateOf(MapLayer.STREET)
     private var packSheet by mutableStateOf(false)
@@ -206,6 +206,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         mapForeground = false
+        cameraFix = null
+        liveFix = null
         super.onPause()
     }
 
@@ -233,7 +235,7 @@ class MainActivity : AppCompatActivity() {
         }
         pickedPoint = null
         following = true
-        if (liveFix == null) showStatus(R.string.gps_wait)
+        if (cameraFix == null) showStatus(R.string.gps_wait)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -306,17 +308,19 @@ class MainActivity : AppCompatActivity() {
             pickedPoint = null
         }
         LaunchedEffect(mapVisible, mapForeground, mapPermission, systemLocation) {
+            cameraFix = null
+            liveFix = null
             if (mapVisible && mapForeground && mapPermission && systemLocation) {
-                liveFixes(applicationContext, LIVE_FIX_INTERVAL_MS).collect { fix ->
-                    val now = SystemClock.elapsedRealtime()
-                    if (fix.accuracyM in 0f..LIVE_FIX_MAX_ACCURACY_M && fix.elapsedMs in (now - 30_000)..now &&
-                        fix.elapsedMs >= (liveFix?.elapsedMs ?: 0L)
-                    ) {
-                        liveFix = fix
+                try {
+                    liveFixes(applicationContext, LIVE_FIX_INTERVAL_MS).collect { (fix, cached) ->
+                        if (!usableCameraFix(fix, SystemClock.elapsedRealtime())) return@collect
+                        if (fix.elapsedMs >= (cameraFix?.elapsedMs ?: 0L)) cameraFix = fix
+                        if (!cached && fix.elapsedMs >= (liveFix?.elapsedMs ?: 0L)) liveFix = fix
                     }
+                } finally {
+                    cameraFix = null
+                    liveFix = null
                 }
-            } else {
-                liveFix = null
             }
         }
         Scaffold(
@@ -726,7 +730,7 @@ class MainActivity : AppCompatActivity() {
         }
         key(archive, retry) {
             OfflineFieldMap(
-                archive, mapLayer, pinned, pickedPoint, liveFix, following,
+                archive, mapLayer, pinned, pickedPoint, liveFix, cameraFix, following,
                 onPan = { following = false },
                 onPick = { latitude, longitude ->
                     if (!survey.busy && !survey.surveyStopped && survey.ready) {
@@ -805,7 +809,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        if (!following || liveFix == null) {
+        if (!following || cameraFix == null) {
             Box(Modifier.fillMaxSize().padding(Dimens.spaceL), contentAlignment = Alignment.BottomEnd) {
                 GlassIconButton(
                     onClick = ::followMe,
