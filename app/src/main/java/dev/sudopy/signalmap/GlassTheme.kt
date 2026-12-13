@@ -9,7 +9,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,8 +22,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -201,6 +205,7 @@ internal fun GlassIconButton(
 internal fun GlassSheet(
     onDismiss: () -> Unit,
     expandOnOpen: Boolean = false,
+    respectHorizontalInsets: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalBottomSheet(
@@ -210,6 +215,11 @@ internal fun GlassSheet(
         containerColor = LocalGlassFinish.current.overlay,
         contentColor = MaterialTheme.colorScheme.onSurface,
         scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.28f),
+        windowInsets = if (respectHorizontalInsets) {
+            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+        } else {
+            BottomSheetDefaults.windowInsets
+        },
     ) {
         BlurBehindGlass()
         content()
@@ -245,20 +255,6 @@ internal fun GlassMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Compo
     ) {
         DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, content = content)
     }
-}
-
-@Composable
-internal fun GlassMenuItem(
-    text: @Composable () -> Unit,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-) {
-    val view = LocalView.current
-    DropdownMenuItem(text = text, onClick = {
-        view.signalHaptic()
-        onClick()
-    }, enabled = enabled, leadingIcon = { Icon(icon, contentDescription = null) })
 }
 
 @Composable
