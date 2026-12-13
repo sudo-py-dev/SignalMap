@@ -76,7 +76,7 @@ class MainActivity : AppCompatActivity() {
     private var recenterJob: Job? = null
     private var mapCenter by mutableStateOf<GpsFix?>(null)
     private var imageLoading by mutableStateOf(false)
-    private var imageRows: List<Check>? = null
+    private var imageRows by mutableStateOf<List<Check>?>(null)
     private val preferences by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
     private var theme by mutableStateOf(ThemeChoice.SYSTEM)
 
