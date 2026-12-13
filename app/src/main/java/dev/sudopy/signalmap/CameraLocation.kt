@@ -27,3 +27,14 @@ internal fun shouldMoveCamera(previous: GpsFix?, next: GpsFix): Boolean {
     val arc = latitudeArc * latitudeArc + cos(fromLat) * cos(toLat) * longitudeArc * longitudeArc
     return 2 * EARTH_RADIUS_METERS * asin(sqrt(arc.coerceIn(0.0, 1.0))) >= MIN_CAMERA_MOVEMENT_METERS
 }
+
+internal enum class RecenterState { Waiting, OutsideRegion, Ready }
+
+internal fun recenterState(fix: GpsFix?, bounds: OfflineRegionBounds?): RecenterState = when {
+    fix == null -> RecenterState.Waiting
+    bounds != null && !bounds.includes(fix.latitude, fix.longitude) -> RecenterState.OutsideRegion
+    else -> RecenterState.Ready
+}
+
+/** A request made before a fix waits for the first accepted sample, without a second tap. */
+internal fun pendingCameraFix(pending: Boolean, fix: GpsFix?, nowMs: Long): GpsFix? = fix?.takeIf { pending && usableCameraFix(it, nowMs) }

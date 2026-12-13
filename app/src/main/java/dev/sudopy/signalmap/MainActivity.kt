@@ -72,11 +72,13 @@ class MainActivity : AppCompatActivity() {
     private var cameraFix by mutableStateOf<GpsFix?>(null)
     private var following by mutableStateOf(true)
     private var mapLayer by mutableStateOf(MapLayer.STREET)
+    private var showRecenterOverview by mutableStateOf(false)
+    private var recenterRequest by mutableIntStateOf(0)
+    private var locationNotice by mutableIntStateOf(0)
+    private var pendingRecenterFix by mutableStateOf(false)
     private var packSheet by mutableStateOf(false)
     private var packDownloadingId by mutableStateOf<String?>(null)
-    private val packLoading get() = packDownloadingId != null
     private var packFailedId by mutableStateOf<String?>(null)
-    private val packError get() = packFailedId != null
     private var mapArchive by mutableStateOf<java.io.File?>(null)
     private val mapPackDirectory get() = java.io.File(filesDir, "offline-maps")
     private var pickedPoint by mutableStateOf<GpsFix?>(null)
@@ -135,8 +137,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         mapLayer = MapLayer.fromId(preferences.getString("map-layer", null))
         val selectedRegion = preferences.getString("offline-map-region", "israel-north")
-        mapArchive = PublishedMapRegions.find { it.id == selectedRegion }?.installedFile(mapPackDirectory)
-            ?: PublishedMapRegions.firstNotNullOfOrNull { it.installedFile(mapPackDirectory) }
+        mapArchive = restoreOfflineRegion(mapPackDirectory, selectedRegion)
         theme = ThemeChoice.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: ThemeChoice.SYSTEM
         settings = savedInstanceState?.getBoolean("settings") ?: false
         showSavedChecks = savedInstanceState?.getBoolean("saved_checks_open") ?: false
@@ -231,12 +232,51 @@ class MainActivity : AppCompatActivity() {
     /** Returns the map to following the user's live location, like a driving app's recenter button. */
     private fun followMe() {
         if (!locationIsOn() || !hasPrecise()) {
+            locationNotice = 0
             showLocationIntro = true
             return
         }
         pickedPoint = null
         following = true
-        if (cameraFix == null) showStatus(R.string.gps_wait)
+        recenterRequest++
+        val fix = cameraFix?.takeIf { usableCameraFix(it, SystemClock.elapsedRealtime()) }
+        pendingRecenterFix = fix == null
+        finishRecenter(fix)
+    }
+
+    private fun finishRecenter(fix: GpsFix?) {
+        val targetState = recenterState(fix, mapRegionFor(mapArchive)?.bounds)
+        if (targetState != RecenterState.Waiting) showRecenterOverview = targetState == RecenterState.OutsideRegion
+        locationNotice = when (targetState) {
+            RecenterState.Waiting -> R.string.gps_wait
+            RecenterState.OutsideRegion -> R.string.osm_location_outside_region
+            RecenterState.Ready -> R.string.osm_location_centering
+        }
+    }
+
+    private fun activateMapPack(archive: java.io.File) {
+        showRecenterOverview = false
+        mapArchive = archive
+        packFailedId = null
+        preferences.edit().putString("offline-map-region", mapRegionFor(archive)?.id).apply()
+    }
+
+    private fun downloadMapPack(region: MapRegion) {
+        if (packDownloadingId != null) return
+        packDownloadingId = region.id
+        packFailedId = null
+        lifecycleScope.launch {
+            try {
+                val archive = withContext(Dispatchers.IO) { downloadOfflineMapPack(mapPackDirectory, region.download) }
+                activateMapPack(archive)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                packFailedId = region.id
+            } finally {
+                packDownloadingId = null
+            }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -308,6 +348,14 @@ class MainActivity : AppCompatActivity() {
             status = 0
             pickedPoint = null
         }
+        LaunchedEffect(cameraFix, pendingRecenterFix, following) {
+            val fix = pendingCameraFix(pendingRecenterFix && following, cameraFix, SystemClock.elapsedRealtime())
+            if (fix != null) {
+                pendingRecenterFix = false
+                recenterRequest++
+                finishRecenter(fix)
+            }
+        }
         LaunchedEffect(mapVisible, mapForeground, mapPermission, systemLocation) {
             cameraFix = null
             liveFix = null
@@ -354,70 +402,103 @@ class MainActivity : AppCompatActivity() {
                 })
             },
             bottomBar = {
-                GlassPanel(
-                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM),
-                    overContent = mapVisible,
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(Dimens.spaceL), verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
-                        val picked = pickedPoint
-                        if (mapVisible && picked != null && !busy && !stopped) {
-                            PickedPointRow(onClear = { pickedPoint = null })
+                Column {
+                    if (mapVisible) {
+                        val visibleRegion = mapRegionFor(mapArchive).takeUnless { showRecenterOverview }
+                        val suggestion = if (mapPermission && systemLocation) {
+                            suggestedOfflineRegion(cameraFix, visibleRegion, SystemClock.elapsedRealtime())
+                        } else {
+                            null
                         }
-                        run {
-                            val notice = survey.status
-                            val line = when {
-                                busy && notice != null -> stringResource(notice.message)
-                                !ready && notice != null -> stringResource(notice.message)
-                                changingProject -> stringResource(R.string.project_opening)
-                                imageLoading -> stringResource(R.string.loading)
-                                stopped -> stringResource(R.string.survey_ended)
-                                status != 0 -> stringResource(status)
-                                notice?.result != null -> stringResource(notice.message, stringResource(notice.result.label))
-                                notice != null -> stringResource(notice.message)
-                                !ready -> stringResource(R.string.loading)
-                                liveRows != null -> pluralStringResource(R.plurals.survey_checks, liveRows, liveRows)
-                                mapVisible -> stringResource(R.string.map_tap_hint)
-                                else -> stringResource(R.string.instruction)
-                            }
-                            Text(
-                                line,
-                                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                        GlassAction(
-                            onClick = {
-                                view.signalHaptic()
-                                if (stopped) {
-                                    status = 0
-                                    survey.startSurvey()
-                                } else {
-                                    options = true
-                                }
-                            },
-                            enabled = ready && !busy && !changingProject,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.primaryControl).testTag("log-check"),
-                        ) {
-                            if (busy) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(Dimens.inlineProgress),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    strokeWidth = Dimens.progressStroke,
-                                )
-                            } else {
-                                Icon(if (stopped) Icons.Outlined.PlayArrow else Icons.Outlined.AddLocationAlt, null)
-                            }
-                            Spacer(Modifier.width(Dimens.spaceS))
-                            Text(
+                        val installed = suggestion?.installedFile(mapPackDirectory)
+                        OfflineMapsBar(
+                            onOpen = { packSheet = true },
+                            shortcutLabel = suggestion?.takeIf { packDownloadingId == null }?.let {
                                 stringResource(
                                     when {
-                                        busy -> R.string.saving
-                                        stopped -> R.string.survey_start
-                                        else -> R.string.log_check
+                                        installed != null -> R.string.osm_use_nearby_region
+                                        packFailedId == it.id -> R.string.osm_retry_nearby_region
+                                        else -> R.string.osm_download_nearby_region
                                     },
-                                ),
-                            )
+                                    stringResource(it.label),
+                                )
+                            },
+                            onShortcut = {
+                                if (installed != null) activateMapPack(installed) else suggestion?.let(::downloadMapPack)
+                            },
+                            status = when {
+                                packDownloadingId != null -> stringResource(R.string.osm_region_downloading)
+                                packFailedId != null -> stringResource(R.string.osm_region_download_failed)
+                                visibleRegion != null -> stringResource(visibleRegion.label)
+                                else -> stringResource(R.string.osm_map_overview_short)
+                            },
+                        )
+                    }
+                    GlassPanel(
+                        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM),
+                        overContent = mapVisible,
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(Dimens.spaceL), verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+                            val picked = pickedPoint
+                            if (mapVisible && picked != null && !busy && !stopped) {
+                                PickedPointRow(onClear = { pickedPoint = null })
+                            }
+                            run {
+                                val notice = survey.status
+                                val line = when {
+                                    busy && notice != null -> stringResource(notice.message)
+                                    !ready && notice != null -> stringResource(notice.message)
+                                    changingProject -> stringResource(R.string.project_opening)
+                                    imageLoading -> stringResource(R.string.loading)
+                                    stopped -> stringResource(R.string.survey_ended)
+                                    status != 0 -> stringResource(status)
+                                    notice?.result != null -> stringResource(notice.message, stringResource(notice.result.label))
+                                    notice != null -> stringResource(notice.message)
+                                    !ready -> stringResource(R.string.loading)
+                                    liveRows != null -> pluralStringResource(R.plurals.survey_checks, liveRows, liveRows)
+                                    mapVisible -> stringResource(R.string.map_tap_hint)
+                                    else -> stringResource(R.string.instruction)
+                                }
+                                Text(
+                                    line,
+                                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                            GlassAction(
+                                onClick = {
+                                    view.signalHaptic()
+                                    if (stopped) {
+                                        status = 0
+                                        survey.startSurvey()
+                                    } else {
+                                        options = true
+                                    }
+                                },
+                                enabled = ready && !busy && !changingProject,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.primaryControl).testTag("log-check"),
+                            ) {
+                                if (busy) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(Dimens.inlineProgress),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        strokeWidth = Dimens.progressStroke,
+                                    )
+                                } else {
+                                    Icon(if (stopped) Icons.Outlined.PlayArrow else Icons.Outlined.AddLocationAlt, null)
+                                }
+                                Spacer(Modifier.width(Dimens.spaceS))
+                                Text(
+                                    stringResource(
+                                        when {
+                                            busy -> R.string.saving
+                                            stopped -> R.string.survey_start
+                                            else -> R.string.log_check
+                                        },
+                                    ),
+                                )
+                            }
                         }
                     }
                 }
@@ -434,31 +515,12 @@ class MainActivity : AppCompatActivity() {
         if (packSheet) {
             MapPacksSheet(
                 directory = mapPackDirectory,
-                active = mapArchive,
+                active = mapArchive.takeUnless { showRecenterOverview },
                 downloadingId = packDownloadingId,
                 failedId = packFailedId,
                 onDismiss = { packSheet = false },
-                onSelect = { archive ->
-                    mapArchive = archive
-                    preferences.edit().putString("offline-map-region", mapRegionFor(archive)?.id).apply()
-                },
-                onDownload = { region ->
-                    packDownloadingId = region.id
-                    packFailedId = null
-                    lifecycleScope.launch {
-                        try {
-                            val archive = withContext(Dispatchers.IO) { downloadOfflineMapPack(mapPackDirectory, region.download) }
-                            mapArchive = archive
-                            preferences.edit().putString("offline-map-region", region.id).apply()
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            packFailedId = region.id
-                        } finally {
-                            packDownloadingId = null
-                        }
-                    }
-                },
+                onSelect = ::activateMapPack,
+                onDownload = ::downloadMapPack,
             )
         }
         if (showLocationIntro) LocationIntro()
@@ -698,7 +760,7 @@ class MainActivity : AppCompatActivity() {
 
     @Composable private fun PinsMap(pinned: List<Check>, unpinned: Int, insets: PaddingValues) {
         val view = LocalView.current
-        val archive = mapArchive
+        val archive = mapArchive.takeUnless { showRecenterOverview }
         var layerPicker by remember { mutableStateOf(false) }
         var loaded by remember(archive, mapLayer) { mutableStateOf(false) }
         var timedOut by remember(archive, mapLayer) { mutableStateOf(false) }
@@ -711,14 +773,20 @@ class MainActivity : AppCompatActivity() {
         }
         key(archive, retry) {
             OfflineFieldMap(
-                archive, mapLayer, pinned, pickedPoint, liveFix, cameraFix, following,
-                onPan = { following = false },
+                archive, mapLayer, pinned, pickedPoint, liveFix, cameraFix, following, recenterRequest,
+                onPan = {
+                    following = false
+                    pendingRecenterFix = false
+                    locationNotice = 0
+                },
                 onPick = { latitude, longitude ->
                     if (!survey.busy && !survey.surveyStopped && survey.ready) {
                         mapPoint(latitude, longitude)?.let {
                             view.signalHaptic()
                             pickedPoint = it
                             following = false
+                            pendingRecenterFix = false
+                            locationNotice = 0
                         }
                     }
                 },
@@ -734,14 +802,15 @@ class MainActivity : AppCompatActivity() {
                 timedOut = false
                 retry++
             })
-            if (archive == null) {
-                GlassPanel(Modifier.align(Alignment.Center).padding(Dimens.spaceL)) {
-                    Column(Modifier.padding(Dimens.spaceM)) {
-                        Text(stringResource(R.string.osm_world_overview))
-                        if (packLoading) Text(stringResource(R.string.osm_pack_loading))
-                        if (packError) Text(stringResource(R.string.osm_pack_failed))
-                        TextButton(onClick = { packSheet = true }) { Text(stringResource(R.string.osm_download_area)) }
+            if (locationNotice != 0) {
+                LaunchedEffect(recenterRequest, pendingRecenterFix) {
+                    if (!pendingRecenterFix) {
+                        delay(5_000)
+                        locationNotice = 0
                     }
+                }
+                GlassPanel(Modifier.align(Alignment.TopCenter).padding(top = Dimens.primaryControl + Dimens.spaceL)) {
+                    Text(stringResource(locationNotice), Modifier.padding(Dimens.spaceM).semantics { liveRegion = LiveRegionMode.Polite })
                 }
             }
             Box(Modifier.align(Alignment.TopEnd).padding(Dimens.spaceS)) {
@@ -753,10 +822,6 @@ class MainActivity : AppCompatActivity() {
                             layerPicker = false
                         })
                     }
-                    DropdownMenuItem(text = { Text(stringResource(R.string.osm_download_area)) }, onClick = {
-                        packSheet = true
-                        layerPicker = false
-                    })
                 }
             }
         }
@@ -792,16 +857,47 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        if (!following || cameraFix == null) {
-            Box(Modifier.fillMaxSize().padding(Dimens.spaceL), contentAlignment = Alignment.BottomEnd) {
-                GlassIconButton(
-                    onClick = ::followMe,
-                    modifier = Modifier.testTag("follow-me"),
-                    overContent = true,
-                ) {
-                    Icon(Icons.Outlined.MyLocation, stringResource(R.string.map_recenter))
+        Box(Modifier.fillMaxSize().padding(Dimens.spaceL), contentAlignment = Alignment.BottomEnd) {
+            RecenterMapButton(onTap = ::followMe)
+        }
+    }
+}
+
+@Composable
+internal fun OfflineMapsBar(
+    onOpen: () -> Unit,
+    status: String? = null,
+    shortcutLabel: String? = null,
+    onShortcut: () -> Unit = {},
+) {
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS)) {
+            if (shortcutLabel != null) {
+                Button(
+                    onClick = onShortcut,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget).testTag("offline-map-shortcut"),
+                ) { Text(shortcutLabel) }
+            }
+            Button(
+                onClick = onOpen,
+                modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget).testTag("offline-maps"),
+            ) {
+                Icon(Icons.Outlined.Map, contentDescription = null)
+                Spacer(Modifier.width(Dimens.spaceS))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.osm_offline_maps))
+                    if (status != null) {
+                        Text(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.labelSmall)
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun RecenterMapButton(onTap: () -> Unit) {
+    GlassIconButton(onClick = onTap, modifier = Modifier.testTag("follow-me"), overContent = true) {
+        Icon(Icons.Outlined.MyLocation, stringResource(R.string.map_recenter))
     }
 }

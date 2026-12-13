@@ -3,11 +3,13 @@ package dev.sudopy.signalmap
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.RandomAccessFile
 import java.net.URI
 import java.security.MessageDigest
 
@@ -55,6 +57,33 @@ class OfflineMapPacksTest {
         assertTrue(PublishedMapRegions.all { it.bounds.includes(it.centerLatitude, it.centerLongitude) })
         val points = listOf(32.79 to 35.0, 32.08 to 34.78, 32.61 to 35.29, 31.77 to 35.21, 31.25 to 34.79, 30.61 to 34.80, 29.56 to 34.95)
         assertTrue(points.all { (lat, lon) -> PublishedMapRegions.any { it.bounds.includes(lat, lon) } })
+    }
+
+    @Test fun restoreUsesInstalledSelectionAndIgnoresAnInterruptedNorthDownload() {
+        val north = PublishedMapRegions.first()
+        val coast = PublishedMapRegions[1]
+        val directory = temporary.root
+        File(directory, "${north.id}.partial").writeBytes(fixture)
+        assertNull(restoreOfflineRegion(directory, north.id))
+        val coastFile = File(directory, "${coast.id}.pmtiles")
+        RandomAccessFile(coastFile, "rw").use { it.setLength(coast.download.pack.sizeBytes) }
+        assertEquals(coastFile, restoreOfflineRegion(directory, north.id))
+        val northFile = File(directory, "${north.id}.pmtiles")
+        RandomAccessFile(northFile, "rw").use { it.setLength(north.download.pack.sizeBytes) }
+        assertEquals(northFile, restoreOfflineRegion(directory, north.id))
+        assertEquals(coastFile, restoreOfflineRegion(directory, coast.id))
+    }
+
+    @Test fun regionSuggestionKeepsCoveringSelectionAndResolvesOverlap() {
+        val now = 55_000L
+        fun at(lat: Double, lon: Double) = GpsFix(lat, lon, 10f, now)
+        val tiberias = at(32.79396, 35.53152)
+        assertEquals("israel-north", suggestedOfflineRegion(tiberias, null, now)?.id)
+        assertNull(suggestedOfflineRegion(tiberias, PublishedMapRegions.first(), now))
+        assertEquals("israel-valleys", suggestedOfflineRegion(at(32.41, 35.3), null, now)?.id)
+        assertNull(suggestedOfflineRegion(at(50.0, 11.0), null, now))
+        assertNull(suggestedOfflineRegion(tiberias, null, now + 30_001))
+        assertNull(suggestedOfflineRegion(null, null, now))
     }
 
     private fun ByteArray.pack(): OfflineMapPack = OfflineMapPack(

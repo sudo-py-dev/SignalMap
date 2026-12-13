@@ -3,6 +3,8 @@ package dev.sudopy.signalmap
 import androidx.annotation.StringRes
 import java.io.File
 import java.net.URI
+import kotlin.math.cos
+import kotlin.math.pow
 
 internal data class OfflineRegionBounds(val west: Double, val south: Double, val east: Double, val north: Double) {
     fun includes(latitude: Double, longitude: Double): Boolean = latitude in south..north && longitude in west..east
@@ -84,3 +86,19 @@ internal val PublishedMapRegions = listOf(
 )
 
 internal fun mapRegionFor(archive: File?): MapRegion? = PublishedMapRegions.find { "${it.id}.pmtiles" == archive?.name }
+
+internal fun restoreOfflineRegion(directory: File, selectedRegion: String?): File? = PublishedMapRegions.find { it.id == selectedRegion }?.installedFile(directory)
+    ?: PublishedMapRegions.firstNotNullOfOrNull { it.installedFile(directory) }
+
+/** Keep a covering active pack. Otherwise prefer the closest regional center, with a stable tie break. */
+internal fun suggestedOfflineRegion(fix: GpsFix?, active: MapRegion?, nowMs: Long): MapRegion? {
+    if (fix == null || !usableCameraFix(fix, nowMs)) return null
+    if (active?.bounds?.includes(fix.latitude, fix.longitude) == true) return null
+    val longitudeScale = cos(Math.toRadians(fix.latitude))
+    return PublishedMapRegions.asSequence().filter { it.bounds.includes(fix.latitude, fix.longitude) }
+        .minWithOrNull(
+            compareBy<MapRegion> {
+                (it.centerLatitude - fix.latitude).pow(2) + ((it.centerLongitude - fix.longitude) * longitudeScale).pow(2)
+            }.thenBy { it.id },
+        )
+}
