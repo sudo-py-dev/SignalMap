@@ -30,6 +30,10 @@ for path in ROOT.glob('values-*/strings.xml'):
         if item.tag == 'plurals' and path.parent.name == 'values-iw':
             if actual.pop('two', None) != Counter():
                 raise SystemExit(f'{path}: expected a spelled-out Hebrew dual for {key}')
+        if item.tag == 'plurals' and path.parent.name == 'values-ar':
+            for quantity, template in (('zero', 'one'), ('two', 'one'), ('few', 'other'), ('many', 'other')):
+                if actual.pop(quantity, None) != expected[template]:
+                    raise SystemExit(f'{path}: formatting slots differ for {key} ({quantity})')
         if actual != expected:
             raise SystemExit(f'{path}: formatting slots differ for {key}')
     print(f'{path.parent.name}: {len(translated)} localized resources match')

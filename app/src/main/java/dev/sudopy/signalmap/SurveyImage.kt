@@ -15,12 +15,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.cos
+import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
 internal data class ImageLayers(val grid: Boolean = true, val rssi: Boolean = false, val coordinates: Boolean = false, val statuses: Set<Result> = Result.entries.toSet())
 internal data class PlotPoint(val x: Float, val y: Float, val check: Check)
@@ -37,8 +42,13 @@ internal fun projectChecks(checks: List<Check>): List<PlotPoint> {
     val centerX = (xs.min() + xs.max()) / 2
     val centerY = (latitudes.min() + latitudes.max()) / 2
     val span = maxOf(xs.max() - xs.min(), latitudes.max() - latitudes.min(), 0.0002)
-    return valid.mapIndexed { i, c -> PlotPoint(((xs[i] - centerX) / span + 0.5).toFloat(),
-        (0.5 - (latitudes[i] - centerY) / span).toFloat(), c) }
+    return valid.mapIndexed { i, c ->
+        PlotPoint(
+            ((xs[i] - centerX) / span + 0.5).toFloat(),
+            (0.5 - (latitudes[i] - centerY) / span).toFloat(),
+            c,
+        )
+    }
 }
 
 internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: ImageLayers): Bitmap {
@@ -62,7 +72,8 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     paint.color = Color.rgb(232, 240, 250)
     canvas.drawRoundRect(70f, 195f, 1010f, 990f, 28f, 28f, paint)
     if (layers.grid) {
-        paint.color = Color.rgb(203, 219, 237); paint.strokeWidth = 2f
+        paint.color = Color.rgb(203, 219, 237)
+        paint.strokeWidth = 2f
         for (line in 0..8) {
             val x = 110f + line * 107.5f
             val y = 230f + line * 90f
@@ -72,52 +83,100 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     }
     val plotted = projectChecks(rows.filter { it.result in layers.statuses })
     plotted.forEach { point ->
-        val x = 180f + point.x * 720f; val y = 270f + point.y * 650f
-        val (rgb, glyph) = when (point.check.result) {
-            Result.GOOD -> Color.rgb(5, 104, 71) to "✓"
-            Result.WEAK -> Color.rgb(126, 72, 0) to "△"
-            Result.NO_CONTACT -> Color.rgb(154, 32, 48) to "×"
-        }
-        paint.color = Color.WHITE; canvas.drawCircle(x, y, 22f, paint)
-        paint.color = rgb; canvas.drawCircle(x, y, 18f, paint)
-        text(glyph, x - 8f, y + 8f, 22f, Color.WHITE, true, false)
+        val x = 180f + point.x * 720f
+        val y = 270f + point.y * 650f
+        val style = point.check.result.style
+        paint.color = Color.WHITE
+        canvas.drawCircle(x, y, 22f, paint)
+        paint.color = style.ink.toArgb()
+        canvas.drawCircle(x, y, 18f, paint)
+        text(style.glyph, x - 8f, y + 8f, 22f, Color.WHITE, true, false)
         if (layers.rssi) point.check.rssiDbm?.let { text(context.getString(R.string.rssi_value, it), if (x > 700f) x - 28f else x + 28f, y + 6f, 20f, ink, right = x > 700f) }
-        if (layers.coordinates) point.check.fix?.let { text(context.getString(R.string.image_coordinates, it.latitude, it.longitude),
-            x, y + 45f, 18f, ink, right = x > 700f) }
+        if (layers.coordinates) {
+            point.check.fix?.let {
+                text(
+                    context.getString(R.string.image_coordinates, it.latitude, it.longitude),
+                    x,
+                    y + 45f,
+                    18f,
+                    ink,
+                    right = x > 700f,
+                )
+            }
+        }
     }
-    text(Result.entries.filter { it in layers.statuses }.joinToString("   •   ") { result ->
-        val glyph = when (result) { Result.GOOD -> "✓"; Result.WEAK -> "△"; Result.NO_CONTACT -> "×" }
-        "$glyph ${context.getString(result.label)}"
-    }, start, 1070f, 29f, ink, true)
+    text(
+        Result.entries.filter { it in layers.statuses }.joinToString("   •   ") { result ->
+            "${result.style.glyph} ${context.getString(result.label)}"
+        },
+        start,
+        1070f,
+        29f,
+        ink,
+        true,
+    )
     text(context.getString(R.string.image_counts, plotted.size, rows.count { it.result in layers.statuses && it.fix == null }), start, 1128f, 25f, soft)
     return bitmap
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun ImageExportSheet(rows: List<Check>, onDismiss: () -> Unit, onExport: (ImageLayers) -> Unit) {
+@Composable
+internal fun ImageExportSheet(rows: List<Check>, onDismiss: () -> Unit, onExport: (Bitmap) -> Unit) {
     val context = LocalContext.current
+    val view = LocalView.current
     var layers by remember { mutableStateOf(ImageLayers()) }
-    var preview by remember { mutableStateOf<Bitmap?>(null) }
+    var rendered by remember(rows, context) { mutableStateOf<Pair<ImageLayers, Bitmap>?>(null) }
+    val requestedLayers = layers
+    val preview = rendered?.takeIf { it.first == requestedLayers }?.second
     LaunchedEffect(rows, layers, context) {
-        preview = null
-        preview = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { renderSurveyImage(context, rows, layers) }
+        val bitmap = withContext(Dispatchers.Default) { renderSurveyImage(context, rows, requestedLayers) }
+        rendered = requestedLayers to bitmap
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    GlassSheet(onDismiss = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Dimens.spaceL),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
+        ) {
             Text(stringResource(R.string.image_title), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.image_disclaimer))
-            preview?.let { Image(it.asImageBitmap(), stringResource(R.string.image_preview), Modifier.fillMaxWidth().height(220.dp)) }
-            Result.entries.forEach { result ->
-                LayerToggle(result.label, result in layers.statuses) { enabled ->
-                    layers = layers.copy(statuses = if (enabled) layers.statuses + result else layers.statuses - result)
+            Text(stringResource(R.string.image_disclaimer), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            GlassPanel(Modifier.fillMaxWidth(), GlassControlShape) {
+                Box(Modifier.fillMaxWidth().height(Dimens.previewHeight).padding(Dimens.spaceS), contentAlignment = Alignment.Center) {
+                    if (preview != null) {
+                        Image(preview.asImageBitmap(), stringResource(R.string.image_preview), Modifier.clip(GlassControlShape))
+                    } else {
+                        CircularProgressIndicator(Modifier.size(Dimens.previewProgress))
+                    }
                 }
             }
-            LayerToggle(R.string.image_grid, layers.grid) { layers = layers.copy(grid = it) }
-            LayerToggle(R.string.image_rssi, layers.rssi) { layers = layers.copy(rssi = it) }
-            LayerToggle(R.string.image_coordinate_layer, layers.coordinates) { layers = layers.copy(coordinates = it) }
-            Text(stringResource(R.string.image_privacy), style = MaterialTheme.typography.bodySmall)
-            Button(onClick = { onExport(layers) }, enabled = preview != null && rows.any { it.fix != null && it.result in layers.statuses }, modifier = Modifier.fillMaxWidth()) {
+            GlassPanel(Modifier.fillMaxWidth(), GlassControlShape) {
+                Column {
+                    Result.entries.forEach { result ->
+                        LayerToggle(result.label, result in layers.statuses) { enabled ->
+                            layers = layers.copy(statuses = if (enabled) layers.statuses + result else layers.statuses - result)
+                        }
+                    }
+                    HorizontalDivider(Modifier.padding(horizontal = Dimens.spaceL))
+                    LayerToggle(R.string.image_grid, layers.grid) { layers = layers.copy(grid = it) }
+                    LayerToggle(R.string.image_rssi, layers.rssi) { layers = layers.copy(rssi = it) }
+                    LayerToggle(R.string.image_coordinate_layer, layers.coordinates) { layers = layers.copy(coordinates = it) }
+                }
+            }
+            Text(
+                stringResource(R.string.image_privacy),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Button(
+                onClick = {
+                    preview?.let {
+                        view.signalHaptic()
+                        onExport(it)
+                    }
+                },
+                enabled = preview != null && rows.any { it.fix != null && it.result in layers.statuses },
+                shape = GlassActionShape,
+                modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.primaryControl),
+            ) {
                 Text(stringResource(R.string.image_save))
             }
         }
@@ -125,8 +184,15 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
 }
 
 @Composable private fun LayerToggle(label: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange),
-        verticalAlignment = Alignment.CenterVertically) {
+    val view = LocalView.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget)
+            .toggleable(checked, role = Role.Switch, onValueChange = {
+                view.signalToggle(it)
+                onChange(it)
+            }).padding(horizontal = Dimens.spaceL),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(stringResource(label), Modifier.weight(1f))
         Switch(checked, onCheckedChange = null)
     }
