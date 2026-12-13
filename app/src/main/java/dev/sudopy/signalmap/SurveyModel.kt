@@ -204,7 +204,7 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
      * Saves a check at [picked] when the user chose a point on the map, otherwise at [recent] if that live
      * GPS reading is still usable, otherwise at the next usable GPS fix.
      */
-    internal fun log(result: Result, rssiDbm: Int?, longRange: Boolean, picked: GpsFix? = null, recent: GpsFix? = null) {
+    internal fun log(result: Result, rawRssi: Int?, longRange: Boolean, picked: GpsFix? = null, recent: GpsFix? = null) {
         if (busy || !ready || changingProject || surveyStopped) return
         busy = true
         val at = System.currentTimeMillis()
@@ -225,7 +225,7 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
             try {
                 val fix = known ?: if (precise) findUsableLocation(context, tap) else null
                 val saved = withContext(Dispatchers.IO) {
-                    store.save(Check(0, surveyId, result, at, fix, rssiDbm, longRange), projectId)
+                    store.save(Check(0, surveyId, result, at, fix, longRange = longRange, rawRssi = rawRssi), projectId)
                 }
                 historyRows.add(0, saved)
                 session = surveyId

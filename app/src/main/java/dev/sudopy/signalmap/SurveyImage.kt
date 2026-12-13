@@ -120,8 +120,8 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
         val x = mapped?.x?.plus(70f) ?: (180f + point.x * 720f)
         val y = mapped?.y?.plus(195f) ?: (270f + point.y * 650f)
         marker(point.check.result, x, y, 19f)
-        val signal = point.check.rssiDbm.takeIf { layers.rssi }
-        signal?.let { annotation(context.getString(R.string.rssi_value, it), x, y) }
+        val signal = if (layers.rssi) point.check.signalLabel(context) else null
+        signal?.let { annotation(it, x, y) }
         if (layers.coordinates) {
             point.check.fix?.let {
                 annotation(

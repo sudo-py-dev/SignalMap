@@ -6,7 +6,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-internal class CheckStore(context: Context, name: String = "checks.db") : SQLiteOpenHelper(context, name, null, 4) {
+internal class CheckStore(context: Context, name: String = "checks.db") : SQLiteOpenHelper(context, name, null, 5) {
     companion object {
         private var instance: CheckStore? = null
 
@@ -17,6 +17,7 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE checks (id INTEGER PRIMARY KEY, survey INTEGER NOT NULL, result TEXT NOT NULL, at_ms INTEGER NOT NULL, lat REAL, lon REAL, accuracy REAL, rssi_dbm INTEGER, long_range INTEGER NOT NULL DEFAULT 0, project_id INTEGER NOT NULL DEFAULT $DEFAULT_PROJECT_ID, map_point INTEGER NOT NULL DEFAULT 0)")
         createProjects(db)
+        addRawRssi(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -31,6 +32,11 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
         if (oldVersion < 4) {
             db.execSQL("ALTER TABLE checks ADD COLUMN map_point INTEGER NOT NULL DEFAULT 0")
         }
+        if (oldVersion < 5) addRawRssi(db)
+    }
+
+    private fun addRawRssi(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE checks ADD COLUMN rssi_raw INTEGER")
     }
 
     private fun createProjects(db: SQLiteDatabase) {
@@ -58,6 +64,7 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
             put("result", check.result.name)
             put("at_ms", check.checkedAtMs)
             put("rssi_dbm", check.rssiDbm)
+            put("rssi_raw", check.rawRssi)
             put("long_range", if (check.longRange) 1 else 0)
             check.fix?.let {
                 put("lat", it.latitude)
@@ -102,7 +109,7 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
     }
 
     private fun select(clause: String, args: Array<String>? = null): Cursor = readableDatabase.rawQuery(
-        "SELECT id, survey, result, at_ms, lat, lon, accuracy, rssi_dbm, long_range, map_point FROM checks $clause",
+        "SELECT id, survey, result, at_ms, lat, lon, accuracy, rssi_dbm, long_range, map_point, rssi_raw FROM checks $clause",
         args,
     )
 
@@ -120,5 +127,6 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
         if (isNull(4)) null else GpsFix(getDouble(4), getDouble(5), getFloat(6), 0, pickedOnMap = getInt(9) != 0),
         if (isNull(7)) null else getInt(7),
         getInt(8) != 0,
+        if (isNull(10)) null else getInt(10),
     )
 }

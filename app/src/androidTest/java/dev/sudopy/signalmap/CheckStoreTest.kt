@@ -20,14 +20,17 @@ class CheckStoreTest {
                 db.execSQL(
                     "CREATE TABLE checks (id INTEGER PRIMARY KEY, survey INTEGER NOT NULL, result TEXT NOT NULL, at_ms INTEGER NOT NULL, lat REAL, lon REAL, accuracy REAL, rssi_dbm INTEGER, long_range INTEGER NOT NULL DEFAULT 0)",
                 )
-                db.execSQL("INSERT INTO checks (id, survey, result, at_ms) VALUES (7, 100, 'WEAK', 123)")
+                db.execSQL("INSERT INTO checks (id, survey, result, at_ms, rssi_dbm, long_range) VALUES (7, 100, 'WEAK', 123, -105, 1)")
                 db.version = 2
             }
             CheckStore(context, name).use { store ->
                 assertEquals(listOf(SurveyProject(DEFAULT_PROJECT_ID, null)), store.projects())
                 val site = store.createProject("  North ridge ")
                 assertEquals("North ridge", site.name)
-                val saved = store.save(Check(0, 100, Result.GOOD, 456, GpsFix(0.001, 0.002, 9f, 0)), site.id)
+                val legacy = store.load().single()
+                assertEquals(context.getString(R.string.rssi_value, -105), legacy.signalLabel(context))
+                val saved = store.save(Check(0, 100, Result.GOOD, 456, GpsFix(0.001, 0.002, 9f, 0), longRange = true, rawRssi = 172), site.id)
+                assertEquals(context.getString(R.string.raw_rssi_value, 172), saved.signalLabel(context))
                 assertEquals(listOf(7L), store.history(null, 10).map(Check::id))
                 assertEquals(listOf(saved), store.history(null, 10, site.id))
                 assertEquals(listOf(saved), store.latestPins(10, site.id))
@@ -38,6 +41,7 @@ class CheckStoreTest {
                 assertEquals(listOf(saved), store.load(site.id))
                 val csv = StringBuilder().also { store.writeCsv(it, site.id) }.toString()
                 assertTrue("GOOD" in csv)
+                assertTrue("long,,172" in csv)
                 assertFalse("WEAK" in csv)
             }
         } finally {

@@ -76,9 +76,10 @@
         <item quantity="other">%1$d اختبار بلا علامات موقع</item>
     </plurals>
     <string name="long_range">اختبار بعيد المدى</string>
-    <string name="rssi_optional">قوة الإشارة RSSI بوحدة dBm (اختياري)</string>
+    <string name="rssi_optional">قيمة RSSI الخام (اختياري)</string>
+    <string name="raw_rssi_value">RSSI: %1$d</string>
     <string name="rssi_help">أدخل القراءة الظاهرة على جهاز اللاسلكي أو اترك الحقل فارغًا.</string>
-    <string name="rssi_error">أدخل عددًا صحيحًا من سالب 200 إلى صفر أو امسح الحقل.</string>
+    <string name="rssi_error">أدخل عددًا صحيحًا أو اترك الحقل فارغًا.</string>
     <string name="rssi_value">قوة الإشارة: %1$d dBm</string>
     <string name="image_title">مسح SignalMap</string>
     <string name="image_disclaimer">النقاط المسجلة فقط. الخلفية للمرجع وليست تقديرًا للتغطية.</string>

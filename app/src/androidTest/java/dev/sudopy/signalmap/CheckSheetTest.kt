@@ -50,12 +50,12 @@ class CheckSheetTest {
         rule.onNodeWithTag("optional-rssi").performTextInput("bogus")
         rule.onNodeWithTag("GOOD").assertIsNotEnabled()
         val field = rule.onNodeWithTag("optional-rssi")
-        field.performTextReplacement("-00001050")
+        field.performTextReplacement("00000105x")
         rule.onNodeWithTag("GOOD").assertIsNotEnabled()
-        field.performTextReplacement("−١٠٥")
+        field.performTextReplacement("١٧٢")
         rule.activityRule.scenario.recreate()
         waitForSurvey()
-        rule.onNodeWithTag("optional-rssi").assertTextContains("−١٠٥")
+        rule.onNodeWithTag("optional-rssi").assertTextContains("١٧٢")
         rule.onNodeWithTag("GOOD").assertIsEnabled()
     }
 

@@ -5,7 +5,7 @@ Log how a radio check went and see where it happened. SignalMap is an Android ap
 ## Log a check
 
 1. Do a radio check. Tap **Log check** and select **Good**, **Weak**, or **No contact**.
-2. For a long-range check, turn on **Long-range check** and optionally enter the RSSI in dBm shown by your radio. SignalMap does not measure the signal itself or connect to the radio.
+2. For a long-range check, turn on **Long-range check** and optionally enter the raw RSSI shown by your radio as a whole number. SignalMap saves it without conversion in `rssi_raw`. Older readings keep their original dBm units in `rssi_dbm`.
 3. With an accurate GPS fix, the app drops a pin. If it cannot get an accurate fix, the check is saved without a pin. No location is guessed. Stay where you performed the check while GPS is finding a fix.
 
 Tap the project name in the toolbar to create or switch projects. Existing checks appear in **General**. Each project has its own map pins, saved checks, and exports. Switching projects closes the current survey.
