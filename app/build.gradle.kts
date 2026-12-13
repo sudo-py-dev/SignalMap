@@ -173,6 +173,9 @@ tasks.register("verifyKotlinBuildPlugin") {
 configurations.configureEach {
     if (name == "unified-test-platform-android-test-plugin-result-listener-gradle") {
         resolutionStrategy.force(
+            "org.bouncycastle:bcprov-jdk18on:1.87",
+            "org.bouncycastle:bcpkix-jdk18on:1.87",
+            "org.bouncycastle:bcutil-jdk18on:1.87",
             "org.apache.commons:commons-lang3:3.22.0",
             "org.apache.httpcomponents:httpclient:4.5.14",
         )
@@ -184,7 +187,9 @@ tasks.register("verifyAndroidBuildHelpers") {
         val host = buildscript.configurations.getByName("classpath")
         val listener = configurations.getByName("unified-test-platform-android-test-plugin-result-listener-gradle")
         val shared = mapOf("commons-lang3" to "3.22.0", "httpclient" to "4.5.14")
-        val scoped = mapOf(host to shared + mapOf("jose4j" to "0.9.6", "jdom2" to "2.0.6.1"), listener to shared)
+        val listenerCrypto = setOf("bcprov-jdk18on", "bcpkix-jdk18on", "bcutil-jdk18on")
+            .associateWith { "1.87" }
+        val scoped = mapOf(host to shared + mapOf("jose4j" to "0.9.6", "jdom2" to "2.0.6.1"), listener to shared + listenerCrypto)
         scoped.forEach { (configuration, expected) ->
             val selected = configuration.incoming.resolutionResult.allComponents
                 .mapNotNull { it.moduleVersion }
