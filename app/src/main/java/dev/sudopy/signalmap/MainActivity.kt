@@ -222,7 +222,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(lastPin?.id) {
             lastPin?.fix?.let { camera.position = CameraPosition.fromLatLngZoom(LatLng(it.latitude, it.longitude), 15f) }
         }
-        GoogleMap(Modifier.fillMaxSize(), cameraPositionState = camera) {
+        GoogleMap(modifier = Modifier.fillMaxSize(), cameraPositionState = camera) {
             pinned.forEach { check -> key(check.id) {
                 val fix = requireNotNull(check.fix)
                 val hue = when (check.result) {
