@@ -7,7 +7,15 @@ import java.time.Instant
 enum class Result(val label: Int) { GOOD(R.string.good), WEAK(R.string.weak), NO_CONTACT(R.string.no_contact) }
 
 /** A check location. [pickedOnMap] marks a point the user tapped instead of a GPS reading; it has no accuracy. */
-data class GpsFix(val latitude: Double, val longitude: Double, val accuracyM: Float, val elapsedMs: Long, val pickedOnMap: Boolean = false)
+data class GpsFix(
+    val latitude: Double,
+    val longitude: Double,
+    val accuracyM: Float,
+    val elapsedMs: Long,
+    val pickedOnMap: Boolean = false,
+    val speedMps: Float? = null,
+    val course: Float? = null,
+)
 
 internal fun mapPoint(latitude: Double, longitude: Double): GpsFix? = GpsFix(latitude, longitude, 0f, 0, pickedOnMap = true)
     .takeIf { latitude in -90.0..90.0 && longitude in -180.0..180.0 }

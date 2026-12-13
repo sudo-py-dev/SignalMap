@@ -281,6 +281,8 @@ private fun Location.toFix() = GpsFix(
     longitude,
     if (hasAccuracy()) accuracy else -1f,
     elapsedRealtimeNanos / 1_000_000,
+    speedMps = speed.takeIf { hasSpeed() },
+    course = bearing.takeIf { hasBearing() && (!hasBearingAccuracy() || bearingAccuracyDegrees <= 30f) },
 )
 
 /**
