@@ -74,4 +74,7 @@
     <string name="image_saved">תמונת הסבב נשמרה.</string>
     <string name="image_error">לא הצלחנו לשמור את תמונת הסבב.</string>
     <string name="image_export">ייצוא תמונת סבב</string>
+    <string name="map_recenter">מרכוז למיקום שלי</string>
+    <string name="map_centered">המפה ממורכזת על המיקום שלך.</string>
+    <string name="map_fix_unavailable">המיקום לא זמין. כדאי להפעיל GPS או לנסות במקום פתוח יותר.</string>
 </resources>

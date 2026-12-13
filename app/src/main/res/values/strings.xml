@@ -75,4 +75,7 @@
     <string name="image_saved">Survey image saved.</string>
     <string name="image_error">Couldn’t save the survey image.</string>
     <string name="image_export">Export survey image</string>
+    <string name="map_recenter">Recenter on my location</string>
+    <string name="map_centered">Map centered on your location.</string>
+    <string name="map_fix_unavailable">Location unavailable. Turn on GPS or try somewhere with a clearer view of the sky.</string>
 </resources>

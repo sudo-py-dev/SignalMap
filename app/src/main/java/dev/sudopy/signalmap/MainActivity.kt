@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.platform.testTag
@@ -41,6 +42,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.os.CancellationSignal
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
@@ -66,6 +68,12 @@ class MainActivity : AppCompatActivity() {
     private var status by mutableIntStateOf(0)
     private var statusResult by mutableStateOf<Result?>(null)
     private var settings by mutableStateOf(false)
+    private var mapForeground by mutableStateOf(false)
+    private var mapPermission by mutableStateOf(false)
+    private var locating by mutableStateOf(false)
+    private var recenterAfterPermission = false
+    private var recenterJob: Job? = null
+    private var mapCenter by mutableStateOf<GpsFix?>(null)
     private var imageSheet by mutableStateOf(false)
     private var pendingLayers = ImageLayers()
     private var imageRows: List<Check>? = null
@@ -73,7 +81,10 @@ class MainActivity : AppCompatActivity() {
     private var theme by mutableStateOf(ThemeChoice.SYSTEM)
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        status = if (hasPrecise()) R.string.gps_ready else R.string.precise_off
+        mapPermission = hasPrecise()
+        status = if (mapPermission) R.string.gps_ready else R.string.precise_off
+        if (recenterAfterPermission && mapPermission) recenterMap()
+        recenterAfterPermission = false
     }
     private val export = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri == null) return@registerForActivityResult
@@ -147,6 +158,38 @@ class MainActivity : AppCompatActivity() {
                     onLanguage = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it.tag)) },
                 ) else SurveyScreen()
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        mapPermission = hasPrecise()
+        mapForeground = true
+    }
+
+    override fun onPause() {
+        mapForeground = false
+        recenterJob?.cancel()
+        super.onPause()
+    }
+
+    private fun recenterMap() {
+        if (locating || busy) return
+        if (!hasPrecise()) {
+            recenterAfterPermission = true
+            askForLocation()
+            return
+        }
+        locating = true
+        status = R.string.gps_wait
+        recenterJob = lifecycleScope.launch {
+            try {
+                val fix = try { findFix(SystemClock.elapsedRealtime()) } catch (_: IllegalArgumentException) { null }
+                if (fix != null) {
+                    mapCenter = fix
+                    status = R.string.map_centered
+                } else status = R.string.map_fix_unavailable
+            } finally { locating = false }
         }
     }
 
@@ -357,12 +400,24 @@ class MainActivity : AppCompatActivity() {
         LaunchedEffect(lastPin?.id) {
             lastPin?.fix?.let { camera.position = CameraPosition.fromLatLngZoom(LatLng(it.latitude, it.longitude), 15f) }
         }
+        LaunchedEffect(mapCenter) {
+            mapCenter?.let { fix ->
+                camera.position = CameraPosition.fromLatLngZoom(LatLng(fix.latitude, fix.longitude), 16f)
+                mapCenter = null
+            }
+        }
         val context = LocalContext.current
         val dark = isSystemOrSelectedDark()
-        val properties = remember(context, dark) {
-            MapProperties(mapStyleOptions = if (dark) MapStyleOptions.loadRawResourceStyle(context, R.raw.map_dark) else null)
+        val properties = remember(context, dark, mapPermission, mapForeground) {
+            MapProperties(
+                isMyLocationEnabled = mapPermission && mapForeground,
+                mapStyleOptions = MapStyleOptions.loadRawResourceStyle(context, if (dark) R.raw.map_dark else R.raw.map_field),
+            )
         }
-        GoogleMap(modifier = Modifier.fillMaxSize(), cameraPositionState = camera, properties = properties) {
+        GoogleMap(
+            modifier = Modifier.fillMaxSize(), cameraPositionState = camera, properties = properties,
+            uiSettings = MapUiSettings(myLocationButtonEnabled = false, zoomControlsEnabled = false),
+        ) {
             pinned.forEach { check -> key(check.id) {
                 val fix = requireNotNull(check.fix)
                 val hue = when (check.result) {
@@ -374,6 +429,20 @@ class MainActivity : AppCompatActivity() {
                     snippet = check.rssiDbm?.let { stringResource(R.string.rssi_value, it) }
                         ?: stringResource(R.string.gps_accuracy, fix.accuracyM.toInt()), icon = BitmapDescriptorFactory.defaultMarker(hue))
             } }
+        }
+        val unpinned = rows.count { it.fix == null }
+        if (unpinned > 0) {
+            Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.TopStart) {
+                Surface(shape = RoundedCornerShape(16.dp), shadowElevation = 2.dp) {
+                    Text(pluralStringResource(R.plurals.unpinned_checks, unpinned, unpinned),
+                        Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 28.dp), contentAlignment = Alignment.BottomEnd) {
+            SmallFloatingActionButton(onClick = ::recenterMap) {
+                Icon(Icons.Default.MyLocation, stringResource(R.string.map_recenter))
+            }
         }
         if (rows.any { it.fix == null }) {
             Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.TopStart) {
