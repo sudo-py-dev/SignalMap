@@ -16,6 +16,8 @@ The first check starts a survey. **More → End survey** pauses logging for the 
 
 ## View and export
 
+Use **More → Share CSV** or **Share PNG** to open Android’s share sheet without saving a file first. The CSV includes available coordinates. The quick PNG uses the default layers with RSSI and coordinate labels off. To customize it, open **Export survey image**, adjust **Image layers**, then tap the share icon in the preview. The map and point positions may reveal your location.
+
 - **Offline map:** Install an OpenStreetMap area and choose Street, Dark streets, or Survey. GPS logging and saved checks still work without an installed area.
 - **CSV:** Use **More → Export CSV** to export the status, timestamp, available GPS details, range mode, and optional RSSI. GPS columns may contain real coordinates. Review the file before sharing it.
 - **PNG:** Use **More → Export survey image** to preview a plot of recorded GPS points. Choose which statuses to show and whether to include the grid, RSSI labels, or coordinate labels. RSSI and coordinate labels are off by default. Relative positions still appear. The PNG can use the installed OpenStreetMap layer with attribution. Otherwise it uses the dots and selected grid. No coverage is inferred. Checks without GPS are counted separately, not placed on the plot.

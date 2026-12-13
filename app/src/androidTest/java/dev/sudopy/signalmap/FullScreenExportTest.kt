@@ -24,10 +24,11 @@ class FullScreenExportTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val rows = listOf(Check(1, 1, Result.GOOD, 0, mapPoint(32.79, 35.47)))
         var exported: Bitmap? = null
+        var shared: Bitmap? = null
         var dismissed = false
         rule.setContent {
             SignalMapTheme(false) {
-                ImageExportScreen(rows, { dismissed = true }) { exported = it }
+                ImageExportScreen(rows, { dismissed = true }, onShare = { shared = it }) { exported = it }
             }
         }
         val label = context.getString(R.string.image_preview)
@@ -55,9 +56,11 @@ class FullScreenExportTest {
             up(1)
             up(0)
         }
+        rule.onNodeWithContentDescription(context.getString(R.string.share_png)).assertIsEnabled().performClick()
         rule.onNodeWithText(context.getString(R.string.image_save)).assertIsEnabled().performClick()
         rule.runOnIdle {
             val image = requireNotNull(exported)
+            assertTrue(image === shared)
             assertEquals(1080, image.width)
             assertEquals(1200, image.height)
             assertTrue(image.sameAs(renderSurveyImage(context, rows, ImageLayers(grid = false))))

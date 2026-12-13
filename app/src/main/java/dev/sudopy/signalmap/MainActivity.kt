@@ -92,6 +92,7 @@ class MainActivity : AppCompatActivity() {
     private val mapPackDirectory get() = java.io.File(filesDir, "offline-maps")
     private var pickedPoint by mutableStateOf<GpsFix?>(null)
     private var imageLoading by mutableStateOf(false)
+    private var sharing by mutableStateOf(false)
     private var imageRows by mutableStateOf<List<Check>?>(null)
     private var projectPickerOpen by mutableStateOf(false)
     private var pendingCsvProject: Long? = null
@@ -334,6 +335,37 @@ class MainActivity : AppCompatActivity() {
         window.decorView.signalHaptic(SignalHaptic.Confirm)
     }
 
+    private fun shareSurvey(format: ShareFormat, layer: MapLayer, preview: Bitmap? = null) {
+        if (sharing) return
+        val project = survey.project.id
+        val archive = mapArchive
+        sharing = true
+        lifecycleScope.launch {
+            try {
+                val send = when (format) {
+                    ShareFormat.CSV -> withContext(Dispatchers.IO) { shareCsv(survey.store, project) }
+
+                    ShareFormat.PNG -> {
+                        val image = preview ?: run {
+                            val rows = withContext(Dispatchers.IO) { survey.store.load(project) }
+                            val map = archive?.let { snapshotSurveyBasemap(this@MainActivity, it, layer, rows) }
+                            withContext(Dispatchers.Default) {
+                                renderSurveyImage(this@MainActivity, rows, ImageLayers(grid = archive == null), map)
+                            }
+                        }
+                        withContext(Dispatchers.IO) { sharePng(image) }
+                    }
+                }
+                if (mapForeground) startActivity(Intent.createChooser(send, null))
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                android.widget.Toast.makeText(this@MainActivity, R.string.share_error, android.widget.Toast.LENGTH_SHORT).show()
+            } finally {
+                sharing = false
+            }
+        }
+    }
+
     private fun openImagePreview() {
         if (imageLoading || survey.pendingImage != null) return
         imageLoading = true
@@ -471,7 +503,7 @@ class MainActivity : AppCompatActivity() {
                                     busy && notice != null -> stringResource(notice.message)
                                     !ready && notice != null -> stringResource(notice.message)
                                     changingProject -> stringResource(R.string.project_opening)
-                                    imageLoading -> stringResource(R.string.loading)
+                                    imageLoading || sharing -> stringResource(R.string.loading)
                                     stopped -> stringResource(R.string.survey_ended)
                                     status != 0 -> stringResource(status)
                                     notice?.result != null -> stringResource(notice.message, stringResource(notice.result.label))
@@ -563,6 +595,8 @@ class MainActivity : AppCompatActivity() {
                     survey.endSurvey()
                 },
                 onImage = ::openImagePreview,
+                onShare = { shareSurvey(it, mapLayer) },
+                sharing = sharing,
                 onCsv = {
                     if (pendingCsvProject == null) {
                         pendingCsvProject = survey.project.id
@@ -581,7 +615,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
         imageRows?.let { rowsForImage ->
-            ImageExportScreen(rowsForImage, { imageRows = null }, archive = mapArchive, mapLayer = mapLayer) { bitmap ->
+            ImageExportScreen(
+                rowsForImage,
+                { imageRows = null },
+                archive = mapArchive,
+                mapLayer = mapLayer,
+                sharing = sharing,
+                onShare = { shareSurvey(ShareFormat.PNG, mapLayer, it) },
+            ) { bitmap ->
                 if (survey.pendingImage == null) {
                     survey.pendingImage = bitmap
                     imageRows = null

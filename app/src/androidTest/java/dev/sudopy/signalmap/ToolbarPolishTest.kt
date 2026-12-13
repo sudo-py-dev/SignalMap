@@ -90,6 +90,7 @@ class ToolbarPolishTest {
                             onEndSurvey = {},
                             onImage = {},
                             onCsv = {},
+                            onShare = {},
                         )
                     } else {
                         Text("Sheet closed")
@@ -98,6 +99,8 @@ class ToolbarPolishTest {
             }
         }
         rule.onNodeWithText(context.getString(R.string.end_survey)).assertIsNotEnabled()
+        rule.onNodeWithText(context.getString(R.string.share_png)).assertIsNotEnabled()
+        rule.onNodeWithText(context.getString(R.string.share_csv)).assertIsNotEnabled()
         rule.onNodeWithText(context.getString(R.string.settings)).performClick()
         rule.onNodeWithText("Sheet closed").assertExists()
         rule.runOnIdle { assertEquals(listOf("close", "settings"), events) }

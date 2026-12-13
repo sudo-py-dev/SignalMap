@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,6 +42,8 @@ internal fun MoreSheet(
     onEndSurvey: () -> Unit,
     onImage: () -> Unit,
     onCsv: () -> Unit,
+    onShare: (ShareFormat) -> Unit,
+    sharing: Boolean = false,
 ) {
     GlassSheet(onDismiss = onDismiss, expandOnOpen = true, respectHorizontalInsets = true) {
         Column(
@@ -66,6 +69,10 @@ internal fun MoreSheet(
                     MoreRow(Icons.Outlined.Image, R.string.image_export, onDismiss, onImage, imageAvailable)
                     GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
                     MoreRow(Icons.Outlined.Download, R.string.export_csv, onDismiss, onCsv, csvAvailable)
+                    GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
+                    MoreRow(Icons.Outlined.Share, R.string.share_png, onDismiss, { onShare(ShareFormat.PNG) }, imageAvailable && !sharing)
+                    GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
+                    MoreRow(Icons.Outlined.Share, R.string.share_csv, onDismiss, { onShare(ShareFormat.CSV) }, csvAvailable && !sharing)
                 }
             }
         }

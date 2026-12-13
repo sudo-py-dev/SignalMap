@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -168,6 +169,8 @@ internal fun ImageExportScreen(
     onDismiss: () -> Unit,
     archive: File? = null,
     mapLayer: MapLayer = MapLayer.STREET,
+    sharing: Boolean = false,
+    onShare: (Bitmap) -> Unit,
     onExport: (Bitmap) -> Unit,
 ) {
     val context = LocalContext.current
@@ -178,6 +181,7 @@ internal fun ImageExportScreen(
     var rendered by remember(rows, context, archive, mapLayer, mapOption) { mutableStateOf<Pair<ImageLayers, Bitmap>?>(null) }
     val requestedLayers = layers
     val preview = rendered?.takeIf { it.first == requestedLayers }?.second
+    val canExport = preview != null && !sharing && rows.any { it.fix != null && it.result in layers.statuses }
     var background by remember(rows, layers.statuses, context, archive, mapLayer, mapOption) {
         mutableStateOf<SurveyBasemap?>(null)
     }
@@ -210,6 +214,9 @@ internal fun ImageExportScreen(
                         GlassIconButton(onClick = { showLayers = true }) {
                             Icon(Icons.Outlined.Layers, stringResource(R.string.image_layers))
                         }
+                        GlassIconButton(onClick = { preview?.let(onShare) }, enabled = canExport) {
+                            Icon(Icons.Outlined.Share, stringResource(R.string.share_png))
+                        }
                     },
                 )
                 Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
@@ -225,7 +232,7 @@ internal fun ImageExportScreen(
                                 onExport(it)
                             }
                         },
-                        enabled = preview != null && rows.any { it.fix != null && it.result in layers.statuses },
+                        enabled = canExport,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(stringResource(R.string.image_save)) }
                 }
