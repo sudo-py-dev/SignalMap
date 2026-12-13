@@ -8,6 +8,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.android.MapLibre
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.Style
 import org.maplibre.android.snapshotter.MapSnapshotter
 import java.io.File
 import kotlin.coroutines.resume
@@ -28,7 +29,7 @@ internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, laye
         suspendCancellableCoroutine { continuation ->
             MapLibre.getInstance(context.applicationContext)
             val options = MapSnapshotter.Options(940, 795)
-                .withStyleJson(offlineStyle(context, layer, archive))
+                .withStyleBuilder(Style.Builder().fromJson(offlineStyle(context, layer, archive)))
                 .withRegion(box)
                 .withPadding(40, 40, 40, 55)
                 .withLogo(false)
