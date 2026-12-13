@@ -69,13 +69,15 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           test -r /dev/kvm && test -w /dev/kvm
           image='system-images;android-35;google_apis;x86_64'
-          sdkmanager --install "$image"
-          printf 'no\n' | avdmanager create avd --force --name signalmap-recenter --package "$image"
+          cmdline="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$cmdline/sdkmanager" --install emulator "$image"
+          printf 'no\n' | "$cmdline/avdmanager" create avd --force --name signalmap-recenter --package "$image"
           "$ANDROID_HOME/emulator/emulator" -avd signalmap-recenter -no-window -no-audio -no-boot-anim \
             -gpu swiftshader_indirect -no-snapshot -camera-back none -camera-front none \
             > "$RUNNER_TEMP/signalmap-emulator.log" 2>&1 &
           emulator_pid=$!
           trap 'kill "$emulator_pid" 2>/dev/null || true; tail -80 "$RUNNER_TEMP/signalmap-emulator.log"' EXIT
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
           timeout 240 bash -c 'until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do sleep 3; done'
           adb shell input keyevent 82
           adb install -r app/build/outputs/apk/debug/app-debug.apk
