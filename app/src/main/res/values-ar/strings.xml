@@ -91,6 +91,7 @@
     <string name="image_coordinate_layer">إظهار إحداثيات الموقع</string>
     <string name="image_privacy">قد تكشف الصورة مكان المسح حتى من دون إظهار الإحداثيات. راجعها قبل المشاركة.</string>
     <string name="image_save">حفظ PNG</string>
+    <string name="image_layers">طبقات الصورة</string>
     <string name="image_saved">تم حفظ صورة المسح.</string>
     <string name="image_error">تعذّر حفظ صورة المسح.</string>
     <string name="image_export">تصدير صورة المسح</string>

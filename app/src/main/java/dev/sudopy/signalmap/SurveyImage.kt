@@ -7,21 +7,30 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -153,9 +162,8 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     return bitmap
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ImageExportSheet(
+internal fun ImageExportScreen(
     rows: List<Check>,
     onDismiss: () -> Unit,
     archive: File? = null,
@@ -184,56 +192,101 @@ internal fun ImageExportSheet(
         val bitmap = withContext(Dispatchers.Default) { renderSurveyImage(context, rows, requestedLayers, map) }
         rendered = requestedLayers to bitmap
     }
-    GlassSheet(onDismiss = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Dimens.spaceL),
-            verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
-        ) {
-            Text(stringResource(R.string.image_title), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.image_disclaimer), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            GlassPanel(Modifier.fillMaxWidth(), GlassControlShape) {
-                Box(Modifier.fillMaxWidth().height(Dimens.previewHeight).padding(Dimens.spaceS), contentAlignment = Alignment.Center) {
-                    if (preview != null) {
-                        Image(preview.asImageBitmap(), stringResource(R.string.image_preview), Modifier.clip(GlassControlShape))
-                    } else {
-                        CircularProgressIndicator(Modifier.size(Dimens.previewProgress))
-                    }
+    var showLayers by remember { mutableStateOf(false) }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
+                GlassToolbar(
+                    title = { Text(stringResource(R.string.image_title), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                    navigation = {
+                        GlassIconButton(onClick = onDismiss) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back))
+                        }
+                    },
+                    actions = {
+                        GlassIconButton(onClick = { showLayers = true }) {
+                            Icon(Icons.Outlined.Layers, stringResource(R.string.image_layers))
+                        }
+                    },
+                )
+                Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
+                    if (preview == null) CircularProgressIndicator(Modifier.size(Dimens.previewProgress)) else SurveyPreview(preview)
+                }
+                Column(Modifier.fillMaxWidth().padding(Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
+                    if (requestedMapFailed) Text(stringResource(R.string.osm_export_fallback))
+                    Text(stringResource(R.string.image_privacy), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    GlassAction(
+                        onClick = {
+                            preview?.let {
+                                view.signalHaptic()
+                                onExport(it)
+                            }
+                        },
+                        enabled = preview != null && rows.any { it.fix != null && it.result in layers.statuses },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.image_save)) }
                 }
             }
-            GlassPanel(Modifier.fillMaxWidth(), GlassControlShape) {
-                Column {
-                    Result.entries.forEach { result ->
-                        LayerToggle(result.label, result in layers.statuses) { enabled ->
-                            layers = layers.copy(statuses = if (enabled) layers.statuses + result else layers.statuses - result)
+        }
+        if (showLayers) {
+            GlassSheet(onDismiss = { showLayers = false }, expandOnOpen = true) {
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Dimens.spaceL),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
+                ) {
+                    Text(stringResource(R.string.image_layers), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.image_disclaimer), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    GlassPanel(Modifier.fillMaxWidth(), GlassControlShape) {
+                        Column {
+                            Result.entries.forEach { result ->
+                                LayerToggle(result.label, result in layers.statuses) { enabled ->
+                                    layers = layers.copy(statuses = if (enabled) layers.statuses + result else layers.statuses - result)
+                                }
+                            }
+                            GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
+                            if (archive != null) LayerToggle(R.string.osm_export_layer, mapOption) { mapOption = it }
+                            LayerToggle(R.string.image_grid, layers.grid) { layers = layers.copy(grid = it) }
+                            LayerToggle(R.string.image_rssi, layers.rssi) { layers = layers.copy(rssi = it) }
+                            LayerToggle(R.string.image_coordinate_layer, layers.coordinates) { layers = layers.copy(coordinates = it) }
                         }
                     }
-                    GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
-                    if (archive != null) LayerToggle(R.string.osm_export_layer, mapOption) { mapOption = it }
-                    LayerToggle(R.string.image_grid, layers.grid) { layers = layers.copy(grid = it) }
-                    LayerToggle(R.string.image_rssi, layers.rssi) { layers = layers.copy(rssi = it) }
-                    LayerToggle(R.string.image_coordinate_layer, layers.coordinates) { layers = layers.copy(coordinates = it) }
-                }
-            }
-            Text(
-                stringResource(R.string.image_privacy),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-            )
-            if (requestedMapFailed) Text(stringResource(R.string.osm_export_fallback))
-            GlassAction(
-                onClick = {
-                    preview?.let {
-                        view.signalHaptic()
-                        onExport(it)
+                    GlassAction(onClick = { showLayers = false }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.image_preview))
                     }
-                },
-                enabled = preview != null && rows.any { it.fix != null && it.result in layers.statuses },
-                modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.primaryControl),
-            ) {
-                Text(stringResource(R.string.image_save))
+                }
             }
         }
     }
+}
+
+@Composable
+private fun SurveyPreview(bitmap: Bitmap) {
+    var scale by remember(bitmap) { mutableFloatStateOf(1f) }
+    var offset by remember(bitmap) { mutableStateOf(Offset.Zero) }
+    Image(
+        bitmap.asImageBitmap(),
+        stringResource(R.string.image_preview),
+        Modifier.fillMaxSize().pointerInput(bitmap) {
+            detectTransformGestures { centroid, pan, zoom, _ ->
+                val next = (scale * zoom).coerceIn(1f, 5f)
+                val focus = centroid - Offset(size.width / 2f, size.height / 2f)
+                val target = focus + (offset - focus) * (next / scale) + pan
+                val fit = minOf(size.width.toFloat() / bitmap.width, size.height.toFloat() / bitmap.height)
+                val x = maxOf(0f, (bitmap.width * fit * next - size.width) / 2)
+                val y = maxOf(0f, (bitmap.height * fit * next - size.height) / 2)
+                scale = next
+                offset = Offset(target.x.coerceIn(-x, x), target.y.coerceIn(-y, y))
+            }
+        }.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+            translationX = offset.x
+            translationY = offset.y
+        },
+    )
 }
 
 @Composable private fun LayerToggle(label: Int, checked: Boolean, onChange: (Boolean) -> Unit) {

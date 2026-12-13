@@ -87,6 +87,7 @@
     <string name="image_coordinate_layer">Show GPS coordinates</string>
     <string name="image_privacy">The image may reveal where you surveyed even without coordinate labels. Review it before sharing.</string>
     <string name="image_save">Save PNG</string>
+    <string name="image_layers">Image layers</string>
     <string name="image_saved">Survey image saved.</string>
     <string name="image_error">Couldn’t save the survey image.</string>
     <string name="image_export">Export survey image</string>

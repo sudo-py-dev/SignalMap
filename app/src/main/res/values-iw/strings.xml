@@ -85,6 +85,7 @@
     <string name="image_coordinate_layer">הצגת קואורדינטות GPS</string>
     <string name="image_privacy">התמונה עלולה לחשוף היכן נערך הסקר גם בלי תוויות קואורדינטות. בדקו אותה לפני השיתוף.</string>
     <string name="image_save">שמירת PNG</string>
+    <string name="image_layers">שכבות התמונה</string>
     <string name="image_saved">תמונת הסבב נשמרה.</string>
     <string name="image_error">לא הצלחנו לשמור את תמונת הסבב.</string>
     <string name="image_export">ייצוא תמונת סבב</string>

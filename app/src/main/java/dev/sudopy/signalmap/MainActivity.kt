@@ -581,7 +581,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         imageRows?.let { rowsForImage ->
-            ImageExportSheet(rowsForImage, { imageRows = null }, archive = mapArchive, mapLayer = mapLayer) { bitmap ->
+            ImageExportScreen(rowsForImage, { imageRows = null }, archive = mapArchive, mapLayer = mapLayer) { bitmap ->
                 if (survey.pendingImage == null) {
                     survey.pendingImage = bitmap
                     imageRows = null

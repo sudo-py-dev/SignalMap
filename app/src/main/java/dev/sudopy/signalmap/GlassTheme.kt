@@ -74,7 +74,6 @@ internal object SignalMapDimensions {
     val switchHeight = 26.dp
     val switchThumb = 18.dp
     val selectionIcon = 20.dp
-    val previewHeight = 220.dp
     val backdropBlur = 18.dp
 }
 
