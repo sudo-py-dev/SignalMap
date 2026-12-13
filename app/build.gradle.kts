@@ -23,6 +23,11 @@ val local = Properties().apply {
 val mapsKey = (providers.environmentVariable("MAPS_API_KEY").orNull ?: local.getProperty("MAPS_API_KEY"))
     .orEmpty().trim()
 require(mapsKey.isEmpty() || mapsKey.matches(Regex("[A-Za-z0-9_-]+"))) { "Invalid Maps key format" }
+val requireMapsKey = providers.gradleProperty("signalMapRequireMapsKey").map(String::toBooleanStrict).orElse(false)
+require(!requireMapsKey.get() || mapsKey.isNotEmpty()) {
+    "This build requires MAPS_API_KEY. Configure it in local.properties or the build environment. See the Maps setup in README.md."
+}
+val isolatedQa = providers.gradleProperty("signalMapIsolatedQa").map(String::toBooleanStrict).orElse(false)
 
 android {
     namespace = "dev.sudopy.signalmap"
@@ -39,6 +44,9 @@ android {
     }
     val shrinkRelease = providers.gradleProperty("signalMapShrinkRelease").map(String::toBoolean).orElse(true)
     buildTypes {
+        debug {
+            if (isolatedQa.get()) applicationIdSuffix = ".glassqa"
+        }
         release {
             isMinifyEnabled = shrinkRelease.get()
             isShrinkResources = shrinkRelease.get()

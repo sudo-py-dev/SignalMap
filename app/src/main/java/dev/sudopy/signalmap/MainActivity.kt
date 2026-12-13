@@ -700,7 +700,7 @@ class MainActivity : AppCompatActivity() {
         }
         key(attempt) {
             GoogleMap(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().testTag(if (mapLoaded) "map-tiles-ready" else "map-tiles-loading"),
                 cameraPositionState = camera,
                 properties = properties,
                 contentPadding = PaddingValues(start = Dimens.spaceS, end = Dimens.spaceS, bottom = Dimens.spaceS),
