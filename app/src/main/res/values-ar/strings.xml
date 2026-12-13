@@ -127,6 +127,6 @@
     <string name="osm_region_use">استخدام دون اتصال</string>
     <string name="osm_region_downloading">جارٍ التنزيل…</string>
     <string name="osm_region_active">قيد الاستخدام</string>
-    <string name="osm_location_outside_region">موقعك خارج هذه المنطقة غير المتصلة. اختر منطقة أخرى.</string>
+    <string name="osm_location_outside_region">موقعك خارج المنطقة غير المتصلة. نعرض موقعك على خريطة العالم.</string>
     <string name="osm_location_centering">جارٍ توسيط الخريطة على موقعك…</string>
 </resources>

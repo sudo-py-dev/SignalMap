@@ -72,8 +72,10 @@ class MainActivity : AppCompatActivity() {
     private var cameraFix by mutableStateOf<GpsFix?>(null)
     private var following by mutableStateOf(true)
     private var mapLayer by mutableStateOf(MapLayer.STREET)
+    private var showRecenterOverview by mutableStateOf(false)
     private var recenterRequest by mutableIntStateOf(0)
     private var locationNotice by mutableIntStateOf(0)
+    private var pendingRecenterFix by mutableStateOf(false)
     private var packSheet by mutableStateOf(false)
     private var packDownloadingId by mutableStateOf<String?>(null)
     private val packLoading get() = packDownloadingId != null
@@ -241,7 +243,14 @@ class MainActivity : AppCompatActivity() {
         following = true
         recenterRequest++
         val fix = cameraFix?.takeIf { usableCameraFix(it, SystemClock.elapsedRealtime()) }
-        locationNotice = when (recenterState(fix, mapRegionFor(mapArchive)?.bounds)) {
+        pendingRecenterFix = fix == null
+        finishRecenter(fix)
+    }
+
+    private fun finishRecenter(fix: GpsFix?) {
+        val targetState = recenterState(fix, mapRegionFor(mapArchive)?.bounds)
+        if (targetState != RecenterState.Waiting) showRecenterOverview = targetState == RecenterState.OutsideRegion
+        locationNotice = when (targetState) {
             RecenterState.Waiting -> R.string.gps_wait
             RecenterState.OutsideRegion -> R.string.osm_location_outside_region
             RecenterState.Ready -> R.string.osm_location_centering
@@ -316,6 +325,14 @@ class MainActivity : AppCompatActivity() {
         LaunchedEffect(survey.project.id) {
             status = 0
             pickedPoint = null
+        }
+        LaunchedEffect(cameraFix, pendingRecenterFix) {
+            val fix = cameraFix
+            if (pendingRecenterFix && fix != null && usableCameraFix(fix, SystemClock.elapsedRealtime())) {
+                pendingRecenterFix = false
+                recenterRequest++
+                finishRecenter(fix)
+            }
         }
         LaunchedEffect(mapVisible, mapForeground, mapPermission, systemLocation) {
             cameraFix = null
@@ -443,11 +460,12 @@ class MainActivity : AppCompatActivity() {
         if (packSheet) {
             MapPacksSheet(
                 directory = mapPackDirectory,
-                active = mapArchive,
+                active = mapArchive.takeUnless { showRecenterOverview },
                 downloadingId = packDownloadingId,
                 failedId = packFailedId,
                 onDismiss = { packSheet = false },
                 onSelect = { archive ->
+                    showRecenterOverview = false
                     mapArchive = archive
                     preferences.edit().putString("offline-map-region", mapRegionFor(archive)?.id).apply()
                 },
@@ -457,6 +475,7 @@ class MainActivity : AppCompatActivity() {
                     lifecycleScope.launch {
                         try {
                             val archive = withContext(Dispatchers.IO) { downloadOfflineMapPack(mapPackDirectory, region.download) }
+                            showRecenterOverview = false
                             mapArchive = archive
                             preferences.edit().putString("offline-map-region", region.id).apply()
                         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -707,7 +726,7 @@ class MainActivity : AppCompatActivity() {
 
     @Composable private fun PinsMap(pinned: List<Check>, unpinned: Int, insets: PaddingValues) {
         val view = LocalView.current
-        val archive = mapArchive
+        val archive = mapArchive.takeUnless { showRecenterOverview }
         var layerPicker by remember { mutableStateOf(false) }
         var loaded by remember(archive, mapLayer) { mutableStateOf(false) }
         var timedOut by remember(archive, mapLayer) { mutableStateOf(false) }
@@ -754,6 +773,7 @@ class MainActivity : AppCompatActivity() {
                 LaunchedEffect(recenterRequest) {
                     delay(5_000)
                     locationNotice = 0
+                    pendingRecenterFix = false
                 }
                 GlassPanel(Modifier.align(Alignment.TopCenter).padding(top = Dimens.primaryControl + Dimens.spaceL)) {
                     Text(stringResource(locationNotice), Modifier.padding(Dimens.spaceM).semantics { liveRegion = LiveRegionMode.Polite })

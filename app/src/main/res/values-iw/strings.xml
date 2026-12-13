@@ -121,6 +121,6 @@
     <string name="osm_region_use">שימוש לא מקוון</string>
     <string name="osm_region_downloading">מתבצעת הורדה…</string>
     <string name="osm_region_active">בשימוש</string>
-    <string name="osm_location_outside_region">המיקום שלך מחוץ לאזור המפה הלא מקוונת. יש לבחור אזור אחר.</string>
+    <string name="osm_location_outside_region">המיקום שלך מחוץ לאזור הלא מקוון. מציגים אותו במפת העולם.</string>
     <string name="osm_location_centering">ממרכזים את המפה במיקום שלך…</string>
 </resources>
