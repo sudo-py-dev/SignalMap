@@ -166,7 +166,7 @@ tasks.register("verifyKotlinBuildPlugin") {
 configurations.configureEach {
     if (name == "unified-test-platform-android-test-plugin-result-listener-gradle") {
         resolutionStrategy.force(
-            "org.apache.commons:commons-lang3:3.18.0",
+            "org.apache.commons:commons-lang3:3.22.0",
             "org.apache.httpcomponents:httpclient:4.5.14",
         )
     }
