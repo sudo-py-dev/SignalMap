@@ -7,6 +7,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import org.junit.Rule
@@ -15,7 +17,21 @@ import org.junit.Test
 class CheckSheetTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
+    @Test fun shippedMenuHasNoDemoMode() {
+        rule.onNodeWithText(rule.activity.getString(R.string.location_later)).fetchSemanticsNodeOrNullForTest()?.let {
+            rule.onNodeWithText(rule.activity.getString(R.string.location_later)).performClick()
+        }
+        rule.onNodeWithContentDescription(rule.activity.getString(R.string.more)).performClick()
+        rule.onNodeWithText("View demo").assertDoesNotExist()
+        rule.onNodeWithText("Sample checks").assertDoesNotExist()
+    }
+
+    private fun androidx.compose.ui.test.SemanticsNodeInteraction.fetchSemanticsNodeOrNullForTest() =
+        try { fetchSemanticsNode() } catch (_: AssertionError) { null }
+
     @Test fun shortRangeIsDefaultAndLongRangeDoesNotRequireRssi() {
+        val later = rule.onNodeWithText(rule.activity.getString(R.string.location_later))
+        if (later.fetchSemanticsNodeOrNullForTest() != null) later.performClick()
         rule.waitUntil(10_000L) { rule.onAllNodes(hasTestTag("log-check") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("log-check").assertIsDisplayed().performClick()
         rule.onNodeWithTag("optional-rssi").assertDoesNotExist()

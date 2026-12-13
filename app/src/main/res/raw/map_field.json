@@ -1,0 +1,8 @@
+[
+  {"featureType":"poi.business","stylers":[{"visibility":"off"}]},
+  {"featureType":"poi.attraction","elementType":"labels","stylers":[{"visibility":"off"}]},
+  {"featureType":"road","elementType":"labels.text.fill","stylers":[{"color":"#344359"}]},
+  {"featureType":"road","elementType":"labels.text.stroke","stylers":[{"color":"#ffffff"}]},
+  {"featureType":"road.highway","elementType":"geometry.fill","stylers":[{"color":"#ffd99b"}]},
+  {"featureType":"water","elementType":"geometry.fill","stylers":[{"color":"#a8d6f8"}]}
+]
