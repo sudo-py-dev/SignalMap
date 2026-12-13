@@ -19,6 +19,17 @@ spotless {
 
 configurations.configureEach {
     when {
+        name == "androidLintTool" -> {
+            resolutionStrategy.force(
+                "com.google.guava:guava:33.7.2-jre",
+                "org.bouncycastle:bcprov-jdk18on:1.85",
+                "org.bouncycastle:bcpkix-jdk18on:1.85",
+                "org.bouncycastle:bcutil-jdk18on:1.85",
+                "org.apache.commons:commons-lang3:3.18.0",
+                "org.apache.httpcomponents:httpclient:4.5.14",
+            )
+        }
+
         name.startsWith("unified-test-platform-") -> {
             resolutionStrategy.force("com.google.guava:guava:33.7.2-jre")
         }
@@ -32,6 +43,7 @@ configurations.configureEach {
 tasks.register("verifyToolingGuava") {
     doLast {
         val host = buildscript.configurations.getByName("classpath")
+        val lintTool = configurations.getByName("androidLintTool")
         val testCore = configurations.getByName("unified-test-platform-core")
         val testRuntime = configurations.getByName("debugAndroidTestRuntimeClasspath")
         val releaseRuntime = configurations.getByName("releaseRuntimeClasspath")
@@ -43,6 +55,18 @@ tasks.register("verifyToolingGuava") {
                 .toSet()
         }
         check(guava(host) == setOf("33.7.2-jre")) { "Unexpected build classpath Guava version" }
+        check(guava(lintTool) == setOf("33.7.2-jre")) { "Unexpected Android lint tool Guava version" }
+        val versions = lintTool.incoming.resolutionResult.allComponents.mapNotNull { it.moduleVersion }
+        val expected = mapOf(
+            "org.bouncycastle:bcprov-jdk18on" to "1.85",
+            "org.bouncycastle:bcpkix-jdk18on" to "1.85",
+            "org.bouncycastle:bcutil-jdk18on" to "1.85",
+            "org.apache.commons:commons-lang3" to "3.18.0",
+            "org.apache.httpcomponents:httpclient" to "4.5.14",
+        )
+        val selected = versions.filter { "${it.group}:${it.name}" in expected }.associate { "${it.group}:${it.name}" to it.version }
+        check(selected == expected) { "Unexpected host lint dependency versions: $selected" }
+
         check(guava(testCore) == setOf("33.7.2-jre")) { "Unexpected host test Guava version" }
         check(guava(testRuntime).all { it == "33.7.2-android" }) { "Unexpected Android test Guava version" }
         check(guava(releaseRuntime).isEmpty()) { "Guava must not be added to the release APK" }
