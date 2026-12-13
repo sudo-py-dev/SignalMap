@@ -81,5 +81,8 @@
     <string name="open_location_settings">Open location settings</string>
     <string name="location_later">Not now</string>
     <string name="return_to_map">Map</string>
-    <string name="map_not_loaded">The map hasn’t loaded. You can keep logging or view saved checks.</string>
+    <string name="map_loading">Loading map…</string>
+    <string name="map_unavailable">Map unavailable</string>
+    <string name="map_not_loaded">Check your connection or try again. You can still log checks and view saved results.</string>
+    <string name="map_retry">Retry map</string>
 </resources>
