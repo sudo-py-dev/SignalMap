@@ -119,8 +119,12 @@ class MainActivity : ComponentActivity() {
         suspendCancellableCoroutine { c ->
             val cancel = CancellationSignal()
             c.invokeOnCancellation { cancel.cancel() }
-            LocationManagerCompat.getCurrentLocation(manager, LocationManager.GPS_PROVIDER, cancel, mainExecutorCompat) { location ->
-                if (c.isActive) c.resume(location?.toFix()?.takeIf { usableFix(it, tap, SystemClock.elapsedRealtime()) })
+            try {
+                LocationManagerCompat.getCurrentLocation(manager, LocationManager.GPS_PROVIDER, cancel, mainExecutorCompat) { location ->
+                    if (c.isActive) c.resume(location?.toFix()?.takeIf { usableFix(it, tap, SystemClock.elapsedRealtime()) })
+                }
+            } catch (_: SecurityException) {
+                if (c.isActive) c.resume(null)
             }
         }
     }
