@@ -6,9 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
@@ -73,6 +71,7 @@ internal fun ProjectSheet(survey: SurveyModel, onDismiss: () -> Unit) {
     GlassSheet(
         onDismiss = { if (!working) onDismiss() },
         expandOnOpen = true,
+        respectHorizontalInsets = true,
     ) {
         BackHandler(enabled = creating && !working, onBack = leaveForm)
         LazyColumn(
@@ -82,6 +81,7 @@ internal fun ProjectSheet(survey: SurveyModel, onDismiss: () -> Unit) {
         ) {
             item {
                 Row(
+                    Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -180,15 +180,12 @@ internal fun ProjectSheet(survey: SurveyModel, onDismiss: () -> Unit) {
 
 @Composable
 private fun ProjectRow(project: SurveyProject, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    GlassPanel(Modifier.fillMaxWidth(), GlassControlShape) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = Dimens.primaryControl)
-                .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
-                .padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
-            verticalAlignment = Alignment.CenterVertically,
+    GlassRowCard(selected = selected) {
+        GlassSheetRow(
+            Icons.Outlined.Place,
+            Modifier.selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
+            highlighted = selected,
         ) {
-            Icon(Icons.Outlined.Place, null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
                 Text(project.label(), style = MaterialTheme.typography.titleMedium)
                 if (selected) {

@@ -24,16 +24,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.AddLocationAlt
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.PinDrop
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -47,7 +42,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.location.LocationManagerCompat
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModelProvider
@@ -330,94 +324,28 @@ class MainActivity : AppCompatActivity() {
             containerColor = Color.Transparent,
             topBar = {
                 GlassToolbar(title = {
-                    val projectsLabel = stringResource(R.string.projects)
-                    GlassPanel(shape = GlassControlShape, overContent = mapVisible) {
-                        Row(
-                            Modifier.testTag("project-picker").heightIn(min = Dimens.touchTarget).clickable(
-                                enabled = ready && !busy && !changingProject && !imageLoading,
-                                role = Role.Button,
-                                onClickLabel = projectsLabel,
-                                onClick = {
-                                    view.signalHaptic()
-                                    survey.clearProjectError()
-                                    projectPickerOpen = true
-                                },
-                            ).padding(start = Dimens.spaceL, end = Dimens.spaceS),
-                            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                if (ready) survey.project.label() else stringResource(R.string.app_name),
-                                Modifier.weight(1f, fill = false),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (ready) Icon(Icons.Outlined.ArrowDropDown, null)
-                        }
+                    ProjectPickerButton(
+                        label = if (ready) survey.project.label() else stringResource(R.string.app_name),
+                        ready = ready,
+                        enabled = ready && !busy && !changingProject && !imageLoading,
+                        overContent = mapVisible,
+                    ) {
+                        survey.clearProjectError()
+                        projectPickerOpen = true
                     }
                 }, actions = {
-                    run {
-                        GlassIconButton(
-                            onClick = { showSavedChecks = !showSavedChecks },
-                            enabled = !busy && !changingProject,
-                            overContent = mapVisible,
-                        ) {
-                            Icon(
-                                if (showSavedChecks) Icons.Outlined.Map else Icons.AutoMirrored.Outlined.List,
-                                stringResource(if (showSavedChecks) R.string.return_to_map else R.string.saved_checks),
-                            )
-                        }
+                    GlassIconButton(
+                        onClick = { showSavedChecks = !showSavedChecks },
+                        enabled = !busy && !changingProject,
+                        overContent = mapVisible,
+                    ) {
+                        Icon(
+                            if (showSavedChecks) Icons.Outlined.Map else Icons.AutoMirrored.Outlined.List,
+                            stringResource(if (showSavedChecks) R.string.return_to_map else R.string.saved_checks),
+                        )
                     }
-                    Box {
-                        GlassIconButton(onClick = { menu = true }, enabled = !busy && !changingProject, overContent = mapVisible) {
-                            Icon(Icons.Outlined.MoreVert, stringResource(R.string.more))
-                        }
-                        GlassMenu(expanded = menu, onDismiss = { menu = false }) {
-                            GlassMenuItem(
-                                text = { Text(stringResource(R.string.enable_location)) },
-                                icon = Icons.Outlined.MyLocation,
-                                enabled = !mapPermission || !systemLocation,
-                                onClick = {
-                                    menu = false
-                                    showLocationIntro = true
-                                },
-                            )
-                            GlassMenuItem(text = { Text(stringResource(R.string.settings)) }, icon = Icons.Outlined.Settings, onClick = {
-                                menu = false
-                                settings = true
-                            })
-                            GlassMenuItem(
-                                text = { Text(stringResource(R.string.end_survey)) },
-                                icon = Icons.Outlined.Flag,
-                                enabled = ready && survey.session != null,
-                                onClick = {
-                                    menu = false
-                                    status = 0
-                                    survey.endSurvey()
-                                },
-                            )
-                            GlassMenuItem(
-                                text = { Text(stringResource(R.string.image_export)) },
-                                icon = Icons.Outlined.Image,
-                                enabled = survey.pins.isNotEmpty() && !imageLoading,
-                                onClick = {
-                                    menu = false
-                                    openImagePreview()
-                                },
-                            )
-                            GlassMenuItem(
-                                text = { Text(stringResource(R.string.export_csv)) },
-                                icon = Icons.Outlined.Download,
-                                enabled = rows.isNotEmpty(),
-                                onClick = {
-                                    menu = false
-                                    if (pendingCsvProject == null) {
-                                        pendingCsvProject = survey.project.id
-                                        export.launch("SignalMap-checks.csv")
-                                    }
-                                },
-                            )
-                        }
+                    GlassIconButton(onClick = { menu = true }, enabled = !busy && !changingProject, overContent = mapVisible) {
+                        Icon(Icons.Outlined.MoreVert, stringResource(R.string.more))
                     }
                 })
             },
@@ -525,6 +453,28 @@ class MainActivity : AppCompatActivity() {
             )
         }
         if (showLocationIntro) LocationIntro()
+        if (menu) {
+            MoreSheet(
+                locationNeeded = !mapPermission || !systemLocation,
+                surveyCanEnd = ready && survey.session != null,
+                imageAvailable = survey.pins.isNotEmpty() && !imageLoading,
+                csvAvailable = rows.isNotEmpty() && pendingCsvProject == null,
+                onDismiss = { menu = false },
+                onSettings = { settings = true },
+                onLocation = { showLocationIntro = true },
+                onEndSurvey = {
+                    status = 0
+                    survey.endSurvey()
+                },
+                onImage = ::openImagePreview,
+                onCsv = {
+                    if (pendingCsvProject == null) {
+                        pendingCsvProject = survey.project.id
+                        export.launch("SignalMap-checks.csv")
+                    }
+                },
+            )
+        }
         if (projectPickerOpen) ProjectSheet(survey, onDismiss = { projectPickerOpen = false })
         if (options) CheckSheet()
         imageRows?.let { rowsForImage ->
