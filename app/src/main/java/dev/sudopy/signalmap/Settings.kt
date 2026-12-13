@@ -51,6 +51,9 @@ internal enum class LanguageChoice(val tag: String, val label: Int) {
 internal fun SettingsScreen(
     theme: ThemeChoice,
     language: LanguageChoice,
+    defaultMapLayer: MapLayer,
+    onMapLayer: (MapLayer) -> Unit,
+    onMapPacks: () -> Unit,
     onBack: () -> Unit,
     onTheme: (ThemeChoice) -> Unit,
     onLanguage: (LanguageChoice) -> Unit,
@@ -82,6 +85,8 @@ internal fun SettingsScreen(
                 color = MaterialTheme.colorScheme.primary,
             )
             SettingPicker(Icons.Outlined.Language, R.string.app_language, language, LanguageChoice.entries, LanguageChoice::label, onLanguage)
+            SettingPicker(Icons.Outlined.Palette, R.string.osm_default_layer, defaultMapLayer, MapLayer.entries, MapLayer::label, onMapLayer)
+            TextButton(onClick = onMapPacks) { Text(stringResource(R.string.osm_download_area)) }
         }
     }
 }

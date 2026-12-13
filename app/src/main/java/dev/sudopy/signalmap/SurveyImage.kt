@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import kotlin.math.cos
 import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
@@ -51,7 +52,7 @@ internal fun projectChecks(checks: List<Check>): List<PlotPoint> {
     }
 }
 
-internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: ImageLayers): Bitmap {
+internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: ImageLayers, basemap: SurveyBasemap? = null): Bitmap {
     val bitmap = Bitmap.createBitmap(1080, 1200, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -71,6 +72,9 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     text(context.getString(R.string.image_disclaimer), start, 152f, 25f, soft)
     paint.color = Color.rgb(232, 240, 250)
     canvas.drawRoundRect(70f, 195f, 1010f, 990f, 28f, 28f, paint)
+    basemap?.let {
+        canvas.drawBitmap(it.bitmap, null, android.graphics.Rect(70, 195, 1010, 990), null)
+    }
     if (layers.grid) {
         paint.color = Color.rgb(203, 219, 237)
         paint.strokeWidth = 2f
@@ -83,8 +87,9 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     }
     val plotted = projectChecks(rows.filter { it.result in layers.statuses })
     plotted.forEach { point ->
-        val x = 180f + point.x * 720f
-        val y = 270f + point.y * 650f
+        val mapped = basemap?.points?.get(point.check.id)
+        val x = mapped?.x?.plus(70f) ?: (180f + point.x * 720f)
+        val y = mapped?.y?.plus(195f) ?: (270f + point.y * 650f)
         val style = point.check.result.style
         paint.color = Color.WHITE
         canvas.drawCircle(x, y, 22f, paint)
@@ -116,20 +121,39 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
         true,
     )
     text(context.getString(R.string.image_counts, plotted.size, rows.count { it.result in layers.statuses && it.fix == null }), start, 1128f, 25f, soft)
+    if (basemap != null) {
+        paint.color = Color.WHITE
+        canvas.drawRect(70f, 960f, 1010f, 990f, paint)
+        text(OSM_CREDIT, 80f, 982f, 21f, ink, right = false)
+    }
     return bitmap
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ImageExportSheet(rows: List<Check>, onDismiss: () -> Unit, onExport: (Bitmap) -> Unit) {
+internal fun ImageExportSheet(
+    rows: List<Check>,
+    onDismiss: () -> Unit,
+    archive: File? = null,
+    mapLayer: MapLayer = MapLayer.STREET,
+    onExport: (Bitmap) -> Unit,
+) {
     val context = LocalContext.current
     val view = LocalView.current
     var layers by remember { mutableStateOf(ImageLayers()) }
-    var rendered by remember(rows, context) { mutableStateOf<Pair<ImageLayers, Bitmap>?>(null) }
+    var mapOption by remember { mutableStateOf(archive != null) }
+    var requestedMapFailed by remember { mutableStateOf(false) }
+    var rendered by remember(rows, context, archive, mapLayer, mapOption) { mutableStateOf<Pair<ImageLayers, Bitmap>?>(null) }
     val requestedLayers = layers
     val preview = rendered?.takeIf { it.first == requestedLayers }?.second
-    LaunchedEffect(rows, layers, context) {
-        val bitmap = withContext(Dispatchers.Default) { renderSurveyImage(context, rows, requestedLayers) }
+    LaunchedEffect(rows, layers, context, archive, mapLayer, mapOption) {
+        val map = if (mapOption && archive != null) {
+            snapshotSurveyBasemap(context, archive, mapLayer, rows.filter { it.result in requestedLayers.statuses })
+        } else {
+            null
+        }
+        requestedMapFailed = mapOption && map == null
+        val bitmap = withContext(Dispatchers.Default) { renderSurveyImage(context, rows, requestedLayers, map) }
         rendered = requestedLayers to bitmap
     }
     GlassSheet(onDismiss = onDismiss) {
@@ -156,6 +180,7 @@ internal fun ImageExportSheet(rows: List<Check>, onDismiss: () -> Unit, onExport
                         }
                     }
                     GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
+                    if (archive != null) LayerToggle(R.string.osm_export_layer, mapOption) { mapOption = it }
                     LayerToggle(R.string.image_grid, layers.grid) { layers = layers.copy(grid = it) }
                     LayerToggle(R.string.image_rssi, layers.rssi) { layers = layers.copy(rssi = it) }
                     LayerToggle(R.string.image_coordinate_layer, layers.coordinates) { layers = layers.copy(coordinates = it) }
@@ -166,6 +191,7 @@ internal fun ImageExportSheet(rows: List<Check>, onDismiss: () -> Unit, onExport
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
             )
+            if (requestedMapFailed) Text(stringResource(R.string.osm_export_fallback))
             GlassAction(
                 onClick = {
                     preview?.let {

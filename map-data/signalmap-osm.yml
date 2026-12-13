@@ -1,0 +1,50 @@
+schema_name: SignalMap OpenStreetMap
+schema_description: OpenStreetMap-only features for offline radio surveys
+attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>'
+version: '1'
+sources:
+  osm:
+    type: osm
+    local_path: '${args.osm_path}'
+args:
+  osm_path: regional.osm.pbf
+layers:
+  - id: roads
+    features:
+      - source: osm
+        geometry: line
+        min_zoom: 12
+        include_when:
+          highway: [residential, unclassified, service, living_street, pedestrian, track, path, footway, cycleway]
+      - source: osm
+        geometry: line
+        min_zoom: 8
+        include_when:
+          highway: [motorway, trunk, primary, secondary, tertiary, motorway_link, trunk_link, primary_link, secondary_link, tertiary_link]
+        attributes:
+          - key: kind
+            value: highway
+  - id: water
+    features:
+      - source: osm
+        geometry: polygon
+        min_zoom: 8
+        include_when:
+          natural: [water, bay]
+          water: [lake, reservoir, pond, river]
+  - id: landuse
+    features:
+      - source: osm
+        geometry: polygon
+        min_zoom: 10
+        include_when:
+          landuse: [forest, grass, recreation_ground, meadow, village_green]
+          leisure: [park, nature_reserve, garden]
+          natural: [wood, scrub, grassland]
+  - id: buildings
+    features:
+      - source: osm
+        geometry: polygon
+        min_zoom: 14
+        include_when:
+          building: __any__

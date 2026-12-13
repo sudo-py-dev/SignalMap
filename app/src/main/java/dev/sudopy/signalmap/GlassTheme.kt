@@ -49,7 +49,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
-import com.google.android.gms.maps.model.BitmapDescriptorFactory
 
 internal object SignalMapDimensions {
     val border = 0.5.dp
@@ -322,7 +321,6 @@ internal data class ResultStyle(
     val ink: Color,
     val darkFill: Color,
     val darkInk: Color,
-    val mapHue: Float,
 )
 
 private val GoodStyle = ResultStyle(
@@ -332,7 +330,6 @@ private val GoodStyle = ResultStyle(
     Color(0xFF087853),
     Color(0xFF263C34),
     Color(0xFFA7E3C8),
-    BitmapDescriptorFactory.HUE_GREEN,
 )
 private val WeakStyle = ResultStyle(
     Icons.Default.Warning,
@@ -341,7 +338,6 @@ private val WeakStyle = ResultStyle(
     Color(0xFF945700),
     Color(0xFF3B3024),
     Color(0xFFF0C98F),
-    BitmapDescriptorFactory.HUE_ORANGE,
 )
 private val NoContactStyle = ResultStyle(
     Icons.Default.Close,
@@ -350,7 +346,6 @@ private val NoContactStyle = ResultStyle(
     Color(0xFFB52F38),
     Color(0xFF402B30),
     Color(0xFFFFB8C3),
-    BitmapDescriptorFactory.HUE_RED,
 )
 
 @Composable

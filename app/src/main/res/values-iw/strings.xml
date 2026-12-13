@@ -50,7 +50,6 @@
     <string name="check_question">איך הייתה בדיקת הקשר?</string>
     <string name="precise_note">כדי להוסיף סיכה למפה, צריך להפעיל מיקום מדויק. אחרת הבדיקה תישמר בלי סיכה.</string>
     <string name="saved_checks">בדיקות שמורות</string>
-    <string name="map_free">Google Maps לא הוגדר. עדיין אפשר לתעד בדיקות עם GPS ולצפות בבדיקות שמורות.</string>
     <string name="no_checks">עדיין אין בדיקות.</string>
     <string name="no_gps_pin">אין סיכת GPS</string>
     <string name="point_location">%1$.5f, %2$.5f (±%3$.0f מטר)</string>
@@ -71,14 +70,14 @@
     <string name="rssi_error">אפשר להזין מספר שלם בין ‎−200‎ ל-0 או להשאיר ריק.</string>
     <string name="rssi_value">עוצמת קליטה: %1$d dBm</string>
     <string name="image_title">סבב בדיקות SignalMap</string>
-    <string name="image_disclaimer">נקודות שנמדדו בלבד, בלי מפת רקע או הערכת כיסוי.</string>
+    <string name="image_disclaimer">נקודות שנרשמו בלבד. הרקע מיועד להתמצאות ולא להערכת כיסוי.</string>
     <string name="image_coordinates">%1$.5f, %2$.5f</string>
     <string name="image_counts">%1$d נקודות בתרשים • %2$d בדיקות בלי GPS</string>
     <string name="image_preview">תצוגה מקדימה של תרשים הבדיקות</string>
     <string name="image_grid">הצגת רשת עזר</string>
     <string name="image_rssi">הצגת עוצמת קליטה</string>
     <string name="image_coordinate_layer">הצגת קואורדינטות GPS</string>
-    <string name="image_privacy">התרשים מציג מיקום יחסי. כדאי להפעיל קואורדינטות רק אם רוצים שיופיעו בתמונה.</string>
+    <string name="image_privacy">התמונה עלולה לחשוף היכן נערך הסקר גם בלי תוויות קואורדינטות. בדקו אותה לפני השיתוף.</string>
     <string name="image_save">שמירת PNG</string>
     <string name="image_saved">תמונת הסבב נשמרה.</string>
     <string name="image_error">לא הצלחנו לשמור את תמונת הסבב.</string>
@@ -97,6 +96,21 @@
     <string name="return_to_map">מפה</string>
     <string name="map_loading">טוענים את המפה…</string>
     <string name="map_unavailable">המפה לא זמינה</string>
-    <string name="map_not_loaded">בדקו את החיבור או נסו שוב. עדיין אפשר לתעד בדיקות ולצפות בתוצאות השמורות.</string>
+    <string name="map_not_loaded">נסו לפתוח שוב את המפה. עדיין ניתן לרשום בדיקות ולצפות בתוצאות שמורות.</string>
     <string name="map_retry">לטעון שוב את המפה</string>
+    <string name="osm_layer_street">רחובות</string>
+    <string name="osm_layer_dark">רחובות כהים</string>
+    <string name="osm_layer_survey">סקר</string>
+    <string name="osm_default_layer">שכבת מפה כברירת מחדל</string>
+    <string name="osm_download_area">הורדת אזור מפה</string>
+    <string name="osm_pack_missing">יש להתקין אזור מפה לא מקוונת כדי לראות רחובות ומבנים. הבדיקות השמורות עדיין זמינות.</string>
+    <string name="osm_north_area">צפון ישראל · 34.2 MiB</string>
+    <string name="osm_catalog_unavailable">אין הורדות מפה בגרסה זו. ניתן לייבא קובץ מפה מאומת.</string>
+    <string name="osm_import_pack">ייבוא חבילת צפון ישראל</string>
+    <string name="osm_pack_failed">לא ניתן להתקין את חבילת המפה. המפות הקיימות והבדיקות השמורות לא השתנו.</string>
+    <string name="osm_export_layer">הכללת רקע OpenStreetMap</string>
+    <string name="osm_export_fallback">לא ניתן להציג את אזור המפה לבדיקות אלה. התצוגה כוללת נקודות ואת הרשת שנבחרה.</string>
+    <string name="osm_world_overview">מפת עולם כללית. הורידו אזור כדי לראות רחובות ומבנים ולייצא תמונות עם מפה.</string>
+    <string name="osm_pack_ready">זמין במצב לא מקוון</string>
+    <string name="osm_pack_loading">מתקין אזור מפה…</string>
 </resources>
