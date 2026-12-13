@@ -260,7 +260,6 @@ internal fun GlassSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalBottomSheet(
-        modifier = Modifier.border(glassRim(), GlassSheetShape),
         dragHandle = {
             BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f))
         },
