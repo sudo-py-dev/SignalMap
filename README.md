@@ -20,11 +20,30 @@ The first check starts a survey. **More → End survey** pauses logging for the 
 
 Checks are stored on the device. SignalMap does not upload the survey database. Android's file picker lets you choose where to save an export, including any cloud destination you select.
 
-## Optional Google Maps setup
+## Google Maps setup and device test
 
-No key is needed to log real checks or open the saved-checks list. To enable Google tiles, use a Google Cloud project with Maps SDK for Android and active billing. Create a key restricted to **Maps SDK for Android** and the Android app `dev.sudopy.signalmap` plus the SHA-1 of the signing certificate for that build. Debug and release credentials may need different restrictions. Android keys are embedded in the APK and extractable, so restrictions matter.
+SignalMap can log and export checks without a Maps key. For live tiles, enable Maps SDK for Android and billing in Google Cloud. Use an **Android apps** application restriction and allow only **Maps SDK for Android**. The application restriction must include both the application ID and the SHA-1 of the certificate that signs that APK. The API key is embedded in the APK, so use a restricted key.
 
-Set `MAPS_API_KEY` in the ignored `local.properties` file or an authorized build environment. Do not commit the key. SignalMap uses neither a Map ID nor Street View. See [Maps SDK setup](https://developers.google.com/maps/documentation/android-sdk/get-api-key) and [billing details](https://developers.google.com/maps/documentation/android-sdk/usage-and-billing).
+1. Run `./gradlew :app:signingReport` and copy the **debug** SHA-1 for local testing. In Google Cloud, add `dev.sudopy.signalmap.glassqa` and that SHA-1 to the key's allowed Android apps. The isolated debug build can be installed beside the regular app.
+2. In the root of the checkout, add this entry to the ignored `local.properties` file and replace the placeholder locally:
+
+   ```properties
+   MAPS_API_KEY=REPLACE_WITH_YOUR_RESTRICTED_ANDROID_KEY
+   ```
+
+   An exported `MAPS_API_KEY` environment variable takes precedence. An empty environment value explicitly selects the map-free build. Keep the key out of commits and build logs.
+3. Connect the QA phone or start an emulator, then run the live tile test:
+
+   ```bash
+   ./gradlew -PsignalMapIsolatedQa=true -PsignalMapRequireMapsKey=true \
+     -Pandroid.testInstrumentationRunnerArguments.signalMapVerifyLiveMap=true \
+     -Pandroid.testInstrumentationRunnerArguments.class=dev.sudopy.signalmap.MapsIntegrationTest \
+     :app:connectedDebugAndroidTest
+   ```
+
+   The test waits for the SDK to report that the map rendered. If it times out, check the device connection, Maps SDK and billing status, and the QA package and debug SHA-1 restrictions. The build flag fails early if the key is missing.
+
+For release, restrict a separate key to `dev.sudopy.signalmap` and the release signer's SHA-1. The [signed candidate workflow](docs/signed-maps-candidate.md) uses a GitHub Actions secret named `MAPS_API_KEY`. [Google Maps setup](https://developers.google.com/maps/documentation/android-sdk/get-api-key) · [Billing details](https://developers.google.com/maps/documentation/android-sdk/usage-and-billing)
 
 ## Builds and verification
 

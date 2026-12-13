@@ -1,6 +1,6 @@
 # Device QA checklist
 
-Use a map-free build and, separately, an authorized keyed build. Do not claim that compiling a test APK ran device tests.
+Use a map-free build and, separately, the isolated keyed device test in [Google Maps setup](../README.md#google-maps-setup-and-device-test). The live tile test is opt-in and checks rendering on a connected device.
 
 - Check Android 8+ and a current version, first launch, rotation and TalkBack. Verify the primary button and statuses are announced, selection does not rely on color, and feedback is announced once.
 - Use English, Hebrew and Arabic in light, dark and system modes. Verify Settings back direction and rows, bottom sheet controls, keyboard resizing, missing-pin count and an RTL label with signed dBm. Restart and verify both preferences persist. Check large font.
