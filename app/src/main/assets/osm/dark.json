@@ -1,0 +1,162 @@
+{
+  "version": 8,
+  "name": "dark",
+  "sources": {
+    "osm": {
+      "type": "vector",
+      "url": "pmtiles://file:///replace-with-verified-local-archive",
+      "attribution": "\u00a9 OpenStreetMap contributors \u00b7 openstreetmap.org/copyright"
+    }
+  },
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "#1B2734"
+      }
+    },
+    {
+      "id": "landuse",
+      "type": "fill",
+      "source": "osm",
+      "source-layer": "landuse",
+      "paint": {
+        "fill-color": "#203D38",
+        "fill-opacity": 0.75
+      },
+      "minzoom": 7
+    },
+    {
+      "id": "water",
+      "type": "fill",
+      "source": "osm",
+      "source-layer": "water",
+      "paint": {
+        "fill-color": "#172D49"
+      },
+      "filter": [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "Polygon"
+      ]
+    },
+    {
+      "id": "building",
+      "type": "fill",
+      "source": "osm",
+      "source-layer": "buildings",
+      "paint": {
+        "fill-color": "#344456",
+        "fill-outline-color": "#4D5C69"
+      },
+      "minzoom": 14
+    },
+    {
+      "id": "road-casing",
+      "type": "line",
+      "source": "osm",
+      "source-layer": "roads",
+      "paint": {
+        "line-color": "#4D5C69",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          7,
+          1,
+          12,
+          3,
+          16,
+          10,
+          20,
+          24
+        ]
+      },
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      }
+    },
+    {
+      "id": "road-fill",
+      "type": "line",
+      "source": "osm",
+      "source-layer": "roads",
+      "paint": {
+        "line-color": "#617384",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          7,
+          0.5,
+          12,
+          1.8,
+          16,
+          7.5,
+          20,
+          20
+        ]
+      },
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      }
+    },
+    {
+      "id": "major-road",
+      "type": "line",
+      "source": "osm",
+      "source-layer": "roads",
+      "paint": {
+        "line-color": "#8491A3",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          6,
+          0.6,
+          12,
+          2,
+          16,
+          8,
+          20,
+          21
+        ]
+      },
+      "filter": [
+        "in",
+        [
+          "get",
+          "kind"
+        ],
+        [
+          "literal",
+          [
+            "highway",
+            "major_road"
+          ]
+        ]
+      ],
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      }
+    }
+  ]
+}
