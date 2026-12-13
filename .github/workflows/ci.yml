@@ -50,6 +50,9 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+      - name: Verify Android test tool Netty versions
+        run: ./gradlew --no-daemon :app:verifyTestToolNetty
+
       - name: Measure release APK size with and without shrinking
         shell: bash
         run: |
