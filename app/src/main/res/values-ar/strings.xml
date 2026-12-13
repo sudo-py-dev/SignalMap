@@ -40,7 +40,6 @@
     <string name="project_open_error">تعذّر فتح المشروع. حاول مرة أخرى.</string>
     <string name="project_opening">جارٍ فتح المشروع…</string>
     <string name="project_active">المشروع الحالي</string>
-    <string name="project_picker_hint">لكل مكان اختباراته وعلاماته وملفات التصدير الخاصة به.</string>
     <string name="project_switch_hint">يؤدي تبديل المكان إلى إنهاء المسح الحالي، وتظل اختباراته محفوظة.</string>
     <string name="project_new_hint">سمِّ المكان أو المسار الذي تختبره.</string>
     <string name="export_csv">تصدير CSV</string>

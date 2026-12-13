@@ -31,7 +31,6 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MyLocation
-import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
@@ -307,8 +306,8 @@ class MainActivity : AppCompatActivity() {
             topBar = {
                 GlassToolbar(title = {
                     val projectsLabel = stringResource(R.string.projects)
-                    Column(
-                        Modifier.testTag("project-picker").clickable(
+                    Row(
+                        Modifier.testTag("project-picker").heightIn(min = Dimens.touchTarget).clickable(
                             enabled = ready && !busy && !changingProject && !imageLoading,
                             role = Role.Button,
                             onClickLabel = projectsLabel,
@@ -318,30 +317,16 @@ class MainActivity : AppCompatActivity() {
                                 projectPickerOpen = true
                             },
                         ),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(stringResource(R.string.app_name), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (ready) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Place,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(Dimens.inlineProgress),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    survey.project.label(),
-                                    Modifier.weight(1f, fill = false),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                Icon(Icons.Outlined.ArrowDropDown, null, Modifier.size(Dimens.inlineProgress))
-                            }
-                        }
+                        Text(
+                            if (ready) survey.project.label() else stringResource(R.string.app_name),
+                            Modifier.weight(1f, fill = false),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (ready) Icon(Icons.Outlined.ArrowDropDown, null)
                     }
                 }, actions = {
                     if (BuildConfig.HAS_MAPS_KEY) {

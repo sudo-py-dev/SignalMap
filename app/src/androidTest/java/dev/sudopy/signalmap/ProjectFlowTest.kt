@@ -1,5 +1,6 @@
 package dev.sudopy.signalmap
 
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -44,11 +45,12 @@ class ProjectFlowTest {
                 val reading = context.getString(R.string.rssi_value, -117)
                 rule.onNodeWithText(reading).assertExists()
                 rule.onNodeWithTag("project-picker").performClick()
-                rule.onNodeWithText(context.getString(R.string.project_new)).performClick()
+                rule.onNodeWithTag("project-new").performClick()
                 rule.onNodeWithTag("project-name").performTextInput(name)
                 rule.onNodeWithTag("project-create").performClick()
                 waitFor(context.getString(R.string.no_checks))
                 rule.onNodeWithText(reading).assertDoesNotExist()
+                rule.onNodeWithTag("project-picker").assert(hasText(name))
                 rule.onNodeWithTag("project-picker").performClick()
                 rule.onNodeWithText(context.getString(R.string.project_active)).assertExists()
                 rule.onNodeWithText(context.getString(R.string.default_project), substring = true).performClick()

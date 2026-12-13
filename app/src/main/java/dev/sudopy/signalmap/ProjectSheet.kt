@@ -17,7 +17,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -90,23 +90,36 @@ internal fun ProjectSheet(survey: SurveyModel, onDismiss: () -> Unit) {
                             Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back))
                         }
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
+                    val hint = when {
+                        creating -> R.string.project_new_hint
+                        survey.session != null -> R.string.project_switch_hint
+                        else -> null
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
                         Text(
                             stringResource(if (creating) R.string.project_new else R.string.projects),
                             Modifier.semantics { heading() },
                             style = MaterialTheme.typography.titleLarge,
                         )
-                        Text(
-                            stringResource(
-                                when {
-                                    creating -> R.string.project_new_hint
-                                    survey.session != null -> R.string.project_switch_hint
-                                    else -> R.string.project_picker_hint
-                                },
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                        if (hint != null) {
+                            Text(
+                                stringResource(hint),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                    if (!creating) {
+                        GlassIconButton(
+                            onClick = {
+                                survey.clearProjectError()
+                                creating = true
+                            },
+                            enabled = !working,
+                            modifier = Modifier.testTag("project-new"),
+                        ) {
+                            Icon(Icons.Outlined.Add, stringResource(R.string.project_new))
+                        }
                     }
                 }
             }
@@ -141,20 +154,6 @@ internal fun ProjectSheet(survey: SurveyModel, onDismiss: () -> Unit) {
                     ) { Text(stringResource(R.string.project_create)) }
                 }
             } else {
-                item {
-                    GlassAction(
-                        onClick = {
-                            view.signalHaptic()
-                            survey.clearProjectError()
-                            creating = true
-                        },
-                        enabled = !working,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(Icons.Outlined.CreateNewFolder, null, Modifier.padding(end = Dimens.spaceS))
-                        Text(stringResource(R.string.project_new))
-                    }
-                }
                 items(projects, key = SurveyProject::id) { candidate ->
                     val selected = candidate.id == survey.project.id
                     ProjectRow(candidate, selected, enabled = !working) {
