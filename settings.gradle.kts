@@ -12,7 +12,7 @@ pluginManagement {
 gradle.beforeProject {
     buildscript.configurations.named("classpath") {
         resolutionStrategy.force(
-            "org.bouncycastle:bcprov-jdk18on:1.85",
+            "org.bouncycastle:bcprov-jdk18on:1.87",
             "org.bouncycastle:bcpkix-jdk18on:1.85",
             "org.bouncycastle:bcutil-jdk18on:1.85",
         )
