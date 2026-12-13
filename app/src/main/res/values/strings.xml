@@ -15,6 +15,11 @@
     <string name="arabic" translatable="false">العربية</string>
     <string name="back">Back</string>
     <string name="cancel">Cancel</string>
+    <string name="remove_check">Delete check</string>
+    <string name="remove_check_warning">This permanently deletes this check and its map point from the project.</string>
+    <string name="removing_check">Deleting check…</string>
+    <string name="removed_check">Check deleted.</string>
+    <string name="remove_check_error">Couldn’t delete the check. Try again.</string>
     <string name="good">Good</string>
     <string name="weak">Weak</string>
     <string name="no_contact">No contact</string>

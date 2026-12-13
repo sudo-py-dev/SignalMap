@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.AddLocationAlt
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MoreVert
@@ -76,6 +77,7 @@ class MainActivity : AppCompatActivity() {
     private var liveFix by mutableStateOf<GpsFix?>(null)
     private var cameraFix by mutableStateOf<GpsFix?>(null)
     private var following by mutableStateOf(true)
+    private var removalCandidate by mutableStateOf<Check?>(null)
     private var layerOverride by mutableStateOf<MapLayer?>(null)
     private var preferredLayer by mutableStateOf<MapLayer?>(null)
     private var showRecenterOverview by mutableStateOf(false)
@@ -457,7 +459,11 @@ class MainActivity : AppCompatActivity() {
                         Column(Modifier.fillMaxWidth().padding(Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
                             val picked = pickedPoint
                             if (mapVisible && picked != null && !busy && !stopped) {
-                                PickedPointRow(onClear = { pickedPoint = null })
+                                PickedPointRow(onClear = {
+                                    pickedPoint = null
+                                    following = true
+                                    recenterRequest++
+                                })
                             }
                             run {
                                 val notice = survey.status
@@ -509,6 +515,7 @@ class MainActivity : AppCompatActivity() {
                                 Text(
                                     stringResource(
                                         when {
+                                            survey.deleting -> R.string.removing_check
                                             busy -> R.string.saving
                                             stopped -> R.string.survey_start
                                             else -> R.string.log_check
@@ -566,6 +573,13 @@ class MainActivity : AppCompatActivity() {
         }
         if (projectPickerOpen) ProjectSheet(survey, onDismiss = { projectPickerOpen = false })
         if (options) CheckSheet()
+        removalCandidate?.let { check ->
+            RemoveCheckDialog(check, onDismiss = { removalCandidate = null }) {
+                removalCandidate = null
+                status = 0
+                survey.removeCheck(check)
+            }
+        }
         imageRows?.let { rowsForImage ->
             ImageExportSheet(rowsForImage, { imageRows = null }, archive = mapArchive, mapLayer = mapLayer) { bitmap ->
                 if (survey.pendingImage == null) {
@@ -747,6 +761,13 @@ class MainActivity : AppCompatActivity() {
                                 color = metadata,
                             )
                         }
+                        GlassIconButton(
+                            onClick = { removalCandidate = check },
+                            enabled = !survey.busy && !survey.changingProject && !imageLoading,
+                            modifier = Modifier.testTag("remove-${check.id}"),
+                        ) {
+                            Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.remove_check), tint = MaterialTheme.colorScheme.error)
+                        }
                     }
                 }
             }
@@ -755,7 +776,7 @@ class MainActivity : AppCompatActivity() {
                     if (survey.historyError) {
                         GlassTextAction(onClick = survey::loadOlder) { Text(stringResource(R.string.retry_history)) }
                     } else {
-                        LaunchedEffect(rows.lastOrNull()?.id) { survey.loadOlder() }
+                        LaunchedEffect(rows.lastOrNull()?.id, survey.deleting) { survey.loadOlder() }
                         Text(stringResource(R.string.loading))
                     }
                 }
@@ -795,6 +816,10 @@ class MainActivity : AppCompatActivity() {
         key(archive, retry) {
             OfflineFieldMap(
                 archive, mapLayer, pinned, pickedPoint, liveFix, cameraFix, following, recenterRequest,
+                onClearPick = { pickedPoint = null },
+                onSavedPoint = { check ->
+                    if (!survey.busy && !survey.changingProject && !imageLoading) removalCandidate = check
+                },
                 onPan = {
                     following = false
                     pendingRecenterFix = false
@@ -890,6 +915,31 @@ class MainActivity : AppCompatActivity() {
             RecenterMapButton(onTap = ::followMe)
         }
     }
+}
+
+@Composable
+internal fun RemoveCheckDialog(check: Check, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    GlassDialog(
+        onDismiss = onDismiss,
+        title = { Text(stringResource(R.string.remove_check)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
+                Text(stringResource(check.result.label), style = MaterialTheme.typography.titleMedium)
+                Text(DateFormat.getDateTimeInstance().format(Date(check.checkedAtMs)))
+                check.fix?.let { Text(stringResource(R.string.image_coordinates, it.latitude, it.longitude)) }
+                check.rssiDbm?.let { Text(stringResource(R.string.rssi_value, it)) }
+                Text(stringResource(R.string.remove_check_warning))
+            }
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm-remove")) {
+                    Text(stringResource(R.string.remove_check), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+    )
 }
 
 @Composable

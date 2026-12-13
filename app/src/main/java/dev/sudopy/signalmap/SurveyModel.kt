@@ -57,6 +57,8 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
         private set
     internal var busy by mutableStateOf(false)
         private set
+    internal var deleting by mutableStateOf(false)
+        private set
     internal var status by mutableStateOf<Notice?>(null)
         private set
     internal var savedCheckId by mutableStateOf<Long?>(null)
@@ -96,7 +98,7 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
 
     internal fun loadOlder() {
         val beforeId = historyRows.lastOrNull()?.id ?: return
-        if (!hasOlder || olderJob?.isActive == true || changingProject) return
+        if (!hasOlder || olderJob?.isActive == true || changingProject || deleting) return
         val projectId = project.id
         historyError = false
         olderJob = viewModelScope.launch {
@@ -240,6 +242,39 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
                 if (error is CancellationException) throw error
                 status = Notice(R.string.save_error)
             } finally {
+                busy = false
+            }
+        }
+    }
+
+    internal fun removeCheck(check: Check) {
+        if (!ready || changingProject || busy) return
+        val selected = project
+        val activeSession = session
+        busy = true
+        deleting = true
+        status = Notice(R.string.removing_check)
+        olderJob?.cancel()
+        olderJob = null
+        viewModelScope.launch {
+            try {
+                val updated = withContext(Dispatchers.IO) {
+                    val db = store.writableDatabase
+                    db.beginTransaction()
+                    try {
+                        check(store.deleteCheck(check, selected.id))
+                        loadSurvey(selected.id, activeSession).also { db.setTransactionSuccessful() }
+                    } finally {
+                        db.endTransaction()
+                    }
+                }
+                applySurvey(selected, updated, activeSession, surveyStopped)
+                status = Notice(R.string.removed_check)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                status = Notice(R.string.remove_check_error)
+            } finally {
+                deleting = false
                 busy = false
             }
         }

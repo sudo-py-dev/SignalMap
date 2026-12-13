@@ -56,6 +56,15 @@ class CheckStoreTest {
                 val csv = StringBuilder().also(store::writeCsv).toString()
                 assertTrue("WEAK,32.1,34.7,,map_point" in csv)
                 assertTrue("GOOD,32.2,34.8,6.0,fixed" in csv)
+                val other = store.createProject("Other")
+                assertFalse(store.deleteCheck(picked, other.id))
+                assertFalse(store.deleteCheck(picked.copy(checkedAtMs = 101), DEFAULT_PROJECT_ID))
+                assertTrue(store.deleteCheck(picked, DEFAULT_PROJECT_ID))
+                assertFalse(store.deleteCheck(picked, DEFAULT_PROJECT_ID))
+                assertEquals(listOf(gps), store.latestPins(10))
+                assertEquals(listOf(gps), store.history(null, 10))
+                assertEquals(1, store.surveyCount(1))
+                assertFalse("WEAK" in StringBuilder().also(store::writeCsv).toString())
             }
         } finally {
             context.deleteDatabase(name)

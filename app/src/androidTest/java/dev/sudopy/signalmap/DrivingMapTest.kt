@@ -1,0 +1,97 @@
+package dev.sudopy.signalmap
+
+import android.os.SystemClock
+import android.view.ViewGroup
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.core.view.descendants
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.abs
+
+class DrivingMapTest {
+    @get:Rule val rule = createComposeRule()
+
+    @Test
+    fun followsSyntheticTurnAndConfirmsOnlyTheTappedFixture() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val archive = PublishedMapRegions.first().installedFile(context.filesDir.resolve("offline-maps"))
+        val dbName = "follow-${UUID.randomUUID()}.db"
+        val start = GpsFix(32.79, 35.47, 4f, SystemClock.elapsedRealtime() - 3000, speedMps = 14f, course = 0f)
+        val east = start.copy(longitude = 35.47015, elapsedMs = start.elapsedMs + 1000, course = 90f)
+        val location = mutableStateOf(start)
+        val picked = mutableStateOf<GpsFix?>(null)
+        val turns = mutableListOf<Double>()
+        val candidate = mutableStateOf<Check?>(null)
+        val map = AtomicReference<MapLibreMap>()
+        lateinit var root: ViewGroup
+        try {
+            CheckStore(context, dbName).use { store ->
+                val saved = store.save(Check(0, 1, Result.GOOD, 100, mapPoint(east.latitude, east.longitude)))
+                val pins = mutableStateOf(listOf(saved))
+                rule.setContent {
+                    root = LocalView.current.rootView as ViewGroup
+                    SignalMapTheme(false) {
+                        OfflineFieldMap(
+                            archive, MapLayer.STREET, pins.value, picked.value, location.value, location.value, true, 0,
+                            onPan = {}, onPick = { lat, lon -> picked.value = mapPoint(lat, lon) }, onLoaded = {},
+                            onSavedPoint = { candidate.value = it }, onClearPick = { picked.value = null },
+                        )
+                        candidate.value?.let { point ->
+                            RemoveCheckDialog(point, onDismiss = { candidate.value = null }) {
+                                assertTrue(store.deleteCheck(point, DEFAULT_PROJECT_ID))
+                                pins.value = store.latestPins(10)
+                                candidate.value = null
+                            }
+                        }
+                    }
+                }
+                rule.waitUntil(20000) { rule.onAllNodes(hasTestTag("map-tiles-ready")).fetchSemanticsNodes().isNotEmpty() }
+                rule.runOnIdle { root.descendants.filterIsInstance<MapView>().first().getMapAsync { map.set(it) } }
+                rule.waitUntil(5000) { map.get() != null }
+                rule.runOnIdle {
+                    assertEquals(start.longitude, requireNotNull(map.get().cameraPosition.target).longitude, 0.00001)
+                    map.get().addOnCameraMoveListener { turns.add(map.get().cameraPosition.bearing) }
+                    location.value = east
+                }
+                rule.waitUntil(5000) {
+                    rule.runOnUiThread {
+                        val position = map.get().cameraPosition
+                        abs(position.bearing - 90) < 0.1 && abs(requireNotNull(position.target).longitude - east.longitude) < 0.00001
+                    }
+                }
+                fun tapPin() {
+                    rule.onNodeWithTag("map-tiles-ready").performTouchInput { click(center) }
+                    rule.waitUntil(5000) { candidate.value != null }
+                }
+                rule.runOnIdle { assertTrue(turns.count { it in 1.0..89.0 } >= 2) }
+                tapPin()
+                rule.onNodeWithText(context.getString(R.string.cancel)).performClick()
+                rule.runOnIdle { assertEquals(listOf(saved), store.latestPins(10)) }
+                tapPin()
+                rule.onNodeWithTag("confirm-remove").performClick()
+                rule.runOnIdle { assertTrue(store.load().isEmpty()) }
+                rule.onNodeWithTag("map-tiles-ready").performTouchInput { click(center) }
+                rule.waitUntil(5000) { picked.value != null }
+                rule.onNodeWithTag("map-tiles-ready").performTouchInput { click(center) }
+                rule.waitUntil(5000) { picked.value == null }
+            }
+        } finally {
+            context.deleteDatabase(dbName)
+        }
+    }
+}

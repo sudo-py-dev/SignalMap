@@ -72,6 +72,12 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
 
     fun load(projectId: Long = DEFAULT_PROJECT_ID): List<Check> = query("WHERE project_id = ? ORDER BY id", arrayOf(projectId.toString()))
 
+    fun deleteCheck(check: Check, projectId: Long): Boolean = writableDatabase.delete(
+        "checks",
+        "project_id = ? AND id = ? AND at_ms = ?",
+        arrayOf(projectId.toString(), check.id.toString(), check.checkedAtMs.toString()),
+    ) == 1
+
     fun writeCsv(out: Appendable, projectId: Long = DEFAULT_PROJECT_ID) {
         select("WHERE project_id = ? ORDER BY id", arrayOf(projectId.toString())).use { cursor ->
             writeCsvRows(generateSequence { if (cursor.moveToNext()) cursor.readCheck() else null }, out)

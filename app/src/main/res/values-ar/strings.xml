@@ -11,6 +11,11 @@
     <string name="dark">داكن</string>
     <string name="back">رجوع</string>
     <string name="cancel">إلغاء</string>
+    <string name="remove_check">حذف الفحص</string>
+    <string name="remove_check_warning">سيُحذف هذا الفحص ونقطته على الخريطة نهائيًا من المشروع.</string>
+    <string name="removing_check">جارٍ حذف الفحص…</string>
+    <string name="removed_check">تم حذف الفحص.</string>
+    <string name="remove_check_error">تعذّر حذف الفحص. حاول مرة أخرى.</string>
     <string name="good">جيد</string>
     <string name="weak">ضعيف</string>
     <string name="no_contact">لا اتصال</string>

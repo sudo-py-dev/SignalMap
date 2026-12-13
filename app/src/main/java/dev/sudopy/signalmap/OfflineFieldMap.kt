@@ -84,11 +84,17 @@ internal fun OfflineFieldMap(
     onPick: (Double, Double) -> Unit,
     onLoaded: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onSavedPoint: (Check) -> Unit,
+    onClearPick: () -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val latestPan by rememberUpdatedState(onPan)
     val latestPick by rememberUpdatedState(onPick)
+    val latestPins by rememberUpdatedState(pinned)
+    val latestPicked by rememberUpdatedState(picked)
+    val latestClear by rememberUpdatedState(onClearPick)
+    val latestSavedPoint by rememberUpdatedState(onSavedPoint)
     val latestLoaded by rememberUpdatedState(onLoaded)
     val view = remember(context) {
         MapLibre.getInstance(context.applicationContext)
@@ -120,8 +126,29 @@ internal fun OfflineFieldMap(
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) latestPan()
             }
             instance.addOnCameraIdleListener { moving = false }
+            instance.addOnCameraMoveListener { cameraFrame++ }
             instance.addOnMapClickListener { point ->
-                latestPick(point.latitude, point.longitude)
+                val projection = instance.projection
+                val tap = projection.toScreenLocation(point)
+                var distance = 18f * view.resources.displayMetrics.density
+                latestPicked?.let { fix ->
+                    val chosen = projection.toScreenLocation(LatLng(fix.latitude, fix.longitude))
+                    if (kotlin.math.hypot(chosen.x - tap.x, chosen.y - tap.y) < distance) {
+                        latestClear()
+                        return@addOnMapClickListener true
+                    }
+                }
+                var hit: Check? = null
+                for (check in latestPins) {
+                    val fix = check.fix ?: continue
+                    val pin = projection.toScreenLocation(LatLng(fix.latitude, fix.longitude))
+                    val delta = kotlin.math.hypot(pin.x - tap.x, pin.y - tap.y)
+                    if (delta < distance) {
+                        hit = check
+                        distance = delta
+                    }
+                }
+                if (hit != null) latestSavedPoint(hit) else latestPick(point.latitude, point.longitude)
                 true
             }
             map = instance

@@ -10,6 +10,8 @@ Log how a radio check went and see where it happened. SignalMap is an Android ap
 
 Tap the project name in the toolbar to create or switch projects. Existing checks appear in **General**. Each project has its own map pins, saved checks, and exports. Switching projects closes the current survey.
 
+With precise location enabled, the map follows you and rotates with your direction of travel. Drag the map to pause following and tap the recenter button to resume. Tap an unsaved point again to clear it. To permanently remove a saved check and its pin, tap the pin or use the trash button in **Saved checks**, review the details and confirm. Files you already exported stay unchanged.
+
 The first check starts a survey. **More → End survey** pauses logging for the current project until you tap **Start survey**. **More → Settings** lets you choose System, Light, or Dark appearance and English, Hebrew, Arabic, or the device language. Hebrew and Arabic use right-to-left layout.
 
 ## View and export

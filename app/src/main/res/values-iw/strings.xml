@@ -11,6 +11,11 @@
     <string name="dark">כהה</string>
     <string name="back">חזרה</string>
     <string name="cancel">ביטול</string>
+    <string name="remove_check">מחיקת בדיקה</string>
+    <string name="remove_check_warning">הבדיקה והנקודה שלה במפה יימחקו מהפרויקט לצמיתות.</string>
+    <string name="removing_check">הבדיקה נמחקת…</string>
+    <string name="removed_check">הבדיקה נמחקה.</string>
+    <string name="remove_check_error">לא ניתן למחוק את הבדיקה. נסו שוב.</string>
     <string name="good">טוב</string>
     <string name="weak">חלש</string>
     <string name="no_contact">אין קשר</string>
