@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.io.File
+import java.net.URI
 
 internal val NorthernIsraelPack = OfflineMapPack(
     "israel-north",
@@ -17,8 +18,12 @@ internal val NorthernIsraelPack = OfflineMapPack(
     "29b5f30b58bd033297640add858a1ddffa29487e3a5a18ea88179182d55600e9",
 )
 
-// Populate only after the assets are approved, published and independently verified.
-private val PublishedMapPacks = emptyList<MapPackDownload>()
+internal val PublishedMapPacks = listOf(
+    MapPackDownload(
+        NorthernIsraelPack,
+        URI.create("https://github.com/sudo-py-dev/SignalMap/releases/download/map-data-israel-north-20261212/israel-north-20261212.pmtiles"),
+    ),
+)
 
 @Composable
 internal fun MapPacksSheet(
@@ -44,7 +49,9 @@ internal fun MapPacksSheet(
             Text(stringResource(R.string.osm_north_area))
             if (PublishedMapPacks.isEmpty()) Text(stringResource(R.string.osm_catalog_unavailable))
             PublishedMapPacks.forEach { entry ->
-                TextButton(enabled = !downloading, onClick = { onInstall { downloadOfflineMapPack(directory, entry) } }) { Text(entry.pack.id) }
+                TextButton(enabled = !downloading, onClick = { onInstall { downloadOfflineMapPack(directory, entry) } }) {
+                    Text(stringResource(R.string.osm_download_north))
+                }
             }
             TextButton(enabled = !downloading, onClick = { open.launch(arrayOf("application/octet-stream", "*/*")) }) {
                 Text(stringResource(R.string.osm_import_pack))

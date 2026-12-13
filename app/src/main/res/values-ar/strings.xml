@@ -111,6 +111,7 @@
     <string name="osm_download_area">تنزيل منطقة الخريطة</string>
     <string name="osm_pack_missing">ثبّت منطقة خريطة بلا اتصال لعرض الشوارع والمباني. تبقى الفحوص المحفوظة متاحة.</string>
     <string name="osm_north_area">شمال إسرائيل · 34.2 MiB</string>
+    <string name="osm_download_north">تنزيل شمال إسرائيل</string>
     <string name="osm_catalog_unavailable">لا تتوفر تنزيلات خرائط في هذا الإصدار. يمكنك استيراد ملف خريطة تم التحقق منه.</string>
     <string name="osm_import_pack">استيراد حزمة شمال إسرائيل</string>
     <string name="osm_pack_failed">تعذر تثبيت حزمة الخريطة. لم تتغير الخرائط الحالية أو الفحوص المحفوظة.</string>

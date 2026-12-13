@@ -107,6 +107,7 @@
     <string name="osm_download_area">Download map area</string>
     <string name="osm_pack_missing">Install an offline map area to see streets and buildings. Saved checks still work.</string>
     <string name="osm_north_area">Northern Israel · 34.2 MiB</string>
+    <string name="osm_download_north">Download Northern Israel</string>
     <string name="osm_catalog_unavailable">No map downloads are available in this build. A verified pack file can be imported.</string>
     <string name="osm_import_pack">Import Northern Israel pack</string>
     <string name="osm_pack_failed">The map pack could not be installed. Existing maps and saved checks are unchanged.</string>
