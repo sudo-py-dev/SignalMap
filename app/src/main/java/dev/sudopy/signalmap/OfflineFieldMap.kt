@@ -1,12 +1,16 @@
 package dev.sudopy.signalmap
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -18,6 +22,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 import org.maplibre.android.MapLibre
+import org.maplibre.android.annotations.IconFactory
+import org.maplibre.android.annotations.Marker
 import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -74,9 +80,32 @@ internal fun OfflineFieldMap(
     }
     var map by remember(view) { mutableStateOf<MapLibreMap?>(null) }
     var tilesReady by remember(view, archive, layer) { mutableStateOf(false) }
+    var styleReady by remember(view, archive, layer) { mutableStateOf(false) }
+    var savedMarkers by remember(view) { mutableStateOf(emptyList<Marker>()) }
+    var liveMarker by remember(view) { mutableStateOf<Marker?>(null) }
+    var pickedMarker by remember(view) { mutableStateOf<Marker?>(null) }
+    val icons = remember(view) {
+        IconFactory.getInstance(context).let { factory ->
+            (Result.entries.map { it.style.ink.toArgb() } + listOf(0xFF246BCE.toInt(), 0xFF234E91.toInt())).associateWith { color ->
+                val bitmap = Bitmap.createBitmap(34, 34, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bitmap)
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = android.graphics.Color.WHITE }
+                canvas.drawCircle(17f, 17f, 15f, paint)
+                paint.color = color
+                canvas.drawCircle(17f, 17f, 11f, paint)
+                factory.fromBitmap(bitmap)
+            }
+        }
+    }
     DisposableEffect(view, lifecycle) {
         var alive = true
         view.onCreate(null)
+        view.addOnDidFinishRenderingMapListener { fullyRendered ->
+            if (alive && styleReady && fullyRendered && !tilesReady) {
+                tilesReady = true
+                latestLoaded(true)
+            }
+        }
         view.getMapAsync { instance ->
             if (!alive) return@getMapAsync
             instance.uiSettings.isLogoEnabled = false
@@ -111,6 +140,7 @@ internal fun OfflineFieldMap(
     LaunchedEffect(map, archive, layer) {
         val instance = map ?: return@LaunchedEffect
         tilesReady = false
+        styleReady = false
         latestLoaded(false)
         val point = pinned.firstOrNull()?.fix
         if (instance.cameraPosition.zoom < 2 || (archive != null && instance.cameraPosition.zoom < 8)) {
@@ -118,22 +148,42 @@ internal fun OfflineFieldMap(
             instance.moveCamera(CameraUpdateFactory.newLatLngZoom(center, if (archive == null) 1.5 else 9.0))
         }
         instance.setStyle(Style.Builder().fromJson(offlineStyle(context, layer, archive))) {
-            tilesReady = true
-            latestLoaded(true)
+            styleReady = true
         }
         delay(8_000)
         if (!tilesReady) latestLoaded(false)
     }
-    LaunchedEffect(map, tilesReady, pinned, picked, live) {
-        val instance = map?.takeIf { tilesReady } ?: return@LaunchedEffect
-        instance.clear()
-        pinned.forEach { check ->
+    LaunchedEffect(map, styleReady, pinned) {
+        val instance = map?.takeIf { styleReady } ?: return@LaunchedEffect
+        savedMarkers.forEach { instance.removeAnnotation(it) }
+        savedMarkers = pinned.mapNotNull { check ->
             check.fix?.let { fix ->
-                instance.addMarker(MarkerOptions().position(LatLng(fix.latitude, fix.longitude)).title(context.getString(check.result.label)))
+                instance.addMarker(
+                    MarkerOptions().position(LatLng(fix.latitude, fix.longitude))
+                        .title(context.getString(check.result.label)).icon(icons.getValue(check.result.style.ink.toArgb())),
+                )
             }
         }
-        picked?.let { instance.addMarker(MarkerOptions().position(LatLng(it.latitude, it.longitude)).title(context.getString(R.string.map_point_picked))) }
-        live?.let { instance.addMarker(MarkerOptions().position(LatLng(it.latitude, it.longitude)).title(context.getString(R.string.map_recenter))) }
+    }
+    LaunchedEffect(map, styleReady, picked) {
+        val instance = map?.takeIf { styleReady } ?: return@LaunchedEffect
+        pickedMarker?.let { instance.removeAnnotation(it) }
+        pickedMarker = picked?.let {
+            instance.addMarker(
+                MarkerOptions().position(LatLng(it.latitude, it.longitude))
+                    .title(context.getString(R.string.map_point_picked)).icon(icons.getValue(0xFF234E91.toInt())),
+            )
+        }
+    }
+    LaunchedEffect(map, styleReady, live) {
+        val instance = map?.takeIf { styleReady } ?: return@LaunchedEffect
+        liveMarker?.let { instance.removeAnnotation(it) }
+        liveMarker = live?.let {
+            instance.addMarker(
+                MarkerOptions().position(LatLng(it.latitude, it.longitude))
+                    .title(context.getString(R.string.map_recenter)).icon(icons.getValue(0xFF246BCE.toInt())),
+            )
+        }
     }
     LaunchedEffect(map, tilesReady, following, live) {
         val fix = live?.takeIf { following && tilesReady && archive != null } ?: return@LaunchedEffect

@@ -305,10 +305,15 @@ class MainActivity : AppCompatActivity() {
             status = 0
             pickedPoint = null
         }
-        LaunchedEffect(mapForeground, mapPermission, systemLocation) {
-            if (mapForeground && mapPermission && systemLocation) {
+        LaunchedEffect(mapVisible, mapForeground, mapPermission, systemLocation) {
+            if (mapVisible && mapForeground && mapPermission && systemLocation) {
                 liveFixes(applicationContext, LIVE_FIX_INTERVAL_MS).collect { fix ->
-                    if (fix.accuracyM in 0f..LIVE_FIX_MAX_ACCURACY_M) liveFix = fix
+                    val now = SystemClock.elapsedRealtime()
+                    if (fix.accuracyM in 0f..LIVE_FIX_MAX_ACCURACY_M && fix.elapsedMs in (now - 30_000)..now &&
+                        fix.elapsedMs >= (liveFix?.elapsedMs ?: 0L)
+                    ) {
+                        liveFix = fix
+                    }
                 }
             } else {
                 liveFix = null
