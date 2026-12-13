@@ -21,7 +21,7 @@ internal data class OfflineMapPack(val id: String, val sizeBytes: Long, val sha2
 }
 
 /** Store no partial file as a usable map. Downloads and imported files share this verifier. */
-internal fun installOfflineMapPack(directory: File, pack: OfflineMapPack, source: InputStream): File {
+internal fun installOfflineMapPack(directory: File, pack: OfflineMapPack, source: InputStream, progress: (Int) -> Unit = {}): File {
     check(directory.isDirectory || directory.mkdirs()) { "Cannot open local map storage" }
     val target = File(directory, "${pack.id}.pmtiles")
     val pending = File.createTempFile("map-pack-", ".partial", directory)
@@ -36,6 +36,7 @@ internal fun installOfflineMapPack(directory: File, pack: OfflineMapPack, source
                 digest.update(header)
                 val buffer = ByteArray(64 * 1024)
                 var bytes = header.size.toLong()
+                var reported = 0
                 while (true) {
                     val read = input.read(buffer)
                     if (read == -1) break
@@ -43,6 +44,11 @@ internal fun installOfflineMapPack(directory: File, pack: OfflineMapPack, source
                     check(bytes <= pack.sizeBytes) { "Map pack exceeds catalog size" }
                     output.write(buffer, 0, read)
                     digest.update(buffer, 0, read)
+                    val percent = minOf(99, (bytes * 100 / pack.sizeBytes).toInt())
+                    if (percent > reported) {
+                        reported = percent
+                        progress(percent)
+                    }
                 }
                 check(bytes == pack.sizeBytes) { "Incomplete map pack" }
             }
@@ -50,6 +56,7 @@ internal fun installOfflineMapPack(directory: File, pack: OfflineMapPack, source
         val actual = digest.digest().joinToString("") { "%02x".format(it) }
         check(actual == pack.sha256) { "Map pack checksum does not match" }
         Files.move(pending.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        progress(100)
         return target
     } finally {
         pending.delete()

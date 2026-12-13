@@ -23,6 +23,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.AddLocationAlt
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MoreVert
@@ -79,6 +80,7 @@ class MainActivity : AppCompatActivity() {
     private var pendingRecenterFix by mutableStateOf(false)
     private var packSheet by mutableStateOf(false)
     private var packDownloadingId by mutableStateOf<String?>(null)
+    private var packProgress by mutableIntStateOf(0)
     private var packFailedId by mutableStateOf<String?>(null)
     private var mapArchive by mutableStateOf<java.io.File?>(null)
     private val mapPackDirectory get() = java.io.File(filesDir, "offline-maps")
@@ -265,11 +267,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun downloadMapPack(region: MapRegion) {
         if (packDownloadingId != null) return
+        packProgress = 0
         packDownloadingId = region.id
         packFailedId = null
         lifecycleScope.launch {
             try {
-                val archive = withContext(Dispatchers.IO) { downloadOfflineMapPack(mapPackDirectory, region.download) }
+                val archive = withContext(Dispatchers.IO) {
+                    downloadOfflineMapPack(mapPackDirectory, region.download) { packProgress = it }
+                }
                 activateMapPack(archive)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -415,6 +420,7 @@ class MainActivity : AppCompatActivity() {
                         }
                         val installed = suggestion?.installedFile(mapPackDirectory)
                         OfflineMapsBar(
+                            progress = packDownloadingId?.let { packProgress },
                             onOpen = { packSheet = true },
                             shortcutLabel = suggestion?.takeIf { packDownloadingId == null }?.let {
                                 stringResource(
@@ -520,6 +526,7 @@ class MainActivity : AppCompatActivity() {
                 directory = mapPackDirectory,
                 active = mapArchive.takeUnless { showRecenterOverview },
                 downloadingId = packDownloadingId,
+                progress = packProgress,
                 failedId = packFailedId,
                 onDismiss = { packSheet = false },
                 onSelect = ::activateMapPack,
@@ -874,28 +881,31 @@ internal fun OfflineMapsBar(
     onOpen: () -> Unit,
     status: String? = null,
     shortcutLabel: String? = null,
+    progress: Int? = null,
     onShortcut: () -> Unit = {},
 ) {
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS)) {
+            if (progress != null) DownloadProgress(progress)
             if (shortcutLabel != null) {
                 Button(
                     onClick = onShortcut,
                     modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget).testTag("offline-map-shortcut"),
                 ) { Text(shortcutLabel) }
             }
-            Button(
+            FilledTonalButton(
                 onClick = onOpen,
                 modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget).testTag("offline-maps"),
             ) {
                 Icon(Icons.Outlined.Map, contentDescription = null)
                 Spacer(Modifier.width(Dimens.spaceS))
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                     Text(stringResource(R.string.osm_offline_maps))
                     if (status != null) {
                         Text(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.labelSmall)
                     }
                 }
+                Icon(Icons.Default.KeyboardArrowDown, contentDescription = null)
             }
         }
     }

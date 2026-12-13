@@ -1,5 +1,7 @@
 package dev.sudopy.signalmap
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -20,6 +22,7 @@ internal fun MapPacksSheet(
     onDismiss: () -> Unit,
     onSelect: (File) -> Unit,
     onDownload: (MapRegion) -> Unit,
+    progress: Int = 0,
 ) {
     GlassSheet(onDismiss = onDismiss) {
         Column(
@@ -58,10 +61,27 @@ internal fun MapPacksSheet(
                             )
                         }
                     }
-                    if (isDownloading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (isDownloading) DownloadProgress(progress)
                     if (failedId == region.id) Text(stringResource(R.string.osm_pack_failed), color = MaterialTheme.colorScheme.error)
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun DownloadProgress(percent: Int) {
+    val fraction = animateFloatAsState(percent / 100f, tween(220), label = "Map download")
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        if (percent == 0) {
+            LinearProgressIndicator(Modifier.weight(1f))
+        } else {
+            LinearProgressIndicator(progress = { fraction.value }, modifier = Modifier.weight(1f))
+            Text(java.text.NumberFormat.getPercentInstance().format(percent / 100.0), style = MaterialTheme.typography.labelMedium)
         }
     }
 }
