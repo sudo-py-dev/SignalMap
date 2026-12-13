@@ -273,7 +273,7 @@ internal fun hasPreciseLocation(context: Context): Boolean = ContextCompat.check
     PackageManager.PERMISSION_GRANTED
 
 internal suspend fun findUsableLocation(context: Context, tap: Long): GpsFix? = withTimeoutOrNull(10_000L) {
-    gpsFixes(context, 0L).map(LocationSample::fix).firstUsableFix(tap, SystemClock::elapsedRealtime)
+    gpsFixes(context, 0L).map { sample: LocationSample -> sample.fix }.firstUsableFix(tap, SystemClock::elapsedRealtime)
 }
 
 private fun Location.toFix() = GpsFix(
