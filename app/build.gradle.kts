@@ -34,7 +34,9 @@ configurations.configureEach {
             resolutionStrategy.force("com.google.guava:guava:33.8.0-jre")
         }
 
-        name.endsWith("AndroidTestCompileClasspath") || name.endsWith("AndroidTestRuntimeClasspath") -> {
+        // The Android project also exposes auxiliary configurations used by dependency reporting.
+        // A force applies only when Guava is present; it does not add a dependency to the APK.
+        else -> {
             resolutionStrategy.force("com.google.guava:guava:33.8.0-android")
         }
     }
@@ -45,6 +47,7 @@ tasks.register("verifyToolingGuava") {
         val host = buildscript.configurations.getByName("classpath")
         val lintTool = configurations.getByName("androidLintTool")
         val testCore = configurations.getByName("unified-test-platform-core")
+        val testCompile = configurations.getByName("debugAndroidTestCompileClasspath")
         val testRuntime = configurations.getByName("debugAndroidTestRuntimeClasspath")
         val releaseRuntime = configurations.getByName("releaseRuntimeClasspath")
         val guava = { config: Configuration ->
@@ -68,7 +71,12 @@ tasks.register("verifyToolingGuava") {
         check(selected == expected) { "Unexpected host lint dependency versions: $selected" }
 
         check(guava(testCore) == setOf("33.8.0-jre")) { "Unexpected host test Guava version" }
-        check(guava(testRuntime).all { it == "33.8.0-android" }) { "Unexpected Android test Guava version" }
+        for (configuration in listOf(testCompile, testRuntime)) {
+            val selected = guava(configuration)
+            check(selected.all { it == "33.8.0-android" }) {
+                "Unexpected Android test Guava versions for ${configuration.name}: $selected"
+            }
+        }
         check(guava(releaseRuntime).isEmpty()) { "Guava must not be added to the release APK" }
     }
 }
