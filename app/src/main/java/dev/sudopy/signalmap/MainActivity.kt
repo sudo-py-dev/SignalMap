@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.PinDrop
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -140,6 +141,7 @@ class MainActivity : AppCompatActivity() {
         mapArchive = restoreOfflineRegion(mapPackDirectory, selectedRegion)
         theme = ThemeChoice.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: ThemeChoice.SYSTEM
         settings = savedInstanceState?.getBoolean("settings") ?: false
+        options = savedInstanceState?.getBoolean("check_sheet_open") ?: false
         showSavedChecks = savedInstanceState?.getBoolean("saved_checks_open") ?: false
         projectPickerOpen = savedInstanceState?.getBoolean("project_picker_open") ?: false
         pendingCsvProject = savedInstanceState?.getLong("csv_project", 0L)?.takeUnless { it == 0L }
@@ -282,6 +284,7 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("settings", settings)
+        outState.putBoolean("check_sheet_open", options)
         outState.putBoolean("saved_checks_open", showSavedChecks)
         outState.putBoolean("project_picker_open", projectPickerOpen)
         outState.putLong("survey_project", survey.project.id)
@@ -601,8 +604,8 @@ class MainActivity : AppCompatActivity() {
     @Composable
     private fun CheckSheet() {
         val view = LocalView.current
-        var longRange by remember { mutableStateOf(false) }
-        var rssi by remember { mutableStateOf("") }
+        var longRange by rememberSaveable { mutableStateOf(false) }
+        var rssi by rememberSaveable { mutableStateOf("") }
         val parsed = parseRssi(rssi)
         val invalid = longRange && rssi.isNotBlank() && parsed == null
         GlassSheet(onDismiss = { options = false }) {
@@ -636,7 +639,10 @@ class MainActivity : AppCompatActivity() {
                 if (longRange) {
                     GlassField(
                         value = rssi,
-                        onValueChange = { rssi = it.take(8) },
+                        onValueChange = {
+                            // Bound saved state without turning oversized input into a valid reading.
+                            rssi = if (it.length <= 64) it else it.take(64) + "…"
+                        },
                         label = { Text(stringResource(R.string.rssi_optional)) },
                         supportingText = { Text(stringResource(if (invalid) R.string.rssi_error else R.string.rssi_help)) },
                         isError = invalid,
