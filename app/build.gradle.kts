@@ -76,6 +76,11 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
     implementation("com.google.maps.android:maps-compose:4.4.1")
+    constraints {
+        implementation("com.google.android.gms:play-services-basement:18.0.2") {
+            because("GHSA-cm6r-892j-jv2g: use the patched minimum for the Maps runtime dependency")
+        }
+    }
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.06.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
