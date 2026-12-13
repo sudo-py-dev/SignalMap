@@ -123,4 +123,6 @@
     <string name="osm_region_use">Use offline</string>
     <string name="osm_region_downloading">Downloading…</string>
     <string name="osm_region_active">In use</string>
+    <string name="osm_location_outside_region">Your location is outside this offline region. Choose another region.</string>
+    <string name="osm_location_centering">Centering on your location…</string>
 </resources>

@@ -72,6 +72,8 @@ class MainActivity : AppCompatActivity() {
     private var cameraFix by mutableStateOf<GpsFix?>(null)
     private var following by mutableStateOf(true)
     private var mapLayer by mutableStateOf(MapLayer.STREET)
+    private var recenterRequest by mutableIntStateOf(0)
+    private var locationNotice by mutableIntStateOf(0)
     private var packSheet by mutableStateOf(false)
     private var packDownloadingId by mutableStateOf<String?>(null)
     private val packLoading get() = packDownloadingId != null
@@ -231,12 +233,19 @@ class MainActivity : AppCompatActivity() {
     /** Returns the map to following the user's live location, like a driving app's recenter button. */
     private fun followMe() {
         if (!locationIsOn() || !hasPrecise()) {
+            locationNotice = 0
             showLocationIntro = true
             return
         }
         pickedPoint = null
         following = true
-        if (cameraFix == null) showStatus(R.string.gps_wait)
+        recenterRequest++
+        val fix = cameraFix?.takeIf { usableCameraFix(it, SystemClock.elapsedRealtime()) }
+        locationNotice = when (recenterState(fix, mapRegionFor(mapArchive)?.bounds)) {
+            RecenterState.Waiting -> R.string.gps_wait
+            RecenterState.OutsideRegion -> R.string.osm_location_outside_region
+            RecenterState.Ready -> R.string.osm_location_centering
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -711,7 +720,7 @@ class MainActivity : AppCompatActivity() {
         }
         key(archive, retry) {
             OfflineFieldMap(
-                archive, mapLayer, pinned, pickedPoint, liveFix, cameraFix, following,
+                archive, mapLayer, pinned, pickedPoint, liveFix, cameraFix, following, recenterRequest,
                 onPan = { following = false },
                 onPick = { latitude, longitude ->
                     if (!survey.busy && !survey.surveyStopped && survey.ready) {
@@ -735,13 +744,19 @@ class MainActivity : AppCompatActivity() {
                 retry++
             })
             if (archive == null) {
-                GlassPanel(Modifier.align(Alignment.Center).padding(Dimens.spaceL)) {
-                    Column(Modifier.padding(Dimens.spaceM)) {
-                        Text(stringResource(R.string.osm_world_overview))
-                        if (packLoading) Text(stringResource(R.string.osm_pack_loading))
-                        if (packError) Text(stringResource(R.string.osm_pack_failed))
-                        TextButton(onClick = { packSheet = true }) { Text(stringResource(R.string.osm_download_area)) }
-                    }
+                OfflineOverviewDownloadCard(
+                    onDownload = { packSheet = true },
+                    downloading = packLoading,
+                    failed = packError,
+                )
+            }
+            if (locationNotice != 0) {
+                LaunchedEffect(recenterRequest) {
+                    delay(5_000)
+                    locationNotice = 0
+                }
+                GlassPanel(Modifier.align(Alignment.TopCenter).padding(top = Dimens.primaryControl + Dimens.spaceL)) {
+                    Text(stringResource(locationNotice), Modifier.padding(Dimens.spaceM).semantics { liveRegion = LiveRegionMode.Polite })
                 }
             }
             Box(Modifier.align(Alignment.TopEnd).padding(Dimens.spaceS)) {
@@ -792,7 +807,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        if (!following || cameraFix == null) {
+        if (!following || cameraFix == null || recenterState(cameraFix, mapRegionFor(mapArchive)?.bounds) == RecenterState.OutsideRegion) {
             Box(Modifier.fillMaxSize().padding(Dimens.spaceL), contentAlignment = Alignment.BottomEnd) {
                 GlassIconButton(
                     onClick = ::followMe,
@@ -802,6 +817,25 @@ class MainActivity : AppCompatActivity() {
                     Icon(Icons.Outlined.MyLocation, stringResource(R.string.map_recenter))
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun BoxScope.OfflineOverviewDownloadCard(
+    onDownload: () -> Unit,
+    downloading: Boolean,
+    failed: Boolean,
+) {
+    GlassPanel(
+        Modifier.align(Alignment.BottomCenter)
+            .padding(start = Dimens.spaceL, end = Dimens.spaceL, bottom = Dimens.primaryControl + Dimens.spaceL)
+            .testTag("offline-overview-download"),
+    ) {
+        Column(Modifier.padding(Dimens.spaceM)) {
+            TextButton(onClick = onDownload) { Text(stringResource(R.string.osm_download_area)) }
+            if (downloading) Text(stringResource(R.string.osm_pack_loading))
+            if (failed) Text(stringResource(R.string.osm_pack_failed))
         }
     }
 }

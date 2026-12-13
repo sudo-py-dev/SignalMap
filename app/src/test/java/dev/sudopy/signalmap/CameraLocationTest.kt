@@ -1,5 +1,6 @@
 package dev.sudopy.signalmap
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,5 +30,13 @@ class CameraLocationTest {
         val east = fix.copy(latitude = 0.0, longitude = 179.99999)
         val west = east.copy(longitude = -179.99999, elapsedMs = now + 1)
         assertFalse(shouldMoveCamera(east, west))
+    }
+
+    @Test fun decidesWhyRecenteringMayNotMoveTheMap() {
+        val north = OfflineRegionBounds(34.77, 32.36, 35.96, 33.34)
+        assertEquals(RecenterState.Waiting, recenterState(null, north))
+        assertEquals(RecenterState.OutsideRegion, recenterState(fix, north))
+        assertEquals(RecenterState.Ready, recenterState(fix, null))
+        assertEquals(RecenterState.Ready, recenterState(fix.copy(latitude = 32.79, longitude = 35.47), north))
     }
 }

@@ -74,6 +74,7 @@ internal fun OfflineFieldMap(
     live: GpsFix?,
     cameraHint: GpsFix?,
     following: Boolean,
+    recenterRequest: Int,
     onPan: () -> Unit,
     onPick: (Double, Double) -> Unit,
     onLoaded: (Boolean) -> Unit,
@@ -160,8 +161,8 @@ internal fun OfflineFieldMap(
         style.setPointLayer("picked-point", 0xFF234E91.toInt(), 8f, listOfNotNull(picked))
         style.setPointLayer("live-position", 0xFF246BCE.toInt(), 6f, listOfNotNull(live))
     }
-    var previousTarget by remember(view, following, archive) { mutableStateOf<GpsFix?>(null) }
-    LaunchedEffect(map, styleReady, following, cameraHint, archive) {
+    var previousTarget by remember(view, following, archive, recenterRequest) { mutableStateOf<GpsFix?>(null) }
+    LaunchedEffect(map, styleReady, following, cameraHint, archive, recenterRequest) {
         val fix = cameraHint?.takeIf { following && styleReady && usableCameraFix(it, SystemClock.elapsedRealtime()) } ?: return@LaunchedEffect
         if (!shouldMoveCamera(previousTarget, fix)) return@LaunchedEffect
         val target = LatLng(fix.latitude, fix.longitude)
