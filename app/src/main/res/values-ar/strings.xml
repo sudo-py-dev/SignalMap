@@ -117,4 +117,6 @@
     <string name="osm_export_layer">تضمين خلفية OpenStreetMap</string>
     <string name="osm_export_fallback">تعذر عرض منطقة الخريطة لهذه الفحوص. تعرض المعاينة النقاط والشبكة المحددة.</string>
     <string name="osm_world_overview">خريطة عالمية مبسطة. نزّل منطقة لعرض الشوارع والمباني وتصدير الصور مع الخريطة.</string>
+    <string name="osm_pack_ready">جاهزة بلا اتصال</string>
+    <string name="osm_pack_loading">جارٍ تثبيت منطقة الخريطة…</string>
 </resources>

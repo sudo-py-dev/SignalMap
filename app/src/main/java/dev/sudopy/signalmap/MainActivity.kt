@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -78,6 +79,8 @@ class MainActivity : AppCompatActivity() {
     private var following by mutableStateOf(true)
     private var mapLayer by mutableStateOf(MapLayer.STREET)
     private var packSheet by mutableStateOf(false)
+    private var packLoading by mutableStateOf(false)
+    private var packError by mutableStateOf(false)
     private var mapArchive by mutableStateOf<java.io.File?>(null)
     private val mapPackDirectory get() = java.io.File(filesDir, "offline-maps")
     private var pickedPoint by mutableStateOf<GpsFix?>(null)
@@ -497,10 +500,29 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (packSheet) {
-            MapPacksSheet(mapPackDirectory, onDismiss = { packSheet = false }, onInstalled = {
-                mapArchive = it
-                packSheet = false
-            })
+            MapPacksSheet(
+                directory = mapPackDirectory,
+                offlineReady = mapArchive != null,
+                downloading = packLoading,
+                failed = packError,
+                onDismiss = { packSheet = false },
+                onInstall = { load ->
+                    packSheet = false
+                    packLoading = true
+                    packError = false
+                    lifecycleScope.launch {
+                        try {
+                            mapArchive = withContext(Dispatchers.IO) { load() }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            packError = true
+                        } finally {
+                            packLoading = false
+                        }
+                    }
+                },
+            )
         }
         if (showLocationIntro) LocationIntro()
         if (projectPickerOpen) ProjectSheet(survey, onDismiss = { projectPickerOpen = false })
@@ -757,6 +779,8 @@ class MainActivity : AppCompatActivity() {
                 GlassPanel(Modifier.align(Alignment.Center).padding(Dimens.spaceL)) {
                     Column(Modifier.padding(Dimens.spaceM)) {
                         Text(stringResource(R.string.osm_world_overview))
+                        if (packLoading) Text(stringResource(R.string.osm_pack_loading))
+                        if (packError) Text(stringResource(R.string.osm_pack_failed))
                         TextButton(onClick = { packSheet = true }) { Text(stringResource(R.string.osm_download_area)) }
                     }
                 }

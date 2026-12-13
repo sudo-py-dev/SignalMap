@@ -111,4 +111,6 @@
     <string name="osm_export_layer">הכללת רקע OpenStreetMap</string>
     <string name="osm_export_fallback">לא ניתן להציג את אזור המפה לבדיקות אלה. התצוגה כוללת נקודות ואת הרשת שנבחרה.</string>
     <string name="osm_world_overview">מפת עולם כללית. הורידו אזור כדי לראות רחובות ומבנים ולייצא תמונות עם מפה.</string>
+    <string name="osm_pack_ready">זמין במצב לא מקוון</string>
+    <string name="osm_pack_loading">מתקין אזור מפה…</string>
 </resources>

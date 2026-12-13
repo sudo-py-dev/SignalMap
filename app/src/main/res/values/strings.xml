@@ -113,4 +113,6 @@
     <string name="osm_export_layer">Include OpenStreetMap background</string>
     <string name="osm_export_fallback">The map area could not be rendered for these checks; the preview uses dots and the selected grid.</string>
     <string name="osm_world_overview">World overview. Download an area for streets, buildings, and map-backed PNGs.</string>
+    <string name="osm_pack_ready">Ready offline</string>
+    <string name="osm_pack_loading">Installing map area…</string>
 </resources>
