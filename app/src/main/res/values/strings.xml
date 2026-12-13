@@ -106,8 +106,6 @@
     <string name="osm_default_layer">Default map layer</string>
     <string name="osm_download_area">Download map area</string>
     <string name="osm_pack_missing">Install an offline map area to see streets and buildings. Saved checks still work.</string>
-    <string name="osm_north_area">Northern Israel · 34.2 MiB</string>
-    <string name="osm_download_north">Download Northern Israel</string>
     <string name="osm_catalog_unavailable">No regions are available to download.</string>
     <string name="osm_pack_failed">The map pack could not be installed. Existing maps and saved checks are unchanged.</string>
     <string name="osm_export_layer">Include OpenStreetMap background</string>
@@ -115,4 +113,14 @@
     <string name="osm_world_overview">World overview. Download an area for streets, buildings, and map-backed PNGs.</string>
     <string name="osm_pack_ready">Ready offline</string>
     <string name="osm_pack_loading">Installing map area…</string>
+    <string name="osm_region_north">Northern Israel</string>
+    <string name="osm_region_coast">Central Coast</string>
+    <string name="osm_region_valleys">Inland Central</string>
+    <string name="osm_region_jerusalem">Jerusalem and Hills</string>
+    <string name="osm_region_negev">Negev</string>
+    <string name="osm_region_eilat">Eilat and Southern Arava</string>
+    <string name="osm_region_download">Download</string>
+    <string name="osm_region_use">Use offline</string>
+    <string name="osm_region_downloading">Downloading…</string>
+    <string name="osm_region_active">In use</string>
 </resources>

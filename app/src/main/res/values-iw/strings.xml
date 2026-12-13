@@ -104,8 +104,6 @@
     <string name="osm_default_layer">שכבת מפה כברירת מחדל</string>
     <string name="osm_download_area">הורדת אזור מפה</string>
     <string name="osm_pack_missing">יש להתקין אזור מפה לא מקוונת כדי לראות רחובות ומבנים. הבדיקות השמורות עדיין זמינות.</string>
-    <string name="osm_north_area">צפון ישראל · 34.2 MiB</string>
-    <string name="osm_download_north">הורדת צפון ישראל</string>
     <string name="osm_catalog_unavailable">אין אזורים זמינים להורדה.</string>
     <string name="osm_pack_failed">לא ניתן להתקין את חבילת המפה. המפות הקיימות והבדיקות השמורות לא השתנו.</string>
     <string name="osm_export_layer">הכללת רקע OpenStreetMap</string>
@@ -113,4 +111,14 @@
     <string name="osm_world_overview">מפת עולם כללית. הורידו אזור כדי לראות רחובות ומבנים ולייצא תמונות עם מפה.</string>
     <string name="osm_pack_ready">זמין במצב לא מקוון</string>
     <string name="osm_pack_loading">מתקין אזור מפה…</string>
+    <string name="osm_region_north">צפון ישראל</string>
+    <string name="osm_region_coast">מישור החוף המרכזי</string>
+    <string name="osm_region_valleys">מרכז הארץ הפנימי</string>
+    <string name="osm_region_jerusalem">ירושלים וההרים</string>
+    <string name="osm_region_negev">הנגב</string>
+    <string name="osm_region_eilat">אילת והערבה הדרומית</string>
+    <string name="osm_region_download">הורדה</string>
+    <string name="osm_region_use">שימוש לא מקוון</string>
+    <string name="osm_region_downloading">מתבצעת הורדה…</string>
+    <string name="osm_region_active">בשימוש</string>
 </resources>
