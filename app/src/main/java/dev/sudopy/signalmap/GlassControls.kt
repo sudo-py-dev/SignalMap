@@ -1,7 +1,6 @@
 package dev.sudopy.signalmap
 
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,7 +34,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -107,12 +105,10 @@ internal fun ProjectPickerButton(label: String, ready: Boolean, enabled: Boolean
 @Composable
 internal fun GlassRowCard(selected: Boolean = false, content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = GlassPanelShape,
-        color = if (selected) colors.surfaceContainerHigh else colors.surface,
-        contentColor = colors.onSurface,
-        border = BorderStroke(Dimens.border, (if (selected) colors.tertiary else colors.outline).copy(alpha = 0.30f)),
+    GlassPanel(
+        modifier = Modifier.fillMaxWidth().then(
+            if (selected) Modifier.background(colors.primaryContainer, GlassPanelShape) else Modifier,
+        ),
         content = content,
     )
 }

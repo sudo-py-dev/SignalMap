@@ -43,6 +43,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -83,41 +84,45 @@ internal val GlassActionShape = CircleShape
 private val GlassSheetShape = RoundedCornerShape(topStart = SignalMapDimensions.spaceXxl, topEnd = SignalMapDimensions.spaceXxl)
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF2A2928),
+    primary = Color(0xFF0066BA),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE2E3E6),
-    onPrimaryContainer = Color(0xFF242528),
-    tertiary = Color(0xFF326F61),
-    surface = Color(0xFFF3F1EF),
-    onSurface = Color(0xFF292726),
-    onSurfaceVariant = Color(0xFF575350),
-    surfaceContainer = Color(0xFFECE9E6),
-    surfaceContainerHigh = Color(0xFFE8E5E2),
-    background = Color(0xFFFAF9F8),
-    outline = Color(0xFF79736F),
+    primaryContainer = Color(0xFFCDEBFF),
+    onPrimaryContainer = Color(0xFF003D66),
+    secondaryContainer = Color(0xFFD4EEFF),
+    onSecondaryContainer = Color(0xFF003D66),
+    tertiary = Color(0xFF006E80),
+    surface = Color(0xFFF5FBFF),
+    onSurface = Color(0xFF092337),
+    onSurfaceVariant = Color(0xFF354E62),
+    surfaceContainer = Color(0xFFEAF6FF),
+    surfaceContainerHigh = Color(0xFFD4E9F9),
+    background = Color(0xFFE8F1FD),
+    outline = Color(0xFF627D90),
     error = Color(0xFF9D2937),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFF1F1F2),
-    onPrimary = Color(0xFF1E1F21),
-    primaryContainer = Color(0xFF353638),
-    onPrimaryContainer = Color(0xFFF4F4F5),
-    tertiary = Color(0xFF82B5A8),
-    surface = Color(0xFF1C1C1E),
-    onSurface = Color(0xFFF4F4F5),
-    onSurfaceVariant = Color(0xFFB9BABE),
-    surfaceContainer = Color(0xFF222224),
-    surfaceContainerHigh = Color(0xFF2C2C2E),
-    background = Color.Black,
-    outline = Color(0xFF898A90),
+    primary = Color(0xFF67D9FF),
+    onPrimary = Color(0xFF002B41),
+    primaryContainer = Color(0xFF114C68),
+    onPrimaryContainer = Color(0xFFDFF6FF),
+    secondaryContainer = Color(0xFF214562),
+    onSecondaryContainer = Color(0xFFCDF1FF),
+    tertiary = Color(0xFF72E6DA),
+    surface = Color(0xFF112438),
+    onSurface = Color(0xFFF4FAFF),
+    onSurfaceVariant = Color(0xFFD0E2F2),
+    surfaceContainer = Color(0xFF162D42),
+    surfaceContainerHigh = Color(0xFF25425D),
+    background = Color(0xFF071423),
+    outline = Color(0xFF91A9C1),
     error = Color(0xFFF3A7AF),
 )
 
 private data class GlassFinish(val highlight: Color, val tint: Color, val edge: Color, val overlay: Color)
 
-private val LightFinish = GlassFinish(Color(0xE5FFFFFF), Color(0xB3F3F1EF), Color(0x33726760), Color(0xECFCFBFA))
-private val DarkFinish = GlassFinish(Color(0x1BFFFFFF), Color(0x18FFFFFF), Color(0x29FFFFFF), Color(0xE62E2E30))
+private val LightFinish = GlassFinish(Color(0xA6FFFFFF), Color(0x35DBF4FF), Color(0xDCFFFFFF), Color(0xD5F2FAFF))
+private val DarkFinish = GlassFinish(Color(0x223FAAFF), Color(0x07142D45), Color(0x509FDCFF), Color(0xE0091C30))
 private val LocalGlassFinish = staticCompositionLocalOf { LightFinish }
 private val SurveyTypography = Typography().let {
     it.copy(titleLarge = it.titleLarge.copy(fontWeight = FontWeight.SemiBold))
@@ -126,8 +131,8 @@ private val SurveyTypography = Typography().let {
 @Composable
 internal fun SignalMapTheme(dark: Boolean, content: @Composable () -> Unit) {
     val colors = if (dark) DarkColors else LightColors
-    val glow = if (dark) Color(0xFF070708) else Color.White
-    val lowerGlow = if (dark) Color(0xFF040405) else Color(0xFFEEECE9)
+    val glow = if (dark) Color(0xFF164663) else Color(0xFFADF0FF)
+    val lowerGlow = if (dark) Color(0xFF1A3157) else Color(0xFFC7D5FF)
     MaterialTheme(colorScheme = colors, typography = SurveyTypography) {
         CompositionLocalProvider(
             LocalGlassFinish provides if (dark) DarkFinish else LightFinish,
@@ -163,13 +168,14 @@ internal fun GlassPanel(
     content: @Composable () -> Unit,
 ) {
     val finish = LocalGlassFinish.current
-    val sheen = remember(finish) { Brush.verticalGradient(listOf(finish.highlight, finish.tint)) }
+    val sheen = remember(finish) { Brush.linearGradient(listOf(finish.highlight, finish.tint)) }
     Surface(
         modifier = modifier,
         shape = shape,
         color = if (overContent) finish.overlay else Color.Transparent,
+        shadowElevation = if (overContent) 6.dp else 0.dp,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(SignalMapDimensions.border, finish.edge),
+        border = BorderStroke(1.dp, Brush.linearGradient(listOf(finish.edge, finish.edge.copy(alpha = 0.09f), finish.edge))),
     ) {
         Box(Modifier.background(sheen)) {
             content()
@@ -193,8 +199,10 @@ internal fun GlassIconButton(
             onClick()
         },
         modifier = modifier.size(SignalMapDimensions.touchTarget)
+            .shadow(if (overContent) 5.dp else 0.dp, CircleShape)
             .background(if (overContent) finish.overlay else finish.highlight, CircleShape)
-            .border(SignalMapDimensions.border, finish.edge, CircleShape),
+            .background(Brush.linearGradient(listOf(finish.highlight, finish.tint)), CircleShape)
+            .border(1.dp, finish.edge, CircleShape),
         enabled = enabled,
         content = content,
     )

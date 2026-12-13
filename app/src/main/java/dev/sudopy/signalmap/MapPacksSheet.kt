@@ -34,35 +34,37 @@ internal fun MapPacksSheet(
                 val installed = region.installedFile(directory)
                 val isActive = installed != null && installed == active
                 val isDownloading = region.id == downloadingId
-                Column(Modifier.fillMaxWidth().testTag("region-${region.id}")) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(region.label), style = MaterialTheme.typography.titleMedium)
-                            val mib = java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }
-                                .format(region.download.pack.sizeBytes.toDouble() / (1024 * 1024))
-                            val ready = if (installed != null) stringResource(R.string.osm_pack_ready) else "$mib MiB"
-                            Text(ready, style = MaterialTheme.typography.bodySmall)
+                GlassRowCard(selected = isActive) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp).testTag("region-${region.id}")) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(region.label), style = MaterialTheme.typography.titleMedium)
+                                val mib = java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }
+                                    .format(region.download.pack.sizeBytes.toDouble() / (1024 * 1024))
+                                val ready = if (installed != null) stringResource(R.string.osm_pack_ready) else "$mib MiB"
+                                Text(ready, style = MaterialTheme.typography.bodySmall)
+                            }
+                            FilledTonalButton(
+                                enabled = downloadingId == null && !isActive,
+                                onClick = { if (installed == null) onDownload(region) else onSelect(installed) },
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("region-action-${region.id}"),
+                            ) {
+                                Text(
+                                    stringResource(
+                                        when {
+                                            isDownloading -> R.string.osm_region_downloading
+                                            isActive -> R.string.osm_region_active
+                                            installed != null -> R.string.osm_region_use
+                                            failedId == region.id -> R.string.osm_region_retry
+                                            else -> R.string.osm_region_download
+                                        },
+                                    ),
+                                )
+                            }
                         }
-                        FilledTonalButton(
-                            enabled = downloadingId == null && !isActive,
-                            onClick = { if (installed == null) onDownload(region) else onSelect(installed) },
-                            modifier = Modifier.heightIn(min = 48.dp).testTag("region-action-${region.id}"),
-                        ) {
-                            Text(
-                                stringResource(
-                                    when {
-                                        isDownloading -> R.string.osm_region_downloading
-                                        isActive -> R.string.osm_region_active
-                                        installed != null -> R.string.osm_region_use
-                                        failedId == region.id -> R.string.osm_region_retry
-                                        else -> R.string.osm_region_download
-                                    },
-                                ),
-                            )
-                        }
+                        if (isDownloading) DownloadProgress(progress)
+                        if (failedId == region.id) Text(stringResource(R.string.osm_pack_failed), color = MaterialTheme.colorScheme.error)
                     }
-                    if (isDownloading) DownloadProgress(progress)
-                    if (failedId == region.id) Text(stringResource(R.string.osm_pack_failed), color = MaterialTheme.colorScheme.error)
                 }
             }
         }
