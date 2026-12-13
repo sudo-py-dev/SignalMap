@@ -26,7 +26,7 @@ internal fun MapPacksSheet(
             Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(stringResource(R.string.osm_download_area), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.osm_offline_maps), style = MaterialTheme.typography.titleLarge)
             PublishedMapRegions.forEach { region ->
                 val installed = region.installedFile(directory)
                 val isActive = installed != null && installed == active
@@ -40,10 +40,10 @@ internal fun MapPacksSheet(
                             val ready = if (installed != null) stringResource(R.string.osm_pack_ready) else "$mib MiB"
                             Text(ready, style = MaterialTheme.typography.bodySmall)
                         }
-                        TextButton(
+                        FilledTonalButton(
                             enabled = downloadingId == null && !isActive,
                             onClick = { if (installed == null) onDownload(region) else onSelect(installed) },
-                            modifier = Modifier.testTag("region-action-${region.id}"),
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("region-action-${region.id}"),
                         ) {
                             Text(
                                 stringResource(

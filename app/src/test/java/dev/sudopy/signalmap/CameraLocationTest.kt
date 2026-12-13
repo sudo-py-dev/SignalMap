@@ -2,6 +2,7 @@ package dev.sudopy.signalmap
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -38,5 +39,14 @@ class CameraLocationTest {
         assertEquals(RecenterState.OutsideRegion, recenterState(fix, north))
         assertEquals(RecenterState.Ready, recenterState(fix, null))
         assertEquals(RecenterState.Ready, recenterState(fix.copy(latitude = 32.79, longitude = 35.47), north))
+    }
+
+    @Test fun oneTapWaitsForAnAcceptedFixEvenAfterSeveralSeconds() {
+        val north = OfflineRegionBounds(34.77, 32.36, 35.96, 33.34)
+        val firstFix = GpsFix(32.79, 35.53, 8f, now + 8_000)
+        assertNull(pendingCameraFix(true, null, now))
+        assertNull(pendingCameraFix(true, firstFix.copy(accuracyM = 135f), now + 8_000))
+        assertEquals(RecenterState.Ready, recenterState(pendingCameraFix(true, firstFix, now + 8_000), north))
+        assertNull(pendingCameraFix(false, firstFix, now + 8_000))
     }
 }

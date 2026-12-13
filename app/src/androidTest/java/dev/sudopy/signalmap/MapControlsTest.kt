@@ -13,22 +13,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-class OverviewDownloadCardTest {
+class MapControlsTest {
     @get:Rule
     val rule = createComposeRule()
 
     @Test
-    fun downloadCardDoesNotCoverMapCenter() {
+    fun offlineMapsIsAnObviousActionAwayFromTheMapCenter() {
+        var taps = 0
         rule.setContent {
             SignalMapTheme(dark = true) {
                 Box(Modifier.fillMaxSize().testTag("test-map")) {
-                    OfflineOverviewDownloadCard(onDownload = {}, downloading = false, failed = false)
+                    OfflineMapsButton(onOpen = { taps++ })
                 }
             }
         }
         val map = rule.onNodeWithTag("test-map").fetchSemanticsNode().boundsInRoot
-        val card = rule.onNodeWithTag("offline-overview-download").fetchSemanticsNode().boundsInRoot
-        assertTrue(card.top > map.center.y)
+        val button = rule.onNodeWithTag("offline-maps")
+        assertTrue(button.fetchSemanticsNode().boundsInRoot.top > map.center.y)
+        button.performTouchInput { click(center) }
+        rule.runOnIdle { assertEquals(1, taps) }
     }
 
     @Test

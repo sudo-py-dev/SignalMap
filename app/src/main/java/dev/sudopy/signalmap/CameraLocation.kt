@@ -35,3 +35,6 @@ internal fun recenterState(fix: GpsFix?, bounds: OfflineRegionBounds?): Recenter
     bounds != null && !bounds.includes(fix.latitude, fix.longitude) -> RecenterState.OutsideRegion
     else -> RecenterState.Ready
 }
+
+/** A request made before a fix waits for the first accepted sample, without a second tap. */
+internal fun pendingCameraFix(pending: Boolean, fix: GpsFix?, nowMs: Long): GpsFix? = fix?.takeIf { pending && usableCameraFix(it, nowMs) }

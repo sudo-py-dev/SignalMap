@@ -78,9 +78,7 @@ class MainActivity : AppCompatActivity() {
     private var pendingRecenterFix by mutableStateOf(false)
     private var packSheet by mutableStateOf(false)
     private var packDownloadingId by mutableStateOf<String?>(null)
-    private val packLoading get() = packDownloadingId != null
     private var packFailedId by mutableStateOf<String?>(null)
-    private val packError get() = packFailedId != null
     private var mapArchive by mutableStateOf<java.io.File?>(null)
     private val mapPackDirectory get() = java.io.File(filesDir, "offline-maps")
     private var pickedPoint by mutableStateOf<GpsFix?>(null)
@@ -326,9 +324,9 @@ class MainActivity : AppCompatActivity() {
             status = 0
             pickedPoint = null
         }
-        LaunchedEffect(cameraFix, pendingRecenterFix) {
-            val fix = cameraFix
-            if (pendingRecenterFix && fix != null && usableCameraFix(fix, SystemClock.elapsedRealtime())) {
+        LaunchedEffect(cameraFix, pendingRecenterFix, following) {
+            val fix = pendingCameraFix(pendingRecenterFix && following, cameraFix, SystemClock.elapsedRealtime())
+            if (fix != null) {
                 pendingRecenterFix = false
                 recenterRequest++
                 finishRecenter(fix)
@@ -740,13 +738,19 @@ class MainActivity : AppCompatActivity() {
         key(archive, retry) {
             OfflineFieldMap(
                 archive, mapLayer, pinned, pickedPoint, liveFix, cameraFix, following, recenterRequest,
-                onPan = { following = false },
+                onPan = {
+                    following = false
+                    pendingRecenterFix = false
+                    locationNotice = 0
+                },
                 onPick = { latitude, longitude ->
                     if (!survey.busy && !survey.surveyStopped && survey.ready) {
                         mapPoint(latitude, longitude)?.let {
                             view.signalHaptic()
                             pickedPoint = it
                             following = false
+                            pendingRecenterFix = false
+                            locationNotice = 0
                         }
                     }
                 },
@@ -762,18 +766,13 @@ class MainActivity : AppCompatActivity() {
                 timedOut = false
                 retry++
             })
-            if (archive == null) {
-                OfflineOverviewDownloadCard(
-                    onDownload = { packSheet = true },
-                    downloading = packLoading,
-                    failed = packError,
-                )
-            }
+            OfflineMapsButton(onOpen = { packSheet = true })
             if (locationNotice != 0) {
-                LaunchedEffect(recenterRequest) {
-                    delay(5_000)
-                    locationNotice = 0
-                    pendingRecenterFix = false
+                LaunchedEffect(recenterRequest, pendingRecenterFix) {
+                    if (!pendingRecenterFix) {
+                        delay(5_000)
+                        locationNotice = 0
+                    }
                 }
                 GlassPanel(Modifier.align(Alignment.TopCenter).padding(top = Dimens.primaryControl + Dimens.spaceL)) {
                     Text(stringResource(locationNotice), Modifier.padding(Dimens.spaceM).semantics { liveRegion = LiveRegionMode.Polite })
@@ -788,10 +787,6 @@ class MainActivity : AppCompatActivity() {
                             layerPicker = false
                         })
                     }
-                    DropdownMenuItem(text = { Text(stringResource(R.string.osm_download_area)) }, onClick = {
-                        packSheet = true
-                        layerPicker = false
-                    })
                 }
             }
         }
@@ -827,30 +822,24 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        if (!following || cameraFix == null || recenterState(cameraFix, mapRegionFor(mapArchive)?.bounds) == RecenterState.OutsideRegion) {
-            Box(Modifier.fillMaxSize().padding(Dimens.spaceL), contentAlignment = Alignment.BottomEnd) {
-                RecenterMapButton(onTap = ::followMe)
-            }
+        Box(Modifier.fillMaxSize().padding(Dimens.spaceL), contentAlignment = Alignment.BottomEnd) {
+            RecenterMapButton(onTap = ::followMe)
         }
     }
 }
 
 @Composable
-internal fun BoxScope.OfflineOverviewDownloadCard(
-    onDownload: () -> Unit,
-    downloading: Boolean,
-    failed: Boolean,
-) {
-    GlassPanel(
-        Modifier.align(Alignment.BottomCenter)
-            .padding(start = Dimens.spaceL, end = Dimens.spaceL, bottom = Dimens.primaryControl + Dimens.spaceL)
-            .testTag("offline-overview-download"),
+internal fun BoxScope.OfflineMapsButton(onOpen: () -> Unit) {
+    Button(
+        onClick = onOpen,
+        modifier = Modifier.align(Alignment.BottomCenter)
+            .padding(bottom = Dimens.touchTarget + Dimens.spaceL)
+            .heightIn(min = Dimens.touchTarget)
+            .testTag("offline-maps"),
     ) {
-        Column(Modifier.padding(Dimens.spaceM)) {
-            TextButton(onClick = onDownload) { Text(stringResource(R.string.osm_download_area)) }
-            if (downloading) Text(stringResource(R.string.osm_pack_loading))
-            if (failed) Text(stringResource(R.string.osm_pack_failed))
-        }
+        Icon(Icons.Outlined.Map, contentDescription = null)
+        Spacer(Modifier.width(Dimens.spaceS))
+        Text(stringResource(R.string.osm_offline_maps))
     }
 }
 
