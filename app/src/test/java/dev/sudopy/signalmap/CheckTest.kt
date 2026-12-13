@@ -59,6 +59,15 @@ class CheckTest {
         assertNull(parseRssi("unknown"))
     }
 
+    @Test fun mapPointsAreValidatedAndExportedWithoutAccuracy() {
+        assertNull(mapPoint(91.0, 0.0))
+        assertNull(mapPoint(0.0, Double.NaN))
+        val point = requireNotNull(mapPoint(32.1, 34.7))
+        assertTrue(point.pickedOnMap)
+        val csv = StringBuilder().also { writeCsvRows(sequenceOf(Check(1, 1, Result.GOOD, 0, point)), it) }
+        assertTrue(csv.toString().contains("GOOD,32.1,34.7,,map_point,short,"))
+    }
+
     @Test fun exportDoesNotConfuseRadioOutcomeWithGpsOutcome() {
         val csv = StringBuilder()
         writeCsvRows(sequenceOf(Check(7, 1, Result.NO_CONTACT, 0, base, -105, true), Check(8, 1, Result.GOOD, 0, null), Check(9, 1, Result.WEAK, 0, null, longRange = true)), csv)

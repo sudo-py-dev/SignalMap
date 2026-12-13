@@ -6,7 +6,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-internal class CheckStore(context: Context, name: String = "checks.db") : SQLiteOpenHelper(context, name, null, 3) {
+internal class CheckStore(context: Context, name: String = "checks.db") : SQLiteOpenHelper(context, name, null, 4) {
     companion object {
         private var instance: CheckStore? = null
 
@@ -15,7 +15,7 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
     }
 
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE checks (id INTEGER PRIMARY KEY, survey INTEGER NOT NULL, result TEXT NOT NULL, at_ms INTEGER NOT NULL, lat REAL, lon REAL, accuracy REAL, rssi_dbm INTEGER, long_range INTEGER NOT NULL DEFAULT 0, project_id INTEGER NOT NULL DEFAULT $DEFAULT_PROJECT_ID)")
+        db.execSQL("CREATE TABLE checks (id INTEGER PRIMARY KEY, survey INTEGER NOT NULL, result TEXT NOT NULL, at_ms INTEGER NOT NULL, lat REAL, lon REAL, accuracy REAL, rssi_dbm INTEGER, long_range INTEGER NOT NULL DEFAULT 0, project_id INTEGER NOT NULL DEFAULT $DEFAULT_PROJECT_ID, map_point INTEGER NOT NULL DEFAULT 0)")
         createProjects(db)
     }
 
@@ -27,6 +27,9 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
         if (oldVersion < 3) {
             db.execSQL("ALTER TABLE checks ADD COLUMN project_id INTEGER NOT NULL DEFAULT $DEFAULT_PROJECT_ID")
             createProjects(db)
+        }
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE checks ADD COLUMN map_point INTEGER NOT NULL DEFAULT 0")
         }
     }
 
@@ -59,7 +62,8 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
             check.fix?.let {
                 put("lat", it.latitude)
                 put("lon", it.longitude)
-                put("accuracy", it.accuracyM)
+                if (!it.pickedOnMap) put("accuracy", it.accuracyM)
+                put("map_point", if (it.pickedOnMap) 1 else 0)
             }
         }
         val id = writableDatabase.insertOrThrow("checks", null, values)
@@ -92,7 +96,7 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
     }
 
     private fun select(clause: String, args: Array<String>? = null): Cursor = readableDatabase.rawQuery(
-        "SELECT id, survey, result, at_ms, lat, lon, accuracy, rssi_dbm, long_range FROM checks $clause",
+        "SELECT id, survey, result, at_ms, lat, lon, accuracy, rssi_dbm, long_range, map_point FROM checks $clause",
         args,
     )
 
@@ -107,7 +111,7 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
         getLong(1),
         Result.valueOf(getString(2)),
         getLong(3),
-        if (isNull(4)) null else GpsFix(getDouble(4), getDouble(5), getFloat(6), 0),
+        if (isNull(4)) null else GpsFix(getDouble(4), getDouble(5), getFloat(6), 0, pickedOnMap = getInt(9) != 0),
         if (isNull(7)) null else getInt(7),
         getInt(8) != 0,
     )

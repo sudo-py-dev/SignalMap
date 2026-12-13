@@ -89,9 +89,12 @@
     <string name="image_saved">تم حفظ صورة المسح.</string>
     <string name="image_error">تعذّر حفظ صورة المسح.</string>
     <string name="image_export">تصدير صورة المسح</string>
-    <string name="map_recenter">توسيط الخريطة على موقعي</string>
-    <string name="map_centered">تم توسيط الخريطة على موقعك.</string>
-    <string name="map_fix_unavailable">الموقع غير متاح. فعّل نظام تحديد المواقع أو جرّب في مكان أكثر انفتاحًا.</string>
+    <string name="map_recenter">تتبّع موقعي</string>
+    <string name="map_tap_hint">تُحفظ الاختبارات في موقعك. المس الخريطة لاختيار مكان آخر.</string>
+    <string name="map_point_picked">الاختبار في المكان الذي اخترته</string>
+    <string name="map_use_my_location">استخدم موقعي</string>
+    <string name="map_point_saved">تم اختياره على الخريطة</string>
+    <string name="point_location_picked">%1$.5f، %2$.5f (تم اختياره على الخريطة)</string>
     <string name="location_intro">يُظهر الموقع الدقيق نقطة موقعك الزرقاء ويتيح لـ SignalMap وضع نتائج الاختبارات على الخريطة. يمكنك عرض الاختبارات وتسجيلها من دون علامة إذا تخطّيت هذه الخطوة.</string>
     <string name="turn_on_location">تشغيل الموقع على الجهاز</string>
     <string name="location_system_off">خدمة الموقع متوقفة على جهازك. شغّلها لإظهار موقعك وحفظ علامات الموقع. تظل الاختبارات المحفوظة متاحة.</string>

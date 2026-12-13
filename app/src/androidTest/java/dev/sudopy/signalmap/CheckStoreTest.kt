@@ -45,6 +45,23 @@ class CheckStoreTest {
         }
     }
 
+    @Test fun pointsPickedOnTheMapKeepTheirSourceAndHaveNoAccuracy() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "checks-map-point-test-${UUID.randomUUID()}.db"
+        try {
+            CheckStore(context, name).use { store ->
+                val picked = store.save(Check(0, 1, Result.WEAK, 100, mapPoint(32.1, 34.7)))
+                val gps = store.save(Check(0, 1, Result.GOOD, 200, GpsFix(32.2, 34.8, 6f, 0)))
+                assertEquals(listOf(gps, picked), store.latestPins(10))
+                val csv = StringBuilder().also(store::writeCsv).toString()
+                assertTrue("WEAK,32.1,34.7,,map_point" in csv)
+                assertTrue("GOOD,32.2,34.8,6.0,fixed" in csv)
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun pagesRemainStableAcrossInsertsAndExportsIncludeOlderRows() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "checks-test-${UUID.randomUUID()}.db"

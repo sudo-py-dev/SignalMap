@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.PinDrop
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
@@ -51,6 +52,7 @@ import androidx.core.location.LocationManagerCompat
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
@@ -65,6 +67,13 @@ import java.text.DateFormat
 import java.util.Date
 import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
+private const val LIVE_FIX_INTERVAL_MS = 1_000L
+private const val LIVE_FIX_MAX_ACCURACY_M = 100f
+private const val FOLLOW_ZOOM = 17f
+private const val MIN_FOLLOW_ZOOM = 14f
+private const val FOLLOW_TILT = 45f
+private const val FOLLOW_ANIMATION_MS = 800
+
 class MainActivity : AppCompatActivity() {
     private val survey by lazy { ViewModelProvider(this)[SurveyModel::class.java] }
     private var options by mutableStateOf(false)
@@ -76,9 +85,9 @@ class MainActivity : AppCompatActivity() {
     private var systemLocation by mutableStateOf(false)
     private var showLocationIntro by mutableStateOf(false)
     private val locationPrefs by lazy { getSharedPreferences("location_prompt", MODE_PRIVATE) }
-    private var locating by mutableStateOf(false)
-    private var recenterJob: Job? = null
-    private var mapCenter by mutableStateOf<GpsFix?>(null)
+    private var liveFix by mutableStateOf<GpsFix?>(null)
+    private var following by mutableStateOf(true)
+    private var pickedPoint by mutableStateOf<GpsFix?>(null)
     private var imageLoading by mutableStateOf(false)
     private var imageRows by mutableStateOf<List<Check>?>(null)
     private var projectPickerOpen by mutableStateOf(false)
@@ -137,6 +146,8 @@ class MainActivity : AppCompatActivity() {
         showSavedChecks = savedInstanceState?.getBoolean("saved_checks_open") ?: false
         projectPickerOpen = savedInstanceState?.getBoolean("project_picker_open") ?: false
         pendingCsvProject = savedInstanceState?.getLong("csv_project", 0L)?.takeUnless { it == 0L }
+        savedInstanceState?.getDoubleArray("picked_point")?.takeIf { it.size == 2 }?.let { pickedPoint = mapPoint(it[0], it[1]) }
+        following = savedInstanceState?.getBoolean("following") ?: true
         survey.start(
             savedInstanceState?.getLong("session", 0L)?.takeUnless { it == 0L },
             savedInstanceState?.getLong("survey_project", DEFAULT_PROJECT_ID) ?: DEFAULT_PROJECT_ID,
@@ -191,7 +202,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         mapForeground = false
-        recenterJob?.cancel()
         super.onPause()
     }
 
@@ -211,26 +221,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun recenterMap() {
-        if (locating || survey.busy) return
+    /** Returns the map to following the user's live location, like a driving app's recenter button. */
+    private fun followMe() {
         if (!locationIsOn() || !hasPrecise()) {
             showLocationIntro = true
             return
         }
-        locating = true
-        recenterJob = lifecycleScope.launch {
-            try {
-                val fix = findUsableLocation(applicationContext, SystemClock.elapsedRealtime())
-                if (fix != null) {
-                    mapCenter = fix
-                    showStatus(R.string.map_centered)
-                } else {
-                    showStatus(R.string.map_fix_unavailable)
-                }
-            } finally {
-                locating = false
-            }
-        }
+        pickedPoint = null
+        following = true
+        if (liveFix == null) showStatus(R.string.gps_wait)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -240,6 +239,8 @@ class MainActivity : AppCompatActivity() {
         outState.putBoolean("project_picker_open", projectPickerOpen)
         outState.putLong("survey_project", survey.project.id)
         pendingCsvProject?.let { outState.putLong("csv_project", it) }
+        pickedPoint?.let { outState.putDoubleArray("picked_point", doubleArrayOf(it.latitude, it.longitude)) }
+        outState.putBoolean("following", following)
         survey.session?.let { outState.putLong("session", it) }
     }
 
@@ -259,10 +260,9 @@ class MainActivity : AppCompatActivity() {
     private fun log(result: Result, rssiDbm: Int?, longRange: Boolean) {
         if (survey.busy || !survey.ready || survey.changingProject || survey.surveyStopped) return
         options = false
-        recenterJob?.cancel()
-        mapCenter = null
         status = 0
-        survey.log(result, rssiDbm, longRange)
+        survey.log(result, rssiDbm, longRange, picked = pickedPoint, recent = liveFix)
+        pickedPoint = null
     }
 
     private fun acknowledgeSavedCheck() {
@@ -296,43 +296,55 @@ class MainActivity : AppCompatActivity() {
         val rows = survey.history
         BackHandler(enabled = BuildConfig.HAS_MAPS_KEY && showSavedChecks) { showSavedChecks = false }
         val liveRows = survey.session?.let { survey.sessionCount }
+        val mapVisible = BuildConfig.HAS_MAPS_KEY && !showSavedChecks
         LaunchedEffect(survey.project.id) {
             status = 0
-            recenterJob?.cancel()
-            mapCenter = null
+            pickedPoint = null
+        }
+        LaunchedEffect(mapForeground, mapPermission, systemLocation) {
+            if (mapForeground && mapPermission && systemLocation) {
+                liveFixes(applicationContext, LIVE_FIX_INTERVAL_MS).collect { fix ->
+                    if (fix.accuracyM in 0f..LIVE_FIX_MAX_ACCURACY_M) liveFix = fix
+                }
+            } else {
+                liveFix = null
+            }
         }
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
                 GlassToolbar(title = {
                     val projectsLabel = stringResource(R.string.projects)
-                    Row(
-                        Modifier.testTag("project-picker").heightIn(min = Dimens.touchTarget).clickable(
-                            enabled = ready && !busy && !changingProject && !imageLoading,
-                            role = Role.Button,
-                            onClickLabel = projectsLabel,
-                            onClick = {
-                                view.signalHaptic()
-                                survey.clearProjectError()
-                                projectPickerOpen = true
-                            },
-                        ),
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            if (ready) survey.project.label() else stringResource(R.string.app_name),
-                            Modifier.weight(1f, fill = false),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (ready) Icon(Icons.Outlined.ArrowDropDown, null)
+                    GlassPanel(shape = GlassControlShape, overContent = mapVisible) {
+                        Row(
+                            Modifier.testTag("project-picker").heightIn(min = Dimens.touchTarget).clickable(
+                                enabled = ready && !busy && !changingProject && !imageLoading,
+                                role = Role.Button,
+                                onClickLabel = projectsLabel,
+                                onClick = {
+                                    view.signalHaptic()
+                                    survey.clearProjectError()
+                                    projectPickerOpen = true
+                                },
+                            ).padding(start = Dimens.spaceL, end = Dimens.spaceS),
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (ready) survey.project.label() else stringResource(R.string.app_name),
+                                Modifier.weight(1f, fill = false),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (ready) Icon(Icons.Outlined.ArrowDropDown, null)
+                        }
                     }
                 }, actions = {
                     if (BuildConfig.HAS_MAPS_KEY) {
                         GlassIconButton(
                             onClick = { showSavedChecks = !showSavedChecks },
                             enabled = !busy && !changingProject,
+                            overContent = mapVisible,
                         ) {
                             Icon(
                                 if (showSavedChecks) Icons.Outlined.Map else Icons.AutoMirrored.Outlined.List,
@@ -341,7 +353,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     Box {
-                        GlassIconButton(onClick = { menu = true }, enabled = !busy && !changingProject) {
+                        GlassIconButton(onClick = { menu = true }, enabled = !busy && !changingProject, overContent = mapVisible) {
                             Icon(Icons.Outlined.MoreVert, stringResource(R.string.more))
                         }
                         GlassMenu(expanded = menu, onDismiss = { menu = false }) {
@@ -393,24 +405,20 @@ class MainActivity : AppCompatActivity() {
                     }
                 })
             },
-        ) { insets ->
-            Column(Modifier.fillMaxSize().padding(insets)) {
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    if (BuildConfig.HAS_MAPS_KEY && !showSavedChecks) {
-                        Box(Modifier.fillMaxSize().padding(horizontal = Dimens.spaceL).clip(GlassPanelShape)) {
-                            key(survey.project.id) { PinsMap(survey.pins, survey.unpinned) }
-                        }
-                    } else {
-                        PointList(rows, missingMap = !BuildConfig.HAS_MAPS_KEY)
-                    }
-                }
-                GlassPanel(Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM)) {
+            bottomBar = {
+                GlassPanel(
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM),
+                    overContent = mapVisible,
+                ) {
                     Column(Modifier.fillMaxWidth().padding(Dimens.spaceL), verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+                        val picked = pickedPoint
+                        if (mapVisible && picked != null && !busy && !stopped) {
+                            PickedPointRow(onClear = { pickedPoint = null })
+                        }
                         run {
                             val notice = survey.status
                             val line = when {
                                 busy && notice != null -> stringResource(notice.message)
-                                locating -> stringResource(R.string.gps_wait)
                                 !ready && notice != null -> stringResource(notice.message)
                                 changingProject -> stringResource(R.string.project_opening)
                                 imageLoading -> stringResource(R.string.loading)
@@ -420,6 +428,7 @@ class MainActivity : AppCompatActivity() {
                                 notice != null -> stringResource(notice.message)
                                 !ready -> stringResource(R.string.loading)
                                 liveRows != null -> pluralStringResource(R.plurals.survey_checks, liveRows, liveRows)
+                                mapVisible -> stringResource(R.string.map_tap_hint)
                                 else -> stringResource(R.string.instruction)
                             }
                             Text(
@@ -463,6 +472,14 @@ class MainActivity : AppCompatActivity() {
                             )
                         }
                     }
+                }
+            },
+        ) { insets ->
+            if (mapVisible) {
+                key(survey.project.id) { PinsMap(survey.pins, survey.unpinned, insets) }
+            } else {
+                Box(Modifier.fillMaxSize().padding(insets)) {
+                    PointList(rows, missingMap = !BuildConfig.HAS_MAPS_KEY)
                 }
             }
         }
@@ -635,7 +652,13 @@ class MainActivity : AppCompatActivity() {
                                 color = metadata,
                             )
                             Text(
-                                check.fix?.let { stringResource(R.string.point_location, it.latitude, it.longitude, it.accuracyM) }
+                                check.fix?.let {
+                                    if (it.pickedOnMap) {
+                                        stringResource(R.string.point_location_picked, it.latitude, it.longitude)
+                                    } else {
+                                        stringResource(R.string.point_location, it.latitude, it.longitude, it.accuracyM)
+                                    }
+                                }
                                     ?: stringResource(R.string.no_gps_pin),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = metadata,
@@ -657,20 +680,32 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    @Composable private fun PinsMap(pinned: List<Check>, unpinned: Int) {
+    @Composable private fun PickedPointRow(onClear: () -> Unit) {
+        Row(
+            Modifier.fillMaxWidth().testTag("picked-point"),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.PinDrop, null, tint = MaterialTheme.colorScheme.primary)
+            Text(
+                stringResource(R.string.map_point_picked),
+                Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.titleSmall,
+            )
+            GlassTextAction(onClick = onClear) { Text(stringResource(R.string.map_use_my_location)) }
+        }
+    }
+
+    @Composable private fun PinsMap(pinned: List<Check>, unpinned: Int, insets: PaddingValues) {
+        val view = LocalView.current
         val lastPin = pinned.firstOrNull()
         val camera = rememberCameraPositionState {
-            position = lastPin?.fix?.let { CameraPosition.fromLatLngZoom(LatLng(it.latitude, it.longitude), 15f) }
+            val start = liveFix ?: lastPin?.fix
+            position = start?.let { CameraPosition.fromLatLngZoom(LatLng(it.latitude, it.longitude), FOLLOW_ZOOM) }
                 ?: CameraPosition.fromLatLngZoom(LatLng(0.0, 0.0), 1f)
         }
-        LaunchedEffect(lastPin?.id) {
-            lastPin?.fix?.let { camera.position = CameraPosition.fromLatLngZoom(LatLng(it.latitude, it.longitude), 15f) }
-        }
-        LaunchedEffect(mapCenter) {
-            mapCenter?.let { fix ->
-                camera.position = CameraPosition.fromLatLngZoom(LatLng(fix.latitude, fix.longitude), 16f)
-                mapCenter = null
-            }
+        LaunchedEffect(camera.isMoving) {
+            if (camera.isMoving && camera.cameraMoveStartedReason == CameraMoveStartedReason.GESTURE) following = false
         }
         val context = LocalContext.current
         val dark = isSystemOrSelectedDark()
@@ -690,14 +725,37 @@ class MainActivity : AppCompatActivity() {
                 loadingTimedOut = true
             }
         }
+        val live = liveFix
+        // CameraUpdateFactory only works once the map has initialized, so follow only after it loads.
+        LaunchedEffect(following, live, mapLoaded) {
+            if (!mapLoaded || !following || live == null) return@LaunchedEffect
+            val zoom = camera.position.zoom.takeIf { it >= MIN_FOLLOW_ZOOM } ?: FOLLOW_ZOOM
+            val target = CameraUpdateFactory.newCameraPosition(
+                CameraPosition(LatLng(live.latitude, live.longitude), zoom, FOLLOW_TILT, camera.position.bearing),
+            )
+            if (camera.position.zoom < MIN_FOLLOW_ZOOM) camera.move(target) else camera.animate(target, FOLLOW_ANIMATION_MS)
+        }
         key(attempt) {
             GoogleMap(
                 modifier = Modifier.fillMaxSize().testTag(if (mapLoaded) "map-tiles-ready" else "map-tiles-loading"),
                 cameraPositionState = camera,
                 properties = properties,
-                contentPadding = PaddingValues(start = Dimens.spaceS, end = Dimens.spaceS, bottom = Dimens.spaceS),
-                uiSettings = MapUiSettings(myLocationButtonEnabled = false, zoomControlsEnabled = false),
+                contentPadding = insets,
+                uiSettings = MapUiSettings(
+                    myLocationButtonEnabled = false,
+                    zoomControlsEnabled = false,
+                    mapToolbarEnabled = false,
+                    compassEnabled = false,
+                ),
                 onMapLoaded = { if (attempt == mapAttempt) mapLoaded = true },
+                onMapClick = { tapped ->
+                    if (survey.busy || survey.surveyStopped || !survey.ready) return@GoogleMap
+                    mapPoint(tapped.latitude, tapped.longitude)?.let {
+                        view.signalHaptic()
+                        pickedPoint = it
+                        following = false
+                    }
+                },
             ) {
                 pinned.forEach { check ->
                     key(check.id) {
@@ -707,17 +765,37 @@ class MainActivity : AppCompatActivity() {
                             state = remember { MarkerState(position = LatLng(fix.latitude, fix.longitude)) },
                             title = stringResource(check.result.label),
                             snippet = check.rssiDbm?.let { stringResource(R.string.rssi_value, it) }
-                                ?: stringResource(R.string.gps_accuracy, fix.accuracyM.toInt()),
+                                ?: if (fix.pickedOnMap) {
+                                    stringResource(R.string.map_point_saved)
+                                } else {
+                                    stringResource(R.string.gps_accuracy, fix.accuracyM.toInt())
+                                },
                             icon = remember(hue) { BitmapDescriptorFactory.defaultMarker(hue) },
+                        )
+                    }
+                }
+                pickedPoint?.let { point ->
+                    key(point) {
+                        Marker(
+                            state = remember { MarkerState(position = LatLng(point.latitude, point.longitude)) },
+                            title = stringResource(R.string.map_point_picked),
+                            icon = remember { BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE) },
+                            zIndex = 1f,
                         )
                     }
                 }
             }
         }
+        Box(Modifier.fillMaxSize().padding(insets)) {
+            MapOverlays(pinned.size, unpinned, mapLoaded, loadingTimedOut, onRetry = { mapAttempt++ })
+        }
+    }
+
+    @Composable private fun MapOverlays(pinnedCount: Int, unpinned: Int, mapLoaded: Boolean, loadingTimedOut: Boolean, onRetry: () -> Unit) {
         if (!mapLoaded) {
             Box(Modifier.fillMaxSize().padding(Dimens.spaceL), contentAlignment = Alignment.TopCenter) {
                 if (loadingTimedOut) {
-                    MapRecovery(onRetry = { mapAttempt++ }, onHistory = { showSavedChecks = true })
+                    MapRecovery(onRetry = onRetry, onHistory = { showSavedChecks = true })
                 } else {
                     MapLoadingNotice()
                 }
@@ -729,7 +807,7 @@ class MainActivity : AppCompatActivity() {
                     Column(Modifier.padding(Dimens.spaceM)) {
                         if (survey.hasOlderPins) {
                             Text(
-                                stringResource(R.string.map_recent_pins, pinned.size),
+                                stringResource(R.string.map_recent_pins, pinnedCount),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
@@ -743,12 +821,15 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        Box(
-            Modifier.fillMaxSize().padding(start = Dimens.spaceL, end = Dimens.spaceL, top = Dimens.spaceL, bottom = Dimens.spaceXxl),
-            contentAlignment = Alignment.BottomEnd,
-        ) {
-            GlassIconButton(onClick = ::recenterMap, enabled = !survey.busy && !locating, overContent = true) {
-                Icon(Icons.Outlined.MyLocation, stringResource(R.string.map_recenter))
+        if (!following || liveFix == null) {
+            Box(Modifier.fillMaxSize().padding(Dimens.spaceL), contentAlignment = Alignment.BottomEnd) {
+                GlassIconButton(
+                    onClick = ::followMe,
+                    modifier = Modifier.testTag("follow-me"),
+                    overContent = true,
+                ) {
+                    Icon(Icons.Outlined.MyLocation, stringResource(R.string.map_recenter))
+                }
             }
         }
     }
