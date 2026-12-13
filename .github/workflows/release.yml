@@ -42,7 +42,7 @@ jobs:
       - name: Build unsigned minified APK
         run: |
           echo '497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c
-          ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
       - name: Sign and verify candidate
         env:
           SIGNING_STORE_B64: ${{ secrets.SIGNALMAP_RELEASE_STORE_B64 }}
