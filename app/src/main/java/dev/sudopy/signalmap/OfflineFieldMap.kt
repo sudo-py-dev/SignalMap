@@ -1,0 +1,127 @@
+package dev.sudopy.signalmap
+
+import android.content.Context
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
+import org.json.JSONObject
+import org.maplibre.android.MapLibre
+import org.maplibre.android.annotations.MarkerOptions
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import java.io.File
+
+internal const val OSM_CREDIT = "© OpenStreetMap contributors · openstreetmap.org/copyright"
+
+internal fun offlineStyle(context: Context, layer: MapLayer, file: File): String {
+    val style = JSONObject(context.assets.open(layer.styleAsset).bufferedReader().use { it.readText() })
+    style.getJSONObject("sources").getJSONObject("osm").put("url", "pmtiles://${file.toURI().toASCIIString().replaceFirst("file:/", "file:///")}")
+    return style.toString()
+}
+
+@Composable
+internal fun OfflineFieldMap(
+    archive: File,
+    layer: MapLayer,
+    pinned: List<Check>,
+    picked: GpsFix?,
+    live: GpsFix?,
+    following: Boolean,
+    onPan: () -> Unit,
+    onPick: (Double, Double) -> Unit,
+    onLoaded: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val uri = LocalUriHandler.current
+    val latestPan by rememberUpdatedState(onPan)
+    val latestPick by rememberUpdatedState(onPick)
+    val latestLoaded by rememberUpdatedState(onLoaded)
+    val view = remember(context) { MapLibre.getInstance(context.applicationContext); MapView(context) }
+    var map by remember(view) { mutableStateOf<MapLibreMap?>(null) }
+    var tilesReady by remember(view, archive, layer) { mutableStateOf(false) }
+    DisposableEffect(view, lifecycle) {
+        var alive = true
+        view.onCreate(null)
+        view.getMapAsync { instance ->
+            if (!alive) return@getMapAsync
+            instance.uiSettings.isLogoEnabled = false
+            instance.uiSettings.isAttributionEnabled = false
+            instance.addOnCameraMoveStartedListener { reason ->
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) latestPan()
+            }
+            instance.addOnMapClickListener { point -> latestPick(point.latitude, point.longitude); true }
+            map = instance
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> view.onStart()
+                Lifecycle.Event.ON_RESUME -> view.onResume()
+                Lifecycle.Event.ON_PAUSE -> view.onPause()
+                Lifecycle.Event.ON_STOP -> view.onStop()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            alive = false
+            lifecycle.removeObserver(observer)
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view.onPause()
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) view.onStop()
+            view.onDestroy()
+        }
+    }
+    LaunchedEffect(map, archive, layer) {
+        val instance = map ?: return@LaunchedEffect
+        tilesReady = false
+        latestLoaded(false)
+        val point = pinned.firstOrNull()?.fix
+        if (instance.cameraPosition.zoom < 8) {
+            instance.moveCamera(CameraUpdateFactory.newLatLngZoom(point?.let { LatLng(it.latitude, it.longitude) } ?: LatLng(32.85, 35.365), 9.0))
+        }
+        instance.setStyle(Style.Builder().fromJson(offlineStyle(context, layer, archive))) {
+            tilesReady = true
+            latestLoaded(true)
+        }
+        delay(8_000)
+        if (!tilesReady) latestLoaded(false)
+    }
+    LaunchedEffect(map, tilesReady, pinned, picked, live) {
+        val instance = map?.takeIf { tilesReady } ?: return@LaunchedEffect
+        instance.clear()
+        pinned.forEach { check -> check.fix?.let { fix ->
+            instance.addMarker(MarkerOptions().position(LatLng(fix.latitude, fix.longitude)).title(context.getString(check.result.label)))
+        } }
+        picked?.let { instance.addMarker(MarkerOptions().position(LatLng(it.latitude, it.longitude)).title(context.getString(R.string.map_point_picked))) }
+        live?.let { instance.addMarker(MarkerOptions().position(LatLng(it.latitude, it.longitude)).title(context.getString(R.string.map_recenter))) }
+    }
+    LaunchedEffect(map, tilesReady, following, live) {
+        val fix = live?.takeIf { following && tilesReady } ?: return@LaunchedEffect
+        val target = LatLng(fix.latitude, fix.longitude)
+        map?.let { if (it.cameraPosition.target?.distanceTo(target)?.let { distance -> distance >= 8 } != false) {
+            it.animateCamera(CameraUpdateFactory.newLatLngZoom(target, maxOf(it.cameraPosition.zoom, 15.0)), 400)
+        } }
+    }
+    Box(modifier) {
+        AndroidView(factory = { view }, modifier = Modifier.fillMaxSize().testTag(if (tilesReady) "map-tiles-ready" else "map-tiles-loading"))
+        TextButton(onClick = { uri.openUri("https://www.openstreetmap.org/copyright") }, modifier = Modifier.align(Alignment.BottomStart)) {
+            Text(OSM_CREDIT)
+        }
+    }
+}

@@ -1,0 +1,46 @@
+package dev.sudopy.signalmap
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.PointF
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import org.maplibre.android.MapLibre
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.snapshotter.MapSnapshotter
+import java.io.File
+import kotlin.coroutines.resume
+
+internal data class SurveyBasemap(val bitmap: Bitmap, val points: Map<Long, PointF>)
+
+/** North-up export from the installed area only. Uncovered checks keep the plain plot fallback. */
+internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, layer: MapLayer, rows: List<Check>): SurveyBasemap? {
+    val located = rows.mapNotNull { check -> check.fix?.let { check.id to LatLng(it.latitude, it.longitude) } }
+    if (located.isEmpty() || located.any { (_, p) -> p.latitude !in 32.36..33.34 || p.longitude !in 34.77..35.96 }) return null
+    val north = located.maxOf { it.second.latitude }
+    val south = located.minOf { it.second.latitude }
+    val east = located.maxOf { it.second.longitude }
+    val west = located.minOf { it.second.longitude }
+    val pad = maxOf(north - south, east - west, 0.001) * 0.08
+    val box = LatLngBounds.from(north + pad, east + pad, south - pad, west - pad)
+    return withTimeoutOrNull(10_000) {
+        suspendCancellableCoroutine { continuation ->
+            MapLibre.getInstance(context.applicationContext)
+            val options = MapSnapshotter.Options(940, 795)
+                .withStyleJson(offlineStyle(context, layer, archive))
+                .withRegion(box)
+                .withPadding(40, 40, 40, 55)
+                .withLogo(false)
+                .withAttribution(false)
+            val snapshotter = MapSnapshotter(context, options)
+            continuation.invokeOnCancellation { android.os.Handler(android.os.Looper.getMainLooper()).post { snapshotter.cancel() } }
+            snapshotter.start({ snapshot ->
+                if (continuation.isActive) {
+                    val points = located.associate { (id, point) -> id to snapshot.pixelForLatLng(point) }
+                    continuation.resume(SurveyBasemap(snapshot.bitmap, points))
+                }
+            }, { if (continuation.isActive) continuation.resume(null) })
+        }
+    }
+}

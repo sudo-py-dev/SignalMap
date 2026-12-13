@@ -30,7 +30,7 @@ jobs:
         run: echo '497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c
       - name: Check translation resources
         run: python3 scripts/check-translations.py
-      - name: Test and build map-free preview
+      - name: Test and build Android preview
         run: |
           set -o pipefail
           output="$(mktemp)"
@@ -46,7 +46,7 @@ jobs:
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: signalmap-map-free-debug
+          name: signalmap-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
@@ -60,7 +60,7 @@ jobs:
           ./gradlew --no-daemon assembleRelease -PsignalMapShrinkRelease=true
           optimized=$(stat -c %s "$out")
           {
-            echo '### Unsigned release APK size, without a Maps key'
+            echo '### Unsigned release APK size'
             echo "- Without shrinking: $baseline bytes"
             echo "- With R8 and resource shrinking: $optimized bytes"
             echo "- Difference: $((baseline - optimized)) bytes"

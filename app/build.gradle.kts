@@ -1,5 +1,3 @@
-import java.util.Properties
-
 plugins {
     id("com.android.application") version "9.3.1"
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.10"
@@ -17,16 +15,6 @@ spotless {
     }
 }
 
-val local = Properties().apply {
-    rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
-}
-val mapsKey = (providers.environmentVariable("MAPS_API_KEY").orNull ?: local.getProperty("MAPS_API_KEY"))
-    .orEmpty().trim()
-require(mapsKey.isEmpty() || mapsKey.matches(Regex("[A-Za-z0-9_-]+"))) { "Invalid Maps key format" }
-val requireMapsKey = providers.gradleProperty("signalMapRequireMapsKey").map(String::toBooleanStrict).orElse(false)
-require(!requireMapsKey.get() || mapsKey.isNotEmpty()) {
-    "This build requires MAPS_API_KEY. Configure it in local.properties or the build environment. See the Maps setup in README.md."
-}
 val isolatedQa = providers.gradleProperty("signalMapIsolatedQa").map(String::toBooleanStrict).orElse(false)
 
 android {
@@ -39,8 +27,6 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        manifestPlaceholders["mapsApiKey"] = mapsKey
-        buildConfigField("boolean", "HAS_MAPS_KEY", mapsKey.isNotBlank().toString())
     }
     val shrinkRelease = providers.gradleProperty("signalMapShrinkRelease").map(String::toBoolean).orElse(true)
     buildTypes {
@@ -75,7 +61,8 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
-    implementation("com.google.maps.android:maps-compose:4.4.1")
+    implementation("org.maplibre.gl:android-sdk:12.3.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.2")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.06.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")

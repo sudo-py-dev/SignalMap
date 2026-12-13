@@ -101,4 +101,16 @@
     <string name="map_unavailable">Map unavailable</string>
     <string name="map_not_loaded">Check your connection or try again. You can still log checks and view saved results.</string>
     <string name="map_retry">Retry map</string>
+    <string name="osm_layer_street">Street</string>
+    <string name="osm_layer_dark">Dark streets</string>
+    <string name="osm_layer_survey">Survey</string>
+    <string name="osm_default_layer">Default map layer</string>
+    <string name="osm_download_area">Download map area</string>
+    <string name="osm_pack_missing">Install an offline map area to see streets and buildings. Saved checks still work.</string>
+    <string name="osm_north_area">Northern Israel · 34.2 MiB</string>
+    <string name="osm_catalog_unavailable">No map downloads are available in this build. A verified pack file can be imported.</string>
+    <string name="osm_import_pack">Import Northern Israel pack</string>
+    <string name="osm_pack_failed">The map pack could not be installed. Existing maps and saved checks are unchanged.</string>
+    <string name="osm_export_layer">Include OpenStreetMap background</string>
+    <string name="osm_export_fallback">The map area could not be rendered for these checks; the preview uses dots and the selected grid.</string>
 </resources>

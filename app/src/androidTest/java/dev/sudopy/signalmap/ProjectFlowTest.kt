@@ -39,9 +39,7 @@ class ProjectFlowTest {
                 if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) {
                     rule.onNodeWithText(later).performClick()
                 }
-                if (BuildConfig.HAS_MAPS_KEY) {
-                    rule.onNodeWithContentDescription(context.getString(R.string.saved_checks)).performClick()
-                }
+                rule.onNodeWithContentDescription(context.getString(R.string.saved_checks)).performClick()
                 val reading = context.getString(R.string.rssi_value, -117)
                 rule.onNodeWithText(reading).assertExists()
                 rule.onNodeWithTag("project-picker").performClick()

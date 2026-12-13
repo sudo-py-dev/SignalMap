@@ -21,13 +21,12 @@ class MapsIntegrationTest {
     val rule = createEmptyComposeRule()
 
     @Test
-    fun authorizedAndroidKeyLoadsLiveTiles() {
+    fun installedOfflinePackLoadsTiles() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         assumeTrue(
-            "Live Maps QA is opt-in",
-            InstrumentationRegistry.getArguments().getString("signalMapVerifyLiveMap") == "true",
+            "Offline map rendering QA is opt-in; install the verified pack first",
+            InstrumentationRegistry.getArguments().getString("signalMapVerifyOfflineMap") == "true",
         )
-        assertTrue("Build SignalMap with a restricted Android Maps key", BuildConfig.HAS_MAPS_KEY)
         ActivityScenario.launch(MainActivity::class.java).use {
             rule.waitUntil(10_000L) {
                 rule.onAllNodes(hasTestTag("log-check")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
@@ -46,8 +45,8 @@ class MapsIntegrationTest {
     fun tappingTheMapSavesTheCheckAtThePickedPoint() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         assumeTrue(
-            "Live Maps QA is opt-in",
-            InstrumentationRegistry.getArguments().getString("signalMapVerifyLiveMap") == "true",
+            "Offline map rendering QA is opt-in; install the verified pack first",
+            InstrumentationRegistry.getArguments().getString("signalMapVerifyOfflineMap") == "true",
         )
         val context = instrumentation.targetContext
         val store = CheckStore.shared(context)

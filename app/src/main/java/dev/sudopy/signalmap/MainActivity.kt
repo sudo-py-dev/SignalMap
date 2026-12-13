@@ -14,7 +14,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -52,12 +51,6 @@ import androidx.core.location.LocationManagerCompat
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.model.BitmapDescriptorFactory
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.MapStyleOptions
-import com.google.maps.android.compose.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -69,10 +62,6 @@ import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
 private const val LIVE_FIX_INTERVAL_MS = 1_000L
 private const val LIVE_FIX_MAX_ACCURACY_M = 100f
-private const val FOLLOW_ZOOM = 17f
-private const val MIN_FOLLOW_ZOOM = 14f
-private const val FOLLOW_TILT = 45f
-private const val FOLLOW_ANIMATION_MS = 800
 
 class MainActivity : AppCompatActivity() {
     private val survey by lazy { ViewModelProvider(this)[SurveyModel::class.java] }
@@ -87,6 +76,10 @@ class MainActivity : AppCompatActivity() {
     private val locationPrefs by lazy { getSharedPreferences("location_prompt", MODE_PRIVATE) }
     private var liveFix by mutableStateOf<GpsFix?>(null)
     private var following by mutableStateOf(true)
+    private var mapLayer by mutableStateOf(MapLayer.STREET)
+    private var packSheet by mutableStateOf(false)
+    private var mapArchive by mutableStateOf<java.io.File?>(null)
+    private val mapPackDirectory get() = java.io.File(filesDir, "offline-maps")
     private var pickedPoint by mutableStateOf<GpsFix?>(null)
     private var imageLoading by mutableStateOf(false)
     private var imageRows by mutableStateOf<List<Check>?>(null)
@@ -141,6 +134,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        mapLayer = MapLayer.fromId(preferences.getString("map-layer", null))
+        mapArchive = java.io.File(mapPackDirectory, "israel-north.pmtiles").takeIf { it.isFile }
         theme = ThemeChoice.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: ThemeChoice.SYSTEM
         settings = savedInstanceState?.getBoolean("settings") ?: false
         showSavedChecks = savedInstanceState?.getBoolean("saved_checks_open") ?: false
@@ -173,6 +168,9 @@ class MainActivity : AppCompatActivity() {
             SignalMapTheme(dark) {
                 if (settings) {
                     SettingsScreen(
+                        defaultMapLayer = MapLayer.fromId(preferences.getString("map-layer", null)),
+                        onMapLayer = { mapLayer = it; preferences.edit().putString("map-layer", it.id).apply() },
+                        onMapPacks = { settings = false; packSheet = true },
                         theme = theme,
                         language = LanguageChoice.current(),
                         onBack = { settings = false },
@@ -294,9 +292,9 @@ class MainActivity : AppCompatActivity() {
         val changingProject = survey.changingProject
         val stopped = survey.surveyStopped
         val rows = survey.history
-        BackHandler(enabled = BuildConfig.HAS_MAPS_KEY && showSavedChecks) { showSavedChecks = false }
+        BackHandler(enabled = showSavedChecks) { showSavedChecks = false }
         val liveRows = survey.session?.let { survey.sessionCount }
-        val mapVisible = BuildConfig.HAS_MAPS_KEY && !showSavedChecks
+        val mapVisible = !showSavedChecks
         LaunchedEffect(survey.project.id) {
             status = 0
             pickedPoint = null
@@ -340,7 +338,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 }, actions = {
-                    if (BuildConfig.HAS_MAPS_KEY) {
+                    run {
                         GlassIconButton(
                             onClick = { showSavedChecks = !showSavedChecks },
                             enabled = !busy && !changingProject,
@@ -479,15 +477,16 @@ class MainActivity : AppCompatActivity() {
                 key(survey.project.id) { PinsMap(survey.pins, survey.unpinned, insets) }
             } else {
                 Box(Modifier.fillMaxSize().padding(insets)) {
-                    PointList(rows, missingMap = !BuildConfig.HAS_MAPS_KEY)
+                    PointList(rows, missingMap = mapArchive == null)
                 }
             }
         }
+        if (packSheet) MapPacksSheet(mapPackDirectory, onDismiss = { packSheet = false }, onInstalled = { mapArchive = it; packSheet = false })
         if (showLocationIntro) LocationIntro()
         if (projectPickerOpen) ProjectSheet(survey, onDismiss = { projectPickerOpen = false })
         if (options) CheckSheet()
         imageRows?.let { rowsForImage ->
-            ImageExportSheet(rowsForImage, { imageRows = null }) { bitmap ->
+            ImageExportSheet(rowsForImage, { imageRows = null }, archive = mapArchive, mapLayer = mapLayer) { bitmap ->
                 if (survey.pendingImage == null) {
                     survey.pendingImage = bitmap
                     imageRows = null
@@ -620,7 +619,7 @@ class MainActivity : AppCompatActivity() {
                     )
                     if (missingMap) {
                         Text(
-                            stringResource(R.string.map_free),
+                            stringResource(R.string.osm_pack_missing),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium,
                         )
@@ -698,96 +697,51 @@ class MainActivity : AppCompatActivity() {
 
     @Composable private fun PinsMap(pinned: List<Check>, unpinned: Int, insets: PaddingValues) {
         val view = LocalView.current
-        val lastPin = pinned.firstOrNull()
-        val camera = rememberCameraPositionState {
-            val start = liveFix ?: lastPin?.fix
-            position = start?.let { CameraPosition.fromLatLngZoom(LatLng(it.latitude, it.longitude), FOLLOW_ZOOM) }
-                ?: CameraPosition.fromLatLngZoom(LatLng(0.0, 0.0), 1f)
+        val archive = mapArchive
+        var layerPicker by remember { mutableStateOf(false) }
+        var loaded by remember(archive, mapLayer) { mutableStateOf(false) }
+        var timedOut by remember(archive, mapLayer) { mutableStateOf(false) }
+        var retry by remember { mutableIntStateOf(0) }
+        if (archive == null) {
+            Box(Modifier.fillMaxSize().padding(insets).padding(Dimens.spaceL), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.osm_pack_missing))
+                    TextButton(onClick = { packSheet = true }) { Text(stringResource(R.string.osm_download_area)) }
+                    TextButton(onClick = { showSavedChecks = true }) { Text(stringResource(R.string.saved_checks)) }
+                }
+            }
+            return
         }
-        LaunchedEffect(camera.isMoving) {
-            if (camera.isMoving && camera.cameraMoveStartedReason == CameraMoveStartedReason.GESTURE) following = false
-        }
-        val context = LocalContext.current
-        val dark = isSystemOrSelectedDark()
-        val properties = remember(context, dark, mapPermission, mapForeground, systemLocation) {
-            MapProperties(
-                isMyLocationEnabled = mapPermission && mapForeground && systemLocation,
-                mapStyleOptions = MapStyleOptions.loadRawResourceStyle(context, if (dark) R.raw.map_dark else R.raw.map_field),
-            )
-        }
-        var mapAttempt by remember { mutableIntStateOf(0) }
-        val attempt = mapAttempt
-        var mapLoaded by remember(attempt) { mutableStateOf(false) }
-        var loadingTimedOut by remember(attempt) { mutableStateOf(false) }
-        LaunchedEffect(attempt, mapLoaded) {
-            if (!mapLoaded) {
+        LaunchedEffect(archive, mapLayer, loaded, retry) {
+            if (!loaded) {
                 delay(8_000)
-                loadingTimedOut = true
+                timedOut = true
             }
         }
-        val live = liveFix
-        // CameraUpdateFactory only works once the map has initialized, so follow only after it loads.
-        LaunchedEffect(following, live, mapLoaded) {
-            if (!mapLoaded || !following || live == null) return@LaunchedEffect
-            val zoom = camera.position.zoom.takeIf { it >= MIN_FOLLOW_ZOOM } ?: FOLLOW_ZOOM
-            val target = CameraUpdateFactory.newCameraPosition(
-                CameraPosition(LatLng(live.latitude, live.longitude), zoom, FOLLOW_TILT, camera.position.bearing),
-            )
-            if (camera.position.zoom < MIN_FOLLOW_ZOOM) camera.move(target) else camera.animate(target, FOLLOW_ANIMATION_MS)
-        }
-        key(attempt) {
-            GoogleMap(
-                modifier = Modifier.fillMaxSize().testTag(if (mapLoaded) "map-tiles-ready" else "map-tiles-loading"),
-                cameraPositionState = camera,
-                properties = properties,
-                contentPadding = insets,
-                uiSettings = MapUiSettings(
-                    myLocationButtonEnabled = false,
-                    zoomControlsEnabled = false,
-                    mapToolbarEnabled = false,
-                    compassEnabled = false,
-                ),
-                onMapLoaded = { if (attempt == mapAttempt) mapLoaded = true },
-                onMapClick = { tapped ->
-                    if (survey.busy || survey.surveyStopped || !survey.ready) return@GoogleMap
-                    mapPoint(tapped.latitude, tapped.longitude)?.let {
-                        view.signalHaptic()
-                        pickedPoint = it
-                        following = false
+        key(archive, retry) {
+            OfflineFieldMap(
+                archive, mapLayer, pinned, pickedPoint, liveFix, following,
+                onPan = { following = false },
+                onPick = { latitude, longitude ->
+                    if (!survey.busy && !survey.surveyStopped && survey.ready) {
+                        mapPoint(latitude, longitude)?.let { view.signalHaptic(); pickedPoint = it; following = false }
                     }
                 },
-            ) {
-                pinned.forEach { check ->
-                    key(check.id) {
-                        val fix = requireNotNull(check.fix)
-                        val hue = check.result.style.mapHue
-                        Marker(
-                            state = remember { MarkerState(position = LatLng(fix.latitude, fix.longitude)) },
-                            title = stringResource(check.result.label),
-                            snippet = check.rssiDbm?.let { stringResource(R.string.rssi_value, it) }
-                                ?: if (fix.pickedOnMap) {
-                                    stringResource(R.string.map_point_saved)
-                                } else {
-                                    stringResource(R.string.gps_accuracy, fix.accuracyM.toInt())
-                                },
-                            icon = remember(hue) { BitmapDescriptorFactory.defaultMarker(hue) },
-                        )
-                    }
-                }
-                pickedPoint?.let { point ->
-                    key(point) {
-                        Marker(
-                            state = remember { MarkerState(position = LatLng(point.latitude, point.longitude)) },
-                            title = stringResource(R.string.map_point_picked),
-                            icon = remember { BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE) },
-                            zIndex = 1f,
-                        )
-                    }
-                }
-            }
+                onLoaded = { loaded = it; if (it) timedOut = false },
+                modifier = Modifier.fillMaxSize().padding(insets),
+            )
         }
         Box(Modifier.fillMaxSize().padding(insets)) {
-            MapOverlays(pinned.size, unpinned, mapLoaded, loadingTimedOut, onRetry = { mapAttempt++ })
+            MapOverlays(pinned.size, unpinned, loaded, timedOut, onRetry = { timedOut = false; retry++ })
+            Box(Modifier.align(Alignment.TopEnd).padding(Dimens.spaceS)) {
+                TextButton(onClick = { layerPicker = true }) { Text(stringResource(mapLayer.label)) }
+                DropdownMenu(layerPicker, onDismissRequest = { layerPicker = false }) {
+                    MapLayer.entries.forEach { layer ->
+                        DropdownMenuItem(text = { Text(stringResource(layer.label)) }, onClick = { mapLayer = layer; layerPicker = false })
+                    }
+                    DropdownMenuItem(text = { Text(stringResource(R.string.osm_download_area)) }, onClick = { packSheet = true; layerPicker = false })
+                }
+            }
         }
     }
 
@@ -834,9 +788,5 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    @Composable private fun isSystemOrSelectedDark() = when (theme) {
-        ThemeChoice.SYSTEM -> isSystemInDarkTheme()
-        ThemeChoice.LIGHT -> false
-        ThemeChoice.DARK -> true
-    }
+
 }
