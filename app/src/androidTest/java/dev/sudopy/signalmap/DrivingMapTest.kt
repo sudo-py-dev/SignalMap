@@ -36,6 +36,7 @@ class DrivingMapTest {
         val location = mutableStateOf(start)
         val picked = mutableStateOf<GpsFix?>(null)
         val turns = mutableListOf<Double>()
+        lateinit var glass: MapGlass
         val candidate = mutableStateOf<Check?>(null)
         val map = AtomicReference<MapLibreMap>()
         lateinit var root: ViewGroup
@@ -46,6 +47,7 @@ class DrivingMapTest {
                 rule.setContent {
                     root = LocalView.current.rootView as ViewGroup
                     SignalMapTheme(false) {
+                        glass = requireNotNull(LocalMapGlass.current)
                         OfflineFieldMap(
                             archive, MapLayer.STREET, pins.value, picked.value, location.value, location.value, true, 0,
                             onPan = {}, onPick = { lat, lon -> picked.value = mapPoint(lat, lon) }, onLoaded = {},
@@ -63,6 +65,9 @@ class DrivingMapTest {
                 rule.waitUntil(20000) { rule.onAllNodes(hasTestTag("map-tiles-ready")).fetchSemanticsNodes().isNotEmpty() }
                 rule.runOnIdle { root.descendants.filterIsInstance<MapView>().first().getMapAsync { map.set(it) } }
                 rule.waitUntil(5000) { map.get() != null }
+                rule.waitUntil(5000) { glass.frame != null }
+                val frame = requireNotNull(glass.frame)
+                assertTrue(frame.image.width < frame.size.width)
                 rule.runOnIdle {
                     assertEquals(start.longitude, requireNotNull(map.get().cameraPosition.target).longitude, 0.00001)
                     map.get().addOnCameraMoveListener { turns.add(map.get().cameraPosition.bearing) }
@@ -79,6 +84,7 @@ class DrivingMapTest {
                     rule.waitUntil(5000) { candidate.value != null }
                 }
                 rule.runOnIdle { assertTrue(turns.count { it in 1.0..89.0 } >= 2) }
+                rule.waitUntil(5000) { glass.frame != null && glass.frame !== frame }
                 tapPin()
                 rule.onNodeWithText(context.getString(R.string.cancel)).performClick()
                 rule.runOnIdle { assertEquals(listOf(saved), store.latestPins(10)) }

@@ -115,6 +115,7 @@ internal fun OfflineFieldMap(
     }
     var tilesReady by remember(view, archive, layer) { mutableStateOf(false) }
     var styleReady by remember(view, archive, layer) { mutableStateOf(false) }
+    MapBackdrop(view, tilesReady && !moving, layer)
     DisposableEffect(view, lifecycle) {
         var alive = true
         view.onCreate(null)
