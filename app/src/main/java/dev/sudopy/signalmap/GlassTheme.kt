@@ -51,7 +51,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 
 internal object SignalMapDimensions {
-    val border = 1.dp
+    val border = 0.5.dp
     val progressStroke = 2.dp
     val spaceXs = 4.dp
     val spaceS = 8.dp
@@ -64,8 +64,13 @@ internal object SignalMapDimensions {
     val statusIcon = 44.dp
     val touchTarget = 48.dp
     val primaryControl = 56.dp
+    val toolbarHeight = 64.dp
+    val switchWidth = 44.dp
+    val switchHeight = 26.dp
+    val switchThumb = 18.dp
+    val selectionIcon = 20.dp
     val previewHeight = 220.dp
-    val backdropBlur = 24.dp
+    val backdropBlur = 18.dp
 }
 
 internal val GlassPanelShape = RoundedCornerShape(SignalMapDimensions.spaceXl)
@@ -74,17 +79,19 @@ internal val GlassActionShape = CircleShape
 private val GlassSheetShape = RoundedCornerShape(topStart = SignalMapDimensions.spaceXxl, topEnd = SignalMapDimensions.spaceXxl)
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF292A2D),
+    primary = Color(0xFF2A2928),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFE2E3E6),
     onPrimaryContainer = Color(0xFF242528),
-    surface = Color(0xFFF3F3F4),
-    onSurface = Color(0xFF202124),
-    onSurfaceVariant = Color(0xFF505258),
-    surfaceContainer = Color(0xFFE8E8E9),
-    surfaceContainerHigh = Color(0xFFF6F6F7),
-    background = Color(0xFFECECEE),
-    outline = Color(0xFF6B6D72),
+    tertiary = Color(0xFF326F61),
+    surface = Color(0xFFF3F1EF),
+    onSurface = Color(0xFF292726),
+    onSurfaceVariant = Color(0xFF575350),
+    surfaceContainer = Color(0xFFECE9E6),
+    surfaceContainerHigh = Color(0xFFE8E5E2),
+    background = Color(0xFFFAF9F8),
+    outline = Color(0xFF79736F),
+    error = Color(0xFF9D2937),
 )
 
 private val DarkColors = darkColorScheme(
@@ -92,19 +99,21 @@ private val DarkColors = darkColorScheme(
     onPrimary = Color(0xFF1E1F21),
     primaryContainer = Color(0xFF353638),
     onPrimaryContainer = Color(0xFFF4F4F5),
-    surface = Color(0xFF1F2022),
+    tertiary = Color(0xFF82B5A8),
+    surface = Color(0xFF1C1C1E),
     onSurface = Color(0xFFF4F4F5),
     onSurfaceVariant = Color(0xFFB9BABE),
-    surfaceContainer = Color(0xFF27282B),
-    surfaceContainerHigh = Color(0xFF303134),
-    background = Color(0xFF101012),
+    surfaceContainer = Color(0xFF222224),
+    surfaceContainerHigh = Color(0xFF2C2C2E),
+    background = Color.Black,
     outline = Color(0xFF898A90),
+    error = Color(0xFFF3A7AF),
 )
 
 private data class GlassFinish(val highlight: Color, val tint: Color, val edge: Color, val overlay: Color)
 
-private val LightFinish = GlassFinish(Color(0xB3FFFFFF), Color(0x38FFFFFF), Color(0xCFFFFFFF), Color(0xEAF5F5F6))
-private val DarkFinish = GlassFinish(Color(0x27FFFFFF), Color(0x12FFFFFF), Color(0x32FFFFFF), Color(0xDA252628))
+private val LightFinish = GlassFinish(Color(0xE5FFFFFF), Color(0xB3F3F1EF), Color(0x33726760), Color(0xECFCFBFA))
+private val DarkFinish = GlassFinish(Color(0x1BFFFFFF), Color(0x18FFFFFF), Color(0x29FFFFFF), Color(0xE62E2E30))
 private val LocalGlassFinish = staticCompositionLocalOf { LightFinish }
 private val SurveyTypography = Typography().let {
     it.copy(titleLarge = it.titleLarge.copy(fontWeight = FontWeight.SemiBold))
@@ -113,8 +122,8 @@ private val SurveyTypography = Typography().let {
 @Composable
 internal fun SignalMapTheme(dark: Boolean, content: @Composable () -> Unit) {
     val colors = if (dark) DarkColors else LightColors
-    val glow = if (dark) Color(0xFF262629) else Color(0xFFFFFFFF)
-    val lowerGlow = if (dark) Color(0xFF1D1D20) else Color(0xFFDEDFE3)
+    val glow = if (dark) Color(0xFF070708) else Color.White
+    val lowerGlow = if (dark) Color(0xFF040405) else Color(0xFFEEECE9)
     MaterialTheme(colorScheme = colors, typography = SurveyTypography) {
         CompositionLocalProvider(
             LocalGlassFinish provides if (dark) DarkFinish else LightFinish,
@@ -300,15 +309,52 @@ internal fun View.signalToggle(enabled: Boolean) {
     signalHaptic(if (enabled) SignalHaptic.ToggleOn else SignalHaptic.ToggleOff)
 }
 
-internal data class ResultStyle(val icon: ImageVector, val glyph: String, val fill: Color, val ink: Color, val mapHue: Float)
+internal data class ResultStyle(
+    val icon: ImageVector,
+    val glyph: String,
+    val fill: Color,
+    val ink: Color,
+    val darkFill: Color,
+    val darkInk: Color,
+    val mapHue: Float,
+)
 
-private val GoodStyle = ResultStyle(Icons.Default.Check, "✓", Color(0xFFE0F3E8), Color(0xFF087853), BitmapDescriptorFactory.HUE_GREEN)
-private val WeakStyle = ResultStyle(Icons.Default.Warning, "△", Color(0xFFFFF0D6), Color(0xFF945700), BitmapDescriptorFactory.HUE_ORANGE)
-private val NoContactStyle = ResultStyle(Icons.Default.Close, "×", Color(0xFFFFE8EA), Color(0xFFB52F38), BitmapDescriptorFactory.HUE_RED)
+private val GoodStyle = ResultStyle(
+    Icons.Default.Check,
+    "✓",
+    Color(0xFFE0F3E8),
+    Color(0xFF087853),
+    Color(0xFF263C34),
+    Color(0xFFA7E3C8),
+    BitmapDescriptorFactory.HUE_GREEN,
+)
+private val WeakStyle = ResultStyle(
+    Icons.Default.Warning,
+    "△",
+    Color(0xFFFFF0D6),
+    Color(0xFF945700),
+    Color(0xFF3B3024),
+    Color(0xFFF0C98F),
+    BitmapDescriptorFactory.HUE_ORANGE,
+)
+private val NoContactStyle = ResultStyle(
+    Icons.Default.Close,
+    "×",
+    Color(0xFFFFE8EA),
+    Color(0xFFB52F38),
+    Color(0xFF402B30),
+    Color(0xFFFFB8C3),
+    BitmapDescriptorFactory.HUE_RED,
+)
 
 @Composable
 internal fun ResultBadge(style: ResultStyle) {
-    Surface(shape = GlassControlShape, color = style.fill, contentColor = style.ink) {
+    val dark = LocalGlassFinish.current == DarkFinish
+    Surface(
+        shape = GlassControlShape,
+        color = if (dark) style.darkFill else style.fill,
+        contentColor = if (dark) style.darkInk else style.ink,
+    ) {
         Box(Modifier.size(SignalMapDimensions.statusIcon), contentAlignment = Alignment.Center) {
             Icon(style.icon, contentDescription = null)
         }

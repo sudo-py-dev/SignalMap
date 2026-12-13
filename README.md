@@ -8,7 +8,9 @@ Log how a radio check went and see where it happened. SignalMap is an Android ap
 2. For a long-range check, turn on **Long-range check** and optionally enter the RSSI in dBm shown by your radio. SignalMap does not measure the signal itself or connect to the radio.
 3. With an accurate GPS fix, the app drops a pin. If it cannot get an accurate fix, the check is saved without a pin. No location is guessed. Stay where you performed the check while GPS is finding a fix.
 
-The first check starts a survey. **More → End survey** closes the current survey. **More → Settings** lets you choose System, Light, or Dark appearance and English, Hebrew, Arabic, or the device language. Hebrew and Arabic use right-to-left layout.
+Tap the project name in the toolbar to create or switch projects. Existing checks appear in **General**. Each project has its own map pins, saved checks, and exports. Switching projects closes the current survey.
+
+The first check starts a survey. **More → End survey** pauses logging for the current project until you tap **Start survey**. **More → Settings** lets you choose System, Light, or Dark appearance and English, Hebrew, Arabic, or the device language. Hebrew and Arabic use right-to-left layout.
 
 ## View and export
 

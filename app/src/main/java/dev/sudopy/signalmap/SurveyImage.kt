@@ -155,7 +155,7 @@ internal fun ImageExportSheet(rows: List<Check>, onDismiss: () -> Unit, onExport
                             layers = layers.copy(statuses = if (enabled) layers.statuses + result else layers.statuses - result)
                         }
                     }
-                    HorizontalDivider(Modifier.padding(horizontal = Dimens.spaceL))
+                    GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
                     LayerToggle(R.string.image_grid, layers.grid) { layers = layers.copy(grid = it) }
                     LayerToggle(R.string.image_rssi, layers.rssi) { layers = layers.copy(rssi = it) }
                     LayerToggle(R.string.image_coordinate_layer, layers.coordinates) { layers = layers.copy(coordinates = it) }
@@ -166,7 +166,7 @@ internal fun ImageExportSheet(rows: List<Check>, onDismiss: () -> Unit, onExport
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
             )
-            Button(
+            GlassAction(
                 onClick = {
                     preview?.let {
                         view.signalHaptic()
@@ -174,7 +174,6 @@ internal fun ImageExportSheet(rows: List<Check>, onDismiss: () -> Unit, onExport
                     }
                 },
                 enabled = preview != null && rows.any { it.fix != null && it.result in layers.statuses },
-                shape = GlassActionShape,
                 modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.primaryControl),
             ) {
                 Text(stringResource(R.string.image_save))
@@ -194,6 +193,6 @@ internal fun ImageExportSheet(rows: List<Check>, onDismiss: () -> Unit, onExport
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(label), Modifier.weight(1f))
-        Switch(checked, onCheckedChange = null)
+        GlassSwitchMark(checked)
     }
 }

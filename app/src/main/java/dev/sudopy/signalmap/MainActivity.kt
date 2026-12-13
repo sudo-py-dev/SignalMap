@@ -24,12 +24,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.AddLocationAlt
+import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -44,6 +46,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.location.LocationManagerCompat
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModelProvider
@@ -78,6 +81,8 @@ class MainActivity : AppCompatActivity() {
     private var mapCenter by mutableStateOf<GpsFix?>(null)
     private var imageLoading by mutableStateOf(false)
     private var imageRows by mutableStateOf<List<Check>?>(null)
+    private var projectPickerOpen by mutableStateOf(false)
+    private var pendingCsvProject: Long? = null
     private val preferences by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
     private var theme by mutableStateOf(ThemeChoice.SYSTEM)
 
@@ -86,11 +91,19 @@ class MainActivity : AppCompatActivity() {
         showStatus(if (mapPermission) R.string.gps_ready else R.string.precise_off)
     }
     private val export = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        val projectId = pendingCsvProject
+        pendingCsvProject = null
         if (uri == null) return@registerForActivityResult
+        if (projectId == null) {
+            showStatus(R.string.csv_error)
+            return@registerForActivityResult
+        }
         lifecycleScope.launch {
             val exported = withContext(Dispatchers.IO) {
                 runCatching {
-                    requireNotNull(contentResolver.openOutputStream(uri)).bufferedWriter().use(survey.store::writeCsv)
+                    requireNotNull(contentResolver.openOutputStream(uri)).bufferedWriter().use {
+                        survey.store.writeCsv(it, projectId)
+                    }
                 }.isSuccess
             }
             showStatus(if (exported) R.string.csv_saved else R.string.csv_error)
@@ -122,7 +135,12 @@ class MainActivity : AppCompatActivity() {
         theme = ThemeChoice.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: ThemeChoice.SYSTEM
         settings = savedInstanceState?.getBoolean("settings") ?: false
         showSavedChecks = savedInstanceState?.getBoolean("saved_checks_open") ?: false
-        survey.start(savedInstanceState?.getLong("session", 0L)?.takeUnless { it == 0L })
+        projectPickerOpen = savedInstanceState?.getBoolean("project_picker_open") ?: false
+        pendingCsvProject = savedInstanceState?.getLong("csv_project", 0L)?.takeUnless { it == 0L }
+        survey.start(
+            savedInstanceState?.getLong("session", 0L)?.takeUnless { it == 0L },
+            savedInstanceState?.getLong("survey_project", DEFAULT_PROJECT_ID) ?: DEFAULT_PROJECT_ID,
+        )
         setContent {
             LaunchedEffect(survey.savedCheckId) {
                 if (survey.savedCheckId != null) {
@@ -219,6 +237,9 @@ class MainActivity : AppCompatActivity() {
         super.onSaveInstanceState(outState)
         outState.putBoolean("settings", settings)
         outState.putBoolean("saved_checks_open", showSavedChecks)
+        outState.putBoolean("project_picker_open", projectPickerOpen)
+        outState.putLong("survey_project", survey.project.id)
+        pendingCsvProject?.let { outState.putLong("csv_project", it) }
         survey.session?.let { outState.putLong("session", it) }
     }
 
@@ -236,7 +257,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun log(result: Result, rssiDbm: Int?, longRange: Boolean) {
-        if (survey.busy || !survey.ready) return
+        if (survey.busy || !survey.ready || survey.changingProject || survey.surveyStopped) return
         options = false
         recenterJob?.cancel()
         mapCenter = null
@@ -252,9 +273,10 @@ class MainActivity : AppCompatActivity() {
     private fun openImagePreview() {
         if (imageLoading || survey.pendingImage != null) return
         imageLoading = true
+        val projectId = survey.project.id
         lifecycleScope.launch {
             try {
-                val loaded = withContext(Dispatchers.IO) { runCatching { survey.store.load() } }
+                val loaded = withContext(Dispatchers.IO) { runCatching { survey.store.load(projectId) } }
                 loaded.onSuccess { imageRows = it }.onFailure { showStatus(R.string.image_error) }
             } finally {
                 imageLoading = false
@@ -269,18 +291,56 @@ class MainActivity : AppCompatActivity() {
         var menu by remember { mutableStateOf(false) }
         val busy = survey.busy
         val ready = survey.ready
+        val changingProject = survey.changingProject
+        val stopped = survey.surveyStopped
         val rows = survey.history
         BackHandler(enabled = BuildConfig.HAS_MAPS_KEY && showSavedChecks) { showSavedChecks = false }
         val liveRows = survey.session?.let { survey.sessionCount }
+        LaunchedEffect(survey.project.id) {
+            status = 0
+            recenterJob?.cancel()
+            mapCenter = null
+        }
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
-                TopAppBar(title = { Text(stringResource(R.string.app_name)) }, actions = {
+                GlassToolbar(title = {
+                    val projectsLabel = stringResource(R.string.projects)
+                    Column(
+                        Modifier.testTag("project-picker").clickable(
+                            enabled = ready && !busy && !changingProject && !imageLoading,
+                            role = Role.Button,
+                            onClickLabel = projectsLabel,
+                            onClick = {
+                                view.signalHaptic()
+                                survey.clearProjectError()
+                                projectPickerOpen = true
+                            },
+                        ),
+                    ) {
+                        Text(stringResource(R.string.app_name), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (ready) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    survey.project.label(),
+                                    Modifier.weight(1f, fill = false),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                                Icon(Icons.Outlined.ArrowDropDown, null, Modifier.size(Dimens.inlineProgress))
+                            }
+                        }
+                    }
+                }, actions = {
                     if (BuildConfig.HAS_MAPS_KEY) {
                         GlassIconButton(
                             onClick = { showSavedChecks = !showSavedChecks },
-                            modifier = Modifier.padding(end = Dimens.spaceS),
-                            enabled = !busy,
+                            enabled = !busy && !changingProject,
                         ) {
                             Icon(
                                 if (showSavedChecks) Icons.Outlined.Map else Icons.AutoMirrored.Outlined.List,
@@ -288,8 +348,8 @@ class MainActivity : AppCompatActivity() {
                             )
                         }
                     }
-                    Box(Modifier.padding(end = Dimens.spaceL)) {
-                        GlassIconButton(onClick = { menu = true }, enabled = !busy) {
+                    Box {
+                        GlassIconButton(onClick = { menu = true }, enabled = !busy && !changingProject) {
                             Icon(Icons.Outlined.MoreVert, stringResource(R.string.more))
                         }
                         GlassMenu(expanded = menu, onDismiss = { menu = false }) {
@@ -331,19 +391,22 @@ class MainActivity : AppCompatActivity() {
                                 enabled = rows.isNotEmpty(),
                                 onClick = {
                                     menu = false
-                                    export.launch("SignalMap-checks.csv")
+                                    if (pendingCsvProject == null) {
+                                        pendingCsvProject = survey.project.id
+                                        export.launch("SignalMap-checks.csv")
+                                    }
                                 },
                             )
                         }
                     }
-                }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent))
+                })
             },
         ) { insets ->
             Column(Modifier.fillMaxSize().padding(insets)) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (BuildConfig.HAS_MAPS_KEY && !showSavedChecks) {
                         Box(Modifier.fillMaxSize().padding(horizontal = Dimens.spaceL).clip(GlassPanelShape)) {
-                            PinsMap(survey.pins, survey.unpinned)
+                            key(survey.project.id) { PinsMap(survey.pins, survey.unpinned) }
                         }
                     } else {
                         PointList(rows, missingMap = !BuildConfig.HAS_MAPS_KEY)
@@ -357,7 +420,9 @@ class MainActivity : AppCompatActivity() {
                                 busy && notice != null -> stringResource(notice.message)
                                 locating -> stringResource(R.string.gps_wait)
                                 !ready && notice != null -> stringResource(notice.message)
+                                changingProject -> stringResource(R.string.project_opening)
                                 imageLoading -> stringResource(R.string.loading)
+                                stopped -> stringResource(R.string.survey_ended)
                                 status != 0 -> stringResource(status)
                                 notice?.result != null -> stringResource(notice.message, stringResource(notice.result.label))
                                 notice != null -> stringResource(notice.message)
@@ -372,13 +437,17 @@ class MainActivity : AppCompatActivity() {
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }
-                        Button(
+                        GlassAction(
                             onClick = {
                                 view.signalHaptic()
-                                options = true
+                                if (stopped) {
+                                    status = 0
+                                    survey.startSurvey()
+                                } else {
+                                    options = true
+                                }
                             },
-                            enabled = ready && !busy,
-                            shape = GlassActionShape,
+                            enabled = ready && !busy && !changingProject,
                             modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.primaryControl).testTag("log-check"),
                         ) {
                             if (busy) {
@@ -388,16 +457,25 @@ class MainActivity : AppCompatActivity() {
                                     strokeWidth = Dimens.progressStroke,
                                 )
                             } else {
-                                Icon(Icons.Outlined.AddLocationAlt, null)
+                                Icon(if (stopped) Icons.Outlined.PlayArrow else Icons.Outlined.AddLocationAlt, null)
                             }
                             Spacer(Modifier.width(Dimens.spaceS))
-                            Text(if (busy) stringResource(R.string.saving) else stringResource(R.string.log_check))
+                            Text(
+                                stringResource(
+                                    when {
+                                        busy -> R.string.saving
+                                        stopped -> R.string.survey_start
+                                        else -> R.string.log_check
+                                    },
+                                ),
+                            )
                         }
                     }
                 }
             }
         }
         if (showLocationIntro) LocationIntro()
+        if (projectPickerOpen) ProjectSheet(survey, onDismiss = { projectPickerOpen = false })
         if (options) CheckSheet()
         imageRows?.let { rowsForImage ->
             ImageExportSheet(rowsForImage, { imageRows = null }) { bitmap ->
@@ -423,9 +501,8 @@ class MainActivity : AppCompatActivity() {
             },
             confirmButton = {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
-                    Button(
+                    GlassAction(
                         modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget),
-                        shape = GlassActionShape,
                         onClick = {
                             view.signalHaptic()
                             showLocationIntro = false
@@ -437,7 +514,7 @@ class MainActivity : AppCompatActivity() {
                             textAlign = TextAlign.Center,
                         )
                     }
-                    TextButton(
+                    GlassTextAction(
                         modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget),
                         onClick = {
                             view.signalHaptic()
@@ -462,7 +539,7 @@ class MainActivity : AppCompatActivity() {
                 Text(stringResource(R.string.check_question), style = MaterialTheme.typography.titleLarge)
                 if (!hasPrecise()) {
                     Text(stringResource(R.string.precise_note))
-                    TextButton(onClick = {
+                    GlassTextAction(onClick = {
                         view.signalHaptic()
                         options = false
                         showLocationIntro = true
@@ -482,18 +559,16 @@ class MainActivity : AppCompatActivity() {
                             ).padding(horizontal = Dimens.spaceL),
                     ) {
                         Text(stringResource(R.string.long_range), Modifier.weight(1f))
-                        Switch(checked = longRange, onCheckedChange = null)
+                        GlassSwitchMark(longRange)
                     }
                 }
                 if (longRange) {
-                    OutlinedTextField(
+                    GlassField(
                         value = rssi,
                         onValueChange = { rssi = it.take(8) },
                         label = { Text(stringResource(R.string.rssi_optional)) },
                         supportingText = { Text(stringResource(if (invalid) R.string.rssi_error else R.string.rssi_help)) },
                         isError = invalid,
-                        singleLine = true,
-                        shape = GlassControlShape,
                         modifier = Modifier.fillMaxWidth().testTag("optional-rssi"),
                     )
                 }
@@ -580,7 +655,7 @@ class MainActivity : AppCompatActivity() {
             if (survey.hasOlder) {
                 item {
                     if (survey.historyError) {
-                        TextButton(onClick = survey::loadOlder) { Text(stringResource(R.string.retry_history)) }
+                        GlassTextAction(onClick = survey::loadOlder) { Text(stringResource(R.string.retry_history)) }
                     } else {
                         LaunchedEffect(rows.lastOrNull()?.id) { survey.loadOlder() }
                         Text(stringResource(R.string.loading))

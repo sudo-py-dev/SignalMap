@@ -1,0 +1,177 @@
+package dev.sudopy.signalmap
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import dev.sudopy.signalmap.SignalMapDimensions as Dimens
+
+@Composable
+internal fun GlassToolbar(
+    title: @Composable () -> Unit,
+    navigation: (@Composable () -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    Row(
+        Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = Dimens.toolbarHeight)
+            .padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXs),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        navigation?.invoke()
+        Box(Modifier.weight(1f)) {
+            ProvideTextStyle(MaterialTheme.typography.titleLarge, title)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS), verticalAlignment = Alignment.CenterVertically, content = actions)
+    }
+}
+
+@Composable
+internal fun GlassAction(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Button(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = Dimens.primaryControl),
+        enabled = enabled,
+        shape = GlassActionShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = colors.primary,
+            contentColor = colors.onPrimary,
+            disabledContainerColor = colors.surfaceContainerHigh,
+            disabledContentColor = colors.onSurfaceVariant,
+        ),
+        content = content,
+    )
+}
+
+@Composable
+internal fun GlassTextAction(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    TextButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = Dimens.touchTarget),
+        enabled = enabled,
+        shape = GlassActionShape,
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+        content = content,
+    )
+}
+
+@Composable
+internal fun GlassField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    supportingText: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+    isError: Boolean = false,
+) {
+    val colors = MaterialTheme.colorScheme
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        enabled = enabled,
+        label = label,
+        supportingText = supportingText,
+        isError = isError,
+        singleLine = true,
+        shape = GlassControlShape,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = colors.surfaceContainer,
+            unfocusedContainerColor = colors.surface,
+            errorContainerColor = colors.surface,
+            focusedBorderColor = colors.onSurfaceVariant,
+            unfocusedBorderColor = colors.outline,
+            errorBorderColor = colors.error,
+            focusedLabelColor = colors.onSurface,
+        ),
+    )
+}
+
+@Composable
+internal fun GlassSwitchMark(checked: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val tint = colors.tertiary
+    val travel = Dimens.switchWidth - Dimens.switchThumb - Dimens.spaceXs - Dimens.spaceXs
+    val offset by animateDpAsState(if (checked) travel else 0.dp, label = "switch thumb")
+    Box(
+        Modifier.size(Dimens.switchWidth, Dimens.switchHeight)
+            .background(if (checked) tint else colors.surfaceContainerHigh, CircleShape)
+            .border(Dimens.border, if (checked) tint else colors.outline, CircleShape)
+            .padding(horizontal = Dimens.spaceXs),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            Modifier.offset(x = offset).size(Dimens.switchThumb)
+                .background(if (checked) colors.surface else colors.onSurfaceVariant, CircleShape),
+        )
+    }
+}
+
+@Composable
+internal fun GlassChoiceMark(isSelected: Boolean) {
+    Box(Modifier.size(Dimens.selectionIcon), contentAlignment = Alignment.Center) {
+        if (isSelected) Icon(Icons.Outlined.Check, contentDescription = null)
+    }
+}
+
+@Composable
+internal fun GlassChoiceItem(text: String, isSelected: Boolean, onClick: () -> Unit) {
+    val view = LocalView.current
+    DropdownMenuItem(
+        text = { Text(text) },
+        onClick = {
+            if (!isSelected) view.signalHaptic()
+            onClick()
+        },
+        modifier = Modifier.semantics { selected = isSelected },
+        trailingIcon = { GlassChoiceMark(isSelected) },
+    )
+}
+
+@Composable
+internal fun GlassDivider(modifier: Modifier = Modifier) {
+    HorizontalDivider(modifier, thickness = Dimens.border, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+}
