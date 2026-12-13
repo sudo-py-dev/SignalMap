@@ -13,6 +13,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.AddLocationAlt
+import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Map
@@ -41,12 +44,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.core.location.LocationManagerCompat
 import androidx.core.os.LocaleListCompat
@@ -462,6 +467,7 @@ class MainActivity : AppCompatActivity() {
                         val installed = suggestion?.installedFile(mapPackDirectory)
                         OfflineMapsBar(
                             progress = packDownloadingId?.let { packProgress },
+                            downloadingRegion = PublishedMapRegions.firstOrNull { it.id == packDownloadingId }?.let { stringResource(it.label) },
                             onOpen = { packSheet = true },
                             shortcutLabel = suggestion?.takeIf { packDownloadingId == null }?.let {
                                 stringResource(
@@ -990,11 +996,11 @@ internal fun OfflineMapsBar(
     status: String? = null,
     shortcutLabel: String? = null,
     progress: Int? = null,
+    downloadingRegion: String? = null,
     onShortcut: () -> Unit = {},
 ) {
     GlassPanel(Modifier.padding(horizontal = Dimens.spaceM), overContent = true) {
         Column {
-            if (progress != null) DownloadProgress(progress)
             if (shortcutLabel != null) {
                 GlassAction(
                     onClick = onShortcut,
@@ -1007,16 +1013,50 @@ internal fun OfflineMapsBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
             ) {
-                Icon(Icons.Outlined.Map, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Column(Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.Start) {
-                    Text(stringResource(R.string.osm_offline_maps), style = MaterialTheme.typography.labelLarge)
+                if (progress == null) {
+                    Icon(Icons.Outlined.Map, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                } else {
+                    DownloadRing(progress)
+                }
+                Column(Modifier.weight(1f, fill = progress != null), horizontalAlignment = Alignment.Start) {
+                    Text(downloadingRegion ?: stringResource(R.string.osm_offline_maps), style = MaterialTheme.typography.labelLarge)
                     if (status != null) {
-                        Text(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            status,
+                            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (progress == null) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
+                }
+                if (progress != null && progress > 0) {
+                    val locale = LocalConfiguration.current.locales[0]
+                    val format = remember(locale) { java.text.NumberFormat.getPercentInstance(locale) }
+                    Text(format.format(progress / 100.0), style = MaterialTheme.typography.titleMedium)
                 }
                 Icon(Icons.Default.KeyboardArrowDown, contentDescription = null)
             }
         }
+    }
+}
+
+@Composable
+private fun DownloadRing(percent: Int) {
+    val fraction = animateFloatAsState(percent / 100f, tween(220), label = "Area download")
+    val color = MaterialTheme.colorScheme.tertiary
+    Box(Modifier.size(Dimens.spaceXxl).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+        if (percent == 0) {
+            CircularProgressIndicator(Modifier.fillMaxSize(), color = color, strokeWidth = Dimens.progressStroke)
+        } else {
+            CircularProgressIndicator(
+                progress = { fraction.value },
+                modifier = Modifier.fillMaxSize(),
+                color = color,
+                trackColor = color.copy(alpha = 0.18f),
+                strokeWidth = Dimens.progressStroke,
+            )
+        }
+        Icon(Icons.Outlined.ArrowDownward, null, Modifier.size(Dimens.inlineProgress), tint = color)
     }
 }
 

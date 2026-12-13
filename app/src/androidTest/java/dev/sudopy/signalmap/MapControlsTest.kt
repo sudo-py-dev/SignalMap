@@ -5,8 +5,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -18,6 +21,28 @@ import org.junit.Rule
 import org.junit.Test
 
 class MapControlsTest {
+    @Test
+    fun downloadShowsRegionAndLocalizedProgressWithoutMovingTheButton() {
+        val progress = mutableStateOf(0)
+        var taps = 0
+        lateinit var percent: java.text.NumberFormat
+        rule.setContent {
+            percent = java.text.NumberFormat.getPercentInstance(LocalConfiguration.current.locales[0])
+            SignalMapTheme(dark = true) {
+                OfflineMapsBar(onOpen = { taps++ }, downloadingRegion = "מישור החוף", progress = progress.value, status = "מוריד…")
+            }
+        }
+        val button = rule.onNodeWithTag("offline-maps")
+        val bounds = button.assertTextContains("מישור החוף").fetchSemanticsNode().boundsInRoot
+        for (value in listOf(37, 99)) {
+            rule.runOnIdle { progress.value = value }
+            button.assertTextContains(percent.format(value / 100.0))
+            assertEquals(bounds, button.fetchSemanticsNode().boundsInRoot)
+        }
+        button.performTouchInput { click(center) }
+        rule.runOnIdle { assertEquals(1, taps) }
+    }
+
     @Test
     fun tappingGlassDoesNotPickThePointBelowIt() {
         var picks = 0
