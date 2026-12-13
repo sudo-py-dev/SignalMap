@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -26,6 +27,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -94,6 +96,7 @@ internal fun OfflineFieldMap(
     }
     var map by remember(view) { mutableStateOf<MapLibreMap?>(null) }
     var moving by remember(view) { mutableStateOf(false) }
+    var cameraFrame by remember(view) { mutableIntStateOf(0) }
     val names by produceState(emptyList<MapName>(), archive, context) {
         value = if (archive == null) emptyList() else MapNames.load(context)
     }
@@ -165,37 +168,74 @@ internal fun OfflineFieldMap(
             style.setPointLayer(id, result.style.ink.toArgb(), 7f, pinned.filter { it.result == result }.mapNotNull { it.fix })
         }
     }
-    LaunchedEffect(map, styleReady, picked, live) {
+    var previousTarget by remember(view, following, archive, recenterRequest, styleReady) { mutableStateOf<GpsFix?>(null) }
+    val centered = following && previousTarget != null && live != null
+    val freePosition = live.takeUnless { centered }
+    LaunchedEffect(map, styleReady, picked, freePosition) {
         val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
         style.setPointLayer("picked-point", 0xFF234E91.toInt(), 8f, listOfNotNull(picked))
-        style.setPointLayer("live-halo", 0x402798FF, 19f, listOfNotNull(live), stroke = 0f)
-        style.setPointLayer("live-position", 0xFF007AFF.toInt(), 8f, listOfNotNull(live), stroke = 3f)
+        val locations = listOfNotNull(freePosition)
+        style.setPointLayer("live-halo", 0x402798FF, 19f, locations, stroke = 0f)
+        style.setPointLayer("live-position", 0xFF007AFF.toInt(), 8f, locations, stroke = 3f)
     }
-    var previousTarget by remember(view, following, archive, recenterRequest) { mutableStateOf<GpsFix?>(null) }
     LaunchedEffect(map, styleReady, following, cameraHint, archive, recenterRequest) {
         val fix = cameraHint?.takeIf { following && styleReady && usableCameraFix(it, SystemClock.elapsedRealtime()) } ?: return@LaunchedEffect
         if (!shouldMoveCamera(previousTarget, fix)) return@LaunchedEffect
         val target = LatLng(fix.latitude, fix.longitude)
         map?.let {
-            if (archive != null && mapRegionFor(archive)?.bounds?.includes(fix.latitude, fix.longitude) != true) return@let
+            if (archive != null && mapRegionFor(archive)?.bounds?.includes(fix.latitude, fix.longitude) != true) {
+                previousTarget = null
+                return@let
+            }
             val zoom = if (archive != null) maxOf(it.cameraPosition.zoom, 15.0) else 4.0
-            val update = CameraUpdateFactory.newLatLngZoom(target, zoom)
-            if (previousTarget == null) it.moveCamera(update) else it.animateCamera(update, 400)
+            val previous = previousTarget
+            val bearing = followBearing(previous, fix, it.cameraPosition.bearing)
+            val position = CameraPosition.Builder(it.cameraPosition).target(target).zoom(zoom).bearing(bearing).build()
+            val update = CameraUpdateFactory.newCameraPosition(position)
+            if (previous == null) {
+                it.moveCamera(update)
+            } else {
+                val duration = (fix.elapsedMs - previous.elapsedMs).coerceIn(250, 1100).toInt()
+                it.easeCamera(update, duration, false)
+            }
             previousTarget = fix
         }
     }
     Box(modifier) {
         AndroidView(factory = { view }, modifier = Modifier.fillMaxSize().testTag(if (tilesReady) "map-tiles-ready" else "map-tiles-loading"))
         val instance = map
-        if (instance != null && tilesReady && !moving && names.isNotEmpty()) {
+        if (instance != null && tilesReady && (!moving || centered) && names.isNotEmpty()) {
+            val nearby = remember(names, previousTarget?.latitude?.times(100)?.toInt(), previousTarget?.longitude?.times(100)?.toInt(), centered) {
+                val fix = previousTarget
+                if (!centered || fix == null) {
+                    names
+                } else {
+                    names.filter {
+                        kotlin.math.abs(it.latitude - fix.latitude) < 0.06 && kotlin.math.abs(it.longitude - fix.longitude) < 0.06
+                    }
+                }
+            }
+            val locations = remember(pinned, picked, live) { pinned.mapNotNull { it.fix } + listOfNotNull(picked, live) }
             Canvas(Modifier.fillMaxSize()) {
+                // Invalidate only this drawing pass while MapLibre animates.
+                cameraFrame
                 val projection = instance.projection
-                val pins = (pinned.mapNotNull { it.fix } + listOfNotNull(picked, live)).map {
+                val bounds = projection.visibleRegion.latLngBounds
+                val pins = locations.filter {
+                    it.latitude in bounds.latitudeSouth..bounds.latitudeNorth && it.longitude in bounds.longitudeWest..bounds.longitudeEast
+                }.map {
                     projection.toScreenLocation(LatLng(it.latitude, it.longitude))
                 }
                 drawIntoCanvas {
-                    it.nativeCanvas.drawMapNames(names, projection.visibleRegion.latLngBounds, layer == MapLayer.DARK, density, pins, projection::toScreenLocation)
+                    it.nativeCanvas.drawMapNames(nearby, bounds, layer == MapLayer.DARK, density, pins, projection::toScreenLocation)
                 }
+            }
+        }
+        if (centered) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawCircle(Color(0x402798FF), 19f * density)
+                drawCircle(Color.White, 11f * density)
+                drawCircle(Color(0xFF007AFF), 8f * density)
             }
         }
     }
