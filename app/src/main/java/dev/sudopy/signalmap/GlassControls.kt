@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Button
@@ -106,6 +108,8 @@ internal fun GlassField(
     supportingText: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
     isError: Boolean = false,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val colors = MaterialTheme.colorScheme
     OutlinedTextField(
@@ -117,6 +121,8 @@ internal fun GlassField(
         supportingText = supportingText,
         isError = isError,
         singleLine = true,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
         shape = GlassControlShape,
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = colors.surfaceContainer,

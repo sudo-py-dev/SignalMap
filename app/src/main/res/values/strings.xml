@@ -43,6 +43,9 @@
     <string name="project_duplicate">A project with this name already exists.</string>
     <string name="project_open_error">Couldn’t open the project. Try again.</string>
     <string name="project_opening">Opening project…</string>
+    <string name="project_active">Current project</string>
+    <string name="project_switch_hint">Switching places ends the current survey. Its checks stay saved.</string>
+    <string name="project_new_hint">Name the place or route you’re checking.</string>
     <string name="export_csv">Export CSV</string>
     <string name="loading">Loading saved checks…</string>
     <string name="instruction">Do a radio check, then log how it went.</string>

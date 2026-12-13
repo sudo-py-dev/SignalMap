@@ -39,6 +39,9 @@
     <string name="project_duplicate">כבר קיים פרויקט בשם הזה.</string>
     <string name="project_open_error">לא הצלחנו לפתוח את הפרויקט. נסו שוב.</string>
     <string name="project_opening">פותחים את הפרויקט…</string>
+    <string name="project_active">הפרויקט הנוכחי</string>
+    <string name="project_switch_hint">מעבר למקום אחר מסיים את הסבב הנוכחי. הבדיקות שלו נשארות שמורות.</string>
+    <string name="project_new_hint">תנו שם למקום או למסלול שאתם בודקים.</string>
     <string name="export_csv">ייצוא CSV</string>
     <string name="loading">טוענים בדיקות שמורות…</string>
     <string name="instruction">בודקים את הקשר ואז מסמנים איך היה.</string>
