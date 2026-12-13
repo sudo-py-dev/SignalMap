@@ -21,11 +21,11 @@ spotless {
 configurations.configureEach {
     when {
         name.startsWith("unified-test-platform-") -> {
-            resolutionStrategy.force("com.google.guava:guava:33.7.2-jre")
+            resolutionStrategy.force("com.google.guava:guava:33.8.0-android")
         }
 
         name.endsWith("AndroidTestCompileClasspath") || name.endsWith("AndroidTestRuntimeClasspath") -> {
-            resolutionStrategy.force("com.google.guava:guava:33.7.2-android")
+            resolutionStrategy.force("com.google.guava:guava:33.8.0-android")
         }
     }
 }

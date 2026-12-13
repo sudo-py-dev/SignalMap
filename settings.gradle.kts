@@ -32,7 +32,7 @@ dependencyResolutionManagement {
 // The Android Gradle Plugin runs on the host JVM and needs the JRE variant.
 gradle.beforeProject {
     buildscript.configurations.named("classpath") {
-        resolutionStrategy.force("com.google.guava:guava:33.7.2-jre")
+        resolutionStrategy.force("com.google.guava:guava:33.8.0-android")
     }
 }
 rootProject.name = "SignalMap"
