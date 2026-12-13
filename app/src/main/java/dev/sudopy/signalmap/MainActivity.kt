@@ -47,6 +47,7 @@ import androidx.core.location.LocationManagerCompat
 import androidx.core.os.CancellationSignal
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
@@ -68,7 +69,7 @@ class MainActivity : AppCompatActivity() {
     private var options by mutableStateOf(false)
     private var busy by mutableStateOf(false)
     private var ready by mutableStateOf(false)
-    private var demo by mutableStateOf(false)
+    private var showSavedChecks by mutableStateOf(false)
     private var status by mutableIntStateOf(0)
     private var statusResult by mutableStateOf<Result?>(null)
     private var settings by mutableStateOf(false)
@@ -233,7 +234,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun log(result: Result, rssiDbm: Int?, longRange: Boolean) {
-        if (busy || !ready || demo) return
+        if (busy || !ready) return
         options = false
         busy = true
         val at = System.currentTimeMillis()
@@ -282,36 +283,37 @@ class MainActivity : AppCompatActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable private fun SurveyScreen() {
         var menu by remember { mutableStateOf(false) }
-        val rows = if (demo) sampleChecks else checks
+        val rows = checks
         val liveRows = session?.let { id -> checks.count { it.surveyId == id } }
         Scaffold(
             topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }, actions = {
                 IconButton(onClick = { menu = true }, enabled = !busy) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(if (demo) stringResource(R.string.exit_demo) else stringResource(R.string.view_demo)) }, onClick = { menu = false; demo = !demo })
                     DropdownMenuItem(text = { Text(stringResource(R.string.enable_location)) }, enabled = !mapPermission || !systemLocation, onClick = { menu = false; showLocationIntro = true })
+                    if (BuildConfig.HAS_MAPS_KEY) DropdownMenuItem(
+                        text = { Text(stringResource(if (showSavedChecks) R.string.return_to_map else R.string.saved_checks)) },
+                        onClick = { menu = false; showSavedChecks = !showSavedChecks },
+                    )
                     DropdownMenuItem(text = { Text(stringResource(R.string.settings)) }, leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { menu = false; settings = true })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.end_survey)) }, enabled = session != null && !demo, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.end_survey)) }, enabled = session != null, onClick = {
                         menu = false; session = null; status = R.string.survey_ended
                     })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.image_export)) }, enabled = checks.any { it.fix != null } && !demo,
+                    DropdownMenuItem(text = { Text(stringResource(R.string.image_export)) }, enabled = checks.any { it.fix != null },
                         onClick = { menu = false; imageSheet = true })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.export_csv)) }, enabled = checks.isNotEmpty() && !demo, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.export_csv)) }, enabled = checks.isNotEmpty(), onClick = {
                         menu = false; export.launch("SignalMap-checks.csv")
                     })
                 }
             }) },
         ) { insets ->
             Column(Modifier.fillMaxSize().padding(insets)) {
-                if (demo) Text(stringResource(R.string.demo_label), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.primary)
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    if (BuildConfig.HAS_MAPS_KEY && !demo) PinsMap(rows)
-                    else PointList(rows, demo)
+                    if (BuildConfig.HAS_MAPS_KEY && !showSavedChecks) PinsMap(rows)
+                    else PointList(rows, missingMap = !BuildConfig.HAS_MAPS_KEY)
                 }
                 Surface(tonalElevation = 4.dp, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (demo) Text(stringResource(R.string.demo_body))
-                        else {
+                        run {
                             val line = when {
                                 status == R.string.pinned || status == R.string.no_fix_saved ->
                                     stringResource(status, stringResource(requireNotNull(statusResult).label))
@@ -323,10 +325,10 @@ class MainActivity : AppCompatActivity() {
                             Text(line, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
                         }
                         Button(onClick = {
-                            if (demo) demo = false else options = true
-                        }, enabled = demo || (ready && !busy), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("log-check")) {
-                            if (!demo) { Icon(Icons.Default.AddLocationAlt, null); Spacer(Modifier.width(8.dp)) }
-                            Text(if (demo) stringResource(R.string.back_to_survey) else if (busy) stringResource(R.string.saving) else stringResource(R.string.log_check))
+                            options = true
+                        }, enabled = ready && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("log-check")) {
+                            Icon(Icons.Default.AddLocationAlt, null); Spacer(Modifier.width(8.dp))
+                            Text(if (busy) stringResource(R.string.saving) else stringResource(R.string.log_check))
                         }
                     }
                 }
@@ -420,11 +422,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    @Composable private fun PointList(rows: List<Check>, demo: Boolean) {
+    @Composable private fun PointList(rows: List<Check>, missingMap: Boolean) {
         LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
-                Text(if (demo) stringResource(R.string.sample_checks) else stringResource(R.string.saved_checks), style = MaterialTheme.typography.headlineSmall)
-                if (!demo) Text(stringResource(R.string.map_free), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.saved_checks), style = MaterialTheme.typography.headlineSmall)
+                if (missingMap) Text(stringResource(R.string.map_free), style = MaterialTheme.typography.bodyMedium)
                 if (rows.isEmpty()) Text(stringResource(R.string.no_checks), Modifier.padding(top = 12.dp))
             }
             items(rows.asReversed(), key = { it.id }) { check ->
@@ -469,9 +471,15 @@ class MainActivity : AppCompatActivity() {
                 mapStyleOptions = MapStyleOptions.loadRawResourceStyle(context, if (dark) R.raw.map_dark else R.raw.map_field),
             )
         }
+        var mapLoaded by remember { mutableStateOf(false) }
+        var loadingTimedOut by remember { mutableStateOf(false) }
+        LaunchedEffect(mapLoaded) {
+            if (!mapLoaded) { delay(8_000); loadingTimedOut = true }
+        }
         GoogleMap(
             modifier = Modifier.fillMaxSize(), cameraPositionState = camera, properties = properties,
             uiSettings = MapUiSettings(myLocationButtonEnabled = false, zoomControlsEnabled = false),
+            onMapLoaded = { mapLoaded = true },
         ) {
             pinned.forEach { check -> key(check.id) {
                 val fix = requireNotNull(check.fix)
@@ -484,6 +492,16 @@ class MainActivity : AppCompatActivity() {
                     snippet = check.rssiDbm?.let { stringResource(R.string.rssi_value, it) }
                         ?: stringResource(R.string.gps_accuracy, fix.accuracyM.toInt()), icon = BitmapDescriptorFactory.defaultMarker(hue))
             } }
+        }
+        if (loadingTimedOut && !mapLoaded) {
+            Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.TopCenter) {
+                Card {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(stringResource(R.string.map_not_loaded))
+                        TextButton(onClick = { showSavedChecks = true }) { Text(stringResource(R.string.saved_checks)) }
+                    }
+                }
+            }
         }
         val unpinned = rows.count { it.fix == null }
         if (unpinned > 0) {
@@ -532,9 +550,3 @@ class MainActivity : AppCompatActivity() {
         Result.NO_CONTACT -> Color(0xFFB52F38)
     }
 }
-
-private val sampleChecks = listOf(
-    Check(1, 1, Result.GOOD, 1_700_000_000_000, GpsFix(31.7512, 35.1918, 8f, 0)),
-    Check(2, 1, Result.WEAK, 1_700_000_060_000, GpsFix(31.7491, 35.1858, 15f, 0)),
-    Check(3, 1, Result.NO_CONTACT, 1_700_000_120_000, null),
-)

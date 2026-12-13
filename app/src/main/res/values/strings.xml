@@ -27,24 +27,18 @@
     <string name="pinned">Pinned: %1$s</string>
     <string name="no_fix_saved">Saved without a pin: %1$s. No accurate GPS fix.</string>
     <string name="save_error">Couldn’t save the check. Try again.</string>
-    <string name="exit_demo">Exit demo</string>
-    <string name="view_demo">View demo</string>
     <string name="enable_location">Enable precise location</string>
     <string name="end_survey">End survey</string>
     <string name="survey_ended">Survey ended. Your checks are saved.</string>
     <string name="export_csv">Export CSV</string>
-    <string name="demo_label">Demo • Sample data only</string>
-    <string name="demo_body">See how saved radio checks look. Demo points are never saved or exported.</string>
     <string name="loading">Loading saved checks…</string>
     <string name="instruction">Do a radio check, then log how it went.</string>
-    <string name="back_to_survey">Back to survey</string>
     <string name="saving">Saving…</string>
     <string name="log_check">Log check</string>
     <string name="check_question">How was the radio check?</string>
     <string name="precise_note">Enable precise location to drop a pin. Otherwise, this check is saved without one.</string>
-    <string name="sample_checks">Sample checks</string>
     <string name="saved_checks">Saved checks</string>
-    <string name="map_free">Map-free mode. GPS checks still work.</string>
+    <string name="map_free">Google Maps is not configured. You can still log GPS checks and see saved ones.</string>
     <string name="no_checks">No checks yet.</string>
     <string name="no_gps_pin">No GPS pin</string>
     <string name="point_location">%1$.5f, %2$.5f (±%3$.0f m)</string>
@@ -83,4 +77,6 @@
     <string name="location_system_off">Location is off on your device. Turn it on to show your position and save GPS pins. Saved checks are still available.</string>
     <string name="open_location_settings">Open location settings</string>
     <string name="location_later">Not now</string>
+    <string name="return_to_map">Map</string>
+    <string name="map_not_loaded">The map hasn’t loaded. You can keep logging or view saved checks.</string>
 </resources>

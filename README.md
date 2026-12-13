@@ -12,7 +12,7 @@ The first check starts a survey. **More → End survey** closes the current surv
 
 ## View and export
 
-- **Google map:** See pins on the optional map. Without a Maps key, GPS logging still works and the app lists saved checks. **View demo** shows sample checks without saving or exporting them.
+- **Google map:** See real check pins and recenter on your separate blue dot after enabling foreground location. If Google Maps is not configured or cannot load, GPS logging and the saved-checks list still work. SignalMap never shows sample pins.
 - **CSV:** Use **More → Export CSV** to export the status, timestamp, available GPS details, range mode, and optional RSSI. GPS columns may contain real coordinates. Review the file before sharing it.
 - **PNG:** Use **More → Export survey image** to preview a plot of recorded GPS points. Choose which statuses to show and whether to include the grid, RSSI labels, or coordinate labels. RSSI and coordinate labels are off by default. Relative positions still appear. The PNG contains no Google tiles or inferred coverage. Checks without GPS are counted separately, not placed on the plot.
 
@@ -20,7 +20,7 @@ Checks are stored on the device. SignalMap does not upload the survey database. 
 
 ## Optional Google Maps setup
 
-No key is needed for a map-free build or demo. To enable Google tiles, use a Google Cloud project with Maps SDK for Android and active billing. Create a key restricted to **Maps SDK for Android** and the Android app `dev.sudopy.signalmap` plus the SHA-1 of the signing certificate for that build. Debug and release credentials may need different restrictions. Android keys are embedded in the APK and extractable, so restrictions matter.
+No key is needed to log real checks or open the saved-checks list. To enable Google tiles, use a Google Cloud project with Maps SDK for Android and active billing. Create a key restricted to **Maps SDK for Android** and the Android app `dev.sudopy.signalmap` plus the SHA-1 of the signing certificate for that build. Debug and release credentials may need different restrictions. Android keys are embedded in the APK and extractable, so restrictions matter.
 
 Set `MAPS_API_KEY` in the ignored `local.properties` file or an authorized build environment. Do not commit the key. SignalMap uses neither a Map ID nor Street View. See [Maps SDK setup](https://developers.google.com/maps/documentation/android-sdk/get-api-key) and [billing details](https://developers.google.com/maps/documentation/android-sdk/usage-and-billing).
 
