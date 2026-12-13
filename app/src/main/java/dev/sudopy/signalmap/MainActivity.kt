@@ -137,8 +137,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         mapLayer = MapLayer.fromId(preferences.getString("map-layer", null))
         val selectedRegion = preferences.getString("offline-map-region", "israel-north")
-        mapArchive = PublishedMapRegions.find { it.id == selectedRegion }?.installedFile(mapPackDirectory)
-            ?: PublishedMapRegions.firstNotNullOfOrNull { it.installedFile(mapPackDirectory) }
+        mapArchive = restoreOfflineRegion(mapPackDirectory, selectedRegion)
         theme = ThemeChoice.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: ThemeChoice.SYSTEM
         settings = savedInstanceState?.getBoolean("settings") ?: false
         showSavedChecks = savedInstanceState?.getBoolean("saved_checks_open") ?: false
@@ -380,7 +379,16 @@ class MainActivity : AppCompatActivity() {
             bottomBar = {
                 Column {
                     if (mapVisible) {
-                        OfflineMapsBar(onOpen = { packSheet = true })
+                        val visibleRegion = mapRegionFor(mapArchive).takeUnless { showRecenterOverview }
+                        OfflineMapsBar(
+                            onOpen = { packSheet = true },
+                            status = when {
+                                packDownloadingId != null -> stringResource(R.string.osm_region_downloading)
+                                packFailedId != null -> stringResource(R.string.osm_region_download_failed)
+                                visibleRegion != null -> stringResource(visibleRegion.label)
+                                else -> stringResource(R.string.osm_map_overview_short)
+                            },
+                        )
                     }
                     GlassPanel(
                         Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM),
@@ -833,7 +841,7 @@ class MainActivity : AppCompatActivity() {
 }
 
 @Composable
-internal fun OfflineMapsBar(onOpen: () -> Unit) {
+internal fun OfflineMapsBar(onOpen: () -> Unit, status: String? = null) {
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Box(Modifier.padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS), contentAlignment = Alignment.Center) {
             Button(
@@ -842,7 +850,12 @@ internal fun OfflineMapsBar(onOpen: () -> Unit) {
             ) {
                 Icon(Icons.Outlined.Map, contentDescription = null)
                 Spacer(Modifier.width(Dimens.spaceS))
-                Text(stringResource(R.string.osm_offline_maps))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.osm_offline_maps))
+                    if (status != null) {
+                        Text(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
             }
         }
     }

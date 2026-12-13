@@ -105,6 +105,9 @@
     <string name="osm_layer_survey">Survey</string>
     <string name="osm_default_layer">Default map layer</string>
     <string name="osm_offline_maps">Offline maps</string>
+    <string name="osm_map_overview_short">World overview</string>
+    <string name="osm_region_download_failed">Download failed</string>
+    <string name="osm_region_retry">Retry</string>
     <string name="osm_download_area">Download map area</string>
     <string name="osm_pack_missing">Install an offline map area to see streets and buildings. Saved checks still work.</string>
     <string name="osm_catalog_unavailable">No regions are available to download.</string>

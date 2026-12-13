@@ -51,6 +51,7 @@ internal fun MapPacksSheet(
                                         isDownloading -> R.string.osm_region_downloading
                                         isActive -> R.string.osm_region_active
                                         installed != null -> R.string.osm_region_use
+                                        failedId == region.id -> R.string.osm_region_retry
                                         else -> R.string.osm_region_download
                                     },
                                 ),

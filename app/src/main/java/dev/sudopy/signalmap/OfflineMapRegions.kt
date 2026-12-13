@@ -84,3 +84,6 @@ internal val PublishedMapRegions = listOf(
 )
 
 internal fun mapRegionFor(archive: File?): MapRegion? = PublishedMapRegions.find { "${it.id}.pmtiles" == archive?.name }
+
+internal fun restoreOfflineRegion(directory: File, selectedRegion: String?): File? = PublishedMapRegions.find { it.id == selectedRegion }?.installedFile(directory)
+    ?: PublishedMapRegions.firstNotNullOfOrNull { it.installedFile(directory) }
