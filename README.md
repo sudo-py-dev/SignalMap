@@ -8,7 +8,7 @@ Log how a radio check went and see where it happened. SignalMap is an Android ap
 2. For a long-range check, turn on **Long-range check** and optionally enter the RSSI in dBm shown by your radio. SignalMap does not measure the signal itself or connect to the radio.
 3. With an accurate GPS fix, the app drops a pin. If it cannot get an accurate fix, the check is saved without a pin. No location is guessed. Stay where you performed the check while GPS is finding a fix.
 
-The first check starts a survey. **More → End survey** closes the current survey. **More → Settings** lets you choose System, Light, or Dark appearance and English, Hebrew, or the device language. Hebrew uses right-to-left layout.
+The first check starts a survey. **More → End survey** closes the current survey. **More → Settings** lets you choose System, Light, or Dark appearance and English, Hebrew, Arabic, or the device language. Hebrew and Arabic use right-to-left layout.
 
 ## View and export
 
@@ -26,7 +26,7 @@ Set `MAPS_API_KEY` in the ignored `local.properties` file or an authorized build
 
 ## Builds and verification
 
-GitHub Actions runs the translation check, JVM tests, Android lint and the map-free debug build. It compiles the device test APK; compilation does not run tests on a device. R8 and resource shrinking apply to the release variant, and CI compares unsigned release APK sizes with shrinking on and off. The [device QA checklist](docs/device-qa.md) covers GPS, RTL, theme, accessibility and local exports. Neither successful CI nor a design mockup demonstrates those device behaviors.
+GitHub Actions checks Kotlin formatting, translations, JVM tests, Android lint, and the map-free debug build. It compiles the device test APK; compilation does not run tests on a device. R8 and resource shrinking apply to the release variant, and CI compares unsigned release APK sizes with shrinking on and off. The [device QA checklist](docs/device-qa.md) covers GPS, RTL, theme, accessibility and local exports. Neither successful CI nor a design mockup demonstrates those device behaviors.
 
 Dependabot checks Gradle and GitHub Actions dependencies weekly. Dependency review and CodeQL check pull requests. CodeQL also runs on pushes to `main`, on a schedule and on demand.
 

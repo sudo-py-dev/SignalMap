@@ -3,63 +3,63 @@ package dev.sudopy.signalmap
 import android.Manifest
 import android.content.Intent
 import android.graphics.Bitmap
-import android.net.Uri
-import android.provider.Settings
-import android.view.HapticFeedbackConstants
-import android.os.Build
 import android.location.LocationManager
+import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.activity.compose.setContent
-import androidx.activity.compose.BackHandler
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddLocationAlt
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.AddLocationAlt
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.*
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.core.location.LocationManagerCompat
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.maps.android.compose.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
+import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
 class MainActivity : AppCompatActivity() {
     private val survey by lazy { ViewModelProvider(this)[SurveyModel::class.java] }
@@ -140,16 +140,21 @@ class MainActivity : AppCompatActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            val colors = if (dark) darkColorScheme(primary = Color(0xFFADC6FF), surface = Color(0xFF141A23))
-                else lightColorScheme(primary = Color(0xFF1559B7), surface = Color(0xFFFAFCFF))
-            MaterialTheme(colorScheme = colors) {
-                if (settings) SettingsScreen(
-                    theme = theme,
-                    language = LanguageChoice.current(),
-                    onBack = { settings = false },
-                    onTheme = { theme = it; preferences.edit().putString("theme", it.name).apply() },
-                    onLanguage = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it.tag)) },
-                ) else SurveyScreen()
+            SignalMapTheme(dark) {
+                if (settings) {
+                    SettingsScreen(
+                        theme = theme,
+                        language = LanguageChoice.current(),
+                        onBack = { settings = false },
+                        onTheme = {
+                            theme = it
+                            preferences.edit().putString("theme", it.name).apply()
+                        },
+                        onLanguage = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it.tag)) },
+                    )
+                } else {
+                    SurveyScreen()
+                }
             }
         }
     }
@@ -178,9 +183,12 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
         } else if (!hasPrecise()) {
             if (locationPrefs.getBoolean("requested", false) &&
-                !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)) {
+                !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
+            ) {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-            } else askForLocation()
+            } else {
+                askForLocation()
+            }
         }
     }
 
@@ -197,8 +205,12 @@ class MainActivity : AppCompatActivity() {
                 if (fix != null) {
                     mapCenter = fix
                     showStatus(R.string.map_centered)
-                } else showStatus(R.string.map_fix_unavailable)
-            } finally { locating = false }
+                } else {
+                    showStatus(R.string.map_fix_unavailable)
+                }
+            } finally {
+                locating = false
+            }
         }
     }
 
@@ -233,9 +245,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun acknowledgeSavedCheck() {
         if (!mapForeground) return
-        val feedback = if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM
-            else HapticFeedbackConstants.VIRTUAL_KEY
-        window.decorView.performHapticFeedback(feedback)
+        window.decorView.signalHaptic(SignalHaptic.Confirm)
     }
 
     private fun openImagePreview() {
@@ -252,7 +262,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
-    @Composable private fun SurveyScreen() {
+    @Composable
+    private fun SurveyScreen() {
+        val view = LocalView.current
         var menu by remember { mutableStateOf(false) }
         val busy = survey.busy
         val ready = survey.ready
@@ -260,37 +272,84 @@ class MainActivity : AppCompatActivity() {
         BackHandler(enabled = BuildConfig.HAS_MAPS_KEY && showSavedChecks) { showSavedChecks = false }
         val liveRows = survey.session?.let { survey.sessionCount }
         Scaffold(
-            topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }, actions = {
-                if (BuildConfig.HAS_MAPS_KEY) {
-                    IconButton(onClick = { showSavedChecks = !showSavedChecks }, enabled = !busy) {
-                        Icon(
-                            if (showSavedChecks) Icons.Default.MyLocation else Icons.AutoMirrored.Filled.List,
-                            stringResource(if (showSavedChecks) R.string.return_to_map else R.string.saved_checks),
-                        )
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(title = { Text(stringResource(R.string.app_name)) }, actions = {
+                    if (BuildConfig.HAS_MAPS_KEY) {
+                        GlassIconButton(
+                            onClick = { showSavedChecks = !showSavedChecks },
+                            modifier = Modifier.padding(end = Dimens.spaceS),
+                            enabled = !busy,
+                        ) {
+                            Icon(
+                                if (showSavedChecks) Icons.Default.MyLocation else Icons.AutoMirrored.Filled.List,
+                                stringResource(if (showSavedChecks) R.string.return_to_map else R.string.saved_checks),
+                            )
+                        }
                     }
-                }
-                IconButton(onClick = { menu = true }, enabled = !busy) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.enable_location)) }, enabled = !mapPermission || !systemLocation, onClick = { menu = false; showLocationIntro = true })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.settings)) }, leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { menu = false; settings = true })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.end_survey)) }, enabled = ready && survey.session != null, onClick = {
-                        menu = false; status = 0; survey.endSurvey()
-                    })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.image_export)) }, enabled = survey.pins.isNotEmpty() && !imageLoading,
-                        onClick = { menu = false; openImagePreview() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.export_csv)) }, enabled = rows.isNotEmpty(), onClick = {
-                        menu = false; export.launch("SignalMap-checks.csv")
-                    })
-                }
-            }) },
+                    Box(Modifier.padding(end = Dimens.spaceL)) {
+                        GlassIconButton(onClick = { menu = true }, enabled = !busy) {
+                            Icon(Icons.Default.MoreVert, stringResource(R.string.more))
+                        }
+                        GlassMenu(expanded = menu, onDismiss = { menu = false }) {
+                            GlassMenuItem(
+                                text = { Text(stringResource(R.string.enable_location)) },
+                                icon = Icons.Default.MyLocation,
+                                enabled = !mapPermission || !systemLocation,
+                                onClick = {
+                                    menu = false
+                                    showLocationIntro = true
+                                },
+                            )
+                            GlassMenuItem(text = { Text(stringResource(R.string.settings)) }, icon = Icons.Default.Settings, onClick = {
+                                menu = false
+                                settings = true
+                            })
+                            GlassMenuItem(
+                                text = { Text(stringResource(R.string.end_survey)) },
+                                icon = Icons.Default.Flag,
+                                enabled = ready && survey.session != null,
+                                onClick = {
+                                    menu = false
+                                    status = 0
+                                    survey.endSurvey()
+                                },
+                            )
+                            GlassMenuItem(
+                                text = { Text(stringResource(R.string.image_export)) },
+                                icon = Icons.Default.Image,
+                                enabled = survey.pins.isNotEmpty() && !imageLoading,
+                                onClick = {
+                                    menu = false
+                                    openImagePreview()
+                                },
+                            )
+                            GlassMenuItem(
+                                text = { Text(stringResource(R.string.export_csv)) },
+                                icon = Icons.Default.Download,
+                                enabled = rows.isNotEmpty(),
+                                onClick = {
+                                    menu = false
+                                    export.launch("SignalMap-checks.csv")
+                                },
+                            )
+                        }
+                    }
+                }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent))
+            },
         ) { insets ->
             Column(Modifier.fillMaxSize().padding(insets)) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    if (BuildConfig.HAS_MAPS_KEY && !showSavedChecks) PinsMap(survey.pins, survey.unpinned)
-                    else PointList(rows, missingMap = !BuildConfig.HAS_MAPS_KEY)
+                    if (BuildConfig.HAS_MAPS_KEY && !showSavedChecks) {
+                        Box(Modifier.fillMaxSize().padding(horizontal = Dimens.spaceL).clip(GlassPanelShape)) {
+                            PinsMap(survey.pins, survey.unpinned)
+                        }
+                    } else {
+                        PointList(rows, missingMap = !BuildConfig.HAS_MAPS_KEY)
+                    }
                 }
-                Surface(tonalElevation = 4.dp, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassPanel(Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM)) {
+                    Column(Modifier.fillMaxWidth().padding(Dimens.spaceL), verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
                         run {
                             val notice = survey.status
                             val line = when {
@@ -305,12 +364,32 @@ class MainActivity : AppCompatActivity() {
                                 liveRows != null -> pluralStringResource(R.plurals.survey_checks, liveRows, liveRows)
                                 else -> stringResource(R.string.instruction)
                             }
-                            Text(line, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                line,
+                                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
                         }
-                        Button(onClick = {
-                            options = true
-                        }, enabled = ready && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("log-check")) {
-                            Icon(Icons.Default.AddLocationAlt, null); Spacer(Modifier.width(8.dp))
+                        Button(
+                            onClick = {
+                                view.signalHaptic()
+                                options = true
+                            },
+                            enabled = ready && !busy,
+                            shape = GlassActionShape,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.primaryControl).testTag("log-check"),
+                        ) {
+                            if (busy) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(Dimens.inlineProgress),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    strokeWidth = Dimens.progressStroke,
+                                )
+                            } else {
+                                Icon(Icons.Default.AddLocationAlt, null)
+                            }
+                            Spacer(Modifier.width(Dimens.spaceS))
                             Text(if (busy) stringResource(R.string.saving) else stringResource(R.string.log_check))
                         }
                     }
@@ -331,8 +410,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     @Composable private fun LocationIntro() {
-        AlertDialog(
-            onDismissRequest = { showLocationIntro = false },
+        val view = LocalView.current
+        GlassDialog(
+            onDismiss = { showLocationIntro = false },
             title = { Text(stringResource(if (systemLocation) R.string.enable_location else R.string.turn_on_location)) },
             text = {
                 Text(
@@ -341,10 +421,15 @@ class MainActivity : AppCompatActivity() {
                 )
             },
             confirmButton = {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
                     Button(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        onClick = { showLocationIntro = false; enableLocation() },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget),
+                        shape = GlassActionShape,
+                        onClick = {
+                            view.signalHaptic()
+                            showLocationIntro = false
+                            enableLocation()
+                        },
                     ) {
                         Text(
                             stringResource(if (systemLocation) R.string.enable_location else R.string.open_location_settings),
@@ -352,8 +437,11 @@ class MainActivity : AppCompatActivity() {
                         )
                     }
                     TextButton(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        onClick = { showLocationIntro = false },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget),
+                        onClick = {
+                            view.signalHaptic()
+                            showLocationIntro = false
+                        },
                     ) { Text(stringResource(R.string.location_later), textAlign = TextAlign.Center) }
                 }
             },
@@ -361,23 +449,40 @@ class MainActivity : AppCompatActivity() {
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
-    @Composable private fun CheckSheet() {
+    @Composable
+    private fun CheckSheet() {
+        val view = LocalView.current
         var longRange by remember { mutableStateOf(false) }
         var rssi by remember { mutableStateOf("") }
         val parsed = parseRssi(rssi)
         val invalid = longRange && rssi.isNotBlank() && parsed == null
-        ModalBottomSheet(onDismissRequest = { options = false }) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        GlassSheet(onDismiss = { options = false }) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(start = Dimens.spaceL, end = Dimens.spaceL, bottom = Dimens.spaceXl), verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
                 Text(stringResource(R.string.check_question), style = MaterialTheme.typography.titleLarge)
                 if (!hasPrecise()) {
                     Text(stringResource(R.string.precise_note))
-                    TextButton(onClick = { options = false; showLocationIntro = true }) { Text(stringResource(R.string.enable_location)) }
+                    TextButton(onClick = {
+                        view.signalHaptic()
+                        options = false
+                        showLocationIntro = true
+                    }) { Text(stringResource(R.string.enable_location)) }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
-                    .heightIn(min = 48.dp).testTag("long-range").toggleable(value = longRange, role = Role.Switch,
-                        onValueChange = { longRange = it })) {
-                    Text(stringResource(R.string.long_range), Modifier.weight(1f))
-                    Switch(checked = longRange, onCheckedChange = null)
+                GlassPanel(Modifier.fillMaxWidth(), GlassControlShape) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                            .heightIn(min = Dimens.primaryControl).testTag("long-range").toggleable(
+                                value = longRange,
+                                role = Role.Switch,
+                                onValueChange = {
+                                    view.signalToggle(it)
+                                    longRange = it
+                                },
+                            ).padding(horizontal = Dimens.spaceL),
+                    ) {
+                        Text(stringResource(R.string.long_range), Modifier.weight(1f))
+                        Switch(checked = longRange, onCheckedChange = null)
+                    }
                 }
                 if (longRange) {
                     OutlinedTextField(
@@ -387,21 +492,29 @@ class MainActivity : AppCompatActivity() {
                         supportingText = { Text(stringResource(if (invalid) R.string.rssi_error else R.string.rssi_help)) },
                         isError = invalid,
                         singleLine = true,
+                        shape = GlassControlShape,
                         modifier = Modifier.fillMaxWidth().testTag("optional-rssi"),
                     )
                 }
                 Result.entries.forEach { result ->
-                    FilledTonalButton(
-                        onClick = { log(result, parsed.takeIf { longRange }, longRange) },
-                        enabled = !invalid,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag(result.name),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = result.fill(), contentColor = result.tint(),
-                        ),
-                    ) {
-                        Icon(result.icon(), null)
-                        Spacer(Modifier.width(10.dp))
-                        Text(stringResource(result.label), Modifier.weight(1f))
+                    GlassPanel(Modifier.fillMaxWidth(), GlassControlShape) {
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = Dimens.primaryControl)
+                                .testTag(result.name)
+                                .clickable(enabled = !invalid, role = Role.Button) {
+                                    view.signalHaptic()
+                                    log(result, parsed.takeIf { longRange }, longRange)
+                                }.padding(horizontal = Dimens.spaceM),
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ResultBadge(result.style)
+                            Text(
+                                stringResource(result.label),
+                                Modifier.weight(1f),
+                                color = if (invalid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                 }
             }
@@ -409,33 +522,68 @@ class MainActivity : AppCompatActivity() {
     }
 
     @Composable private fun PointList(rows: List<Check>, missingMap: Boolean) {
-        LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(
+            contentPadding = PaddingValues(start = Dimens.spaceL, top = Dimens.spaceM, end = Dimens.spaceL, bottom = Dimens.spaceS),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+        ) {
             item {
-                Text(stringResource(R.string.saved_checks), style = MaterialTheme.typography.headlineSmall)
-                if (missingMap) Text(stringResource(R.string.map_free), style = MaterialTheme.typography.bodyMedium)
-                if (rows.isEmpty()) Text(stringResource(R.string.no_checks), Modifier.padding(top = 12.dp))
-            }
-            items(rows, key = { it.id }) { check ->
-                ElevatedCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            val color = if (isSystemOrSelectedDark()) check.result.fill() else check.result.tint()
-                            Icon(check.result.icon(), null, tint = color)
-                            Text(stringResource(check.result.label), color = color, style = MaterialTheme.typography.titleMedium)
-                        }
-                        check.rssiDbm?.let { Text(stringResource(R.string.rssi_value, it)) }
-                        Text(DateFormat.getDateTimeInstance().format(Date(check.checkedAtMs)), style = MaterialTheme.typography.bodySmall)
-                        Text(check.fix?.let { stringResource(R.string.point_location, it.latitude, it.longitude, it.accuracyM) } ?: stringResource(R.string.no_gps_pin),
-                            style = MaterialTheme.typography.bodySmall)
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
+                    Text(
+                        stringResource(R.string.saved_checks),
+                        Modifier.semantics { heading() },
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                    if (missingMap) {
+                        Text(
+                            stringResource(R.string.map_free),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
                     }
                 }
             }
-            if (survey.hasOlder) item {
-                if (survey.historyError) {
-                    TextButton(onClick = survey::loadOlder) { Text(stringResource(R.string.retry_history)) }
-                } else {
-                    LaunchedEffect(rows.lastOrNull()?.id) { survey.loadOlder() }
-                    Text(stringResource(R.string.loading))
+            if (rows.isEmpty() && survey.ready) {
+                item {
+                    GlassPanel(Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.no_checks), Modifier.padding(Dimens.spaceL))
+                    }
+                }
+            }
+            items(rows, key = { it.id }) { check ->
+                GlassPanel(Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.padding(Dimens.spaceL),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ResultBadge(check.result.style)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
+                            Text(stringResource(check.result.label), style = MaterialTheme.typography.titleMedium)
+                            check.rssiDbm?.let { Text(stringResource(R.string.rssi_value, it)) }
+                            val metadata = MaterialTheme.colorScheme.onSurfaceVariant
+                            Text(
+                                DateFormat.getDateTimeInstance().format(Date(check.checkedAtMs)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = metadata,
+                            )
+                            Text(
+                                check.fix?.let { stringResource(R.string.point_location, it.latitude, it.longitude, it.accuracyM) }
+                                    ?: stringResource(R.string.no_gps_pin),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = metadata,
+                            )
+                        }
+                    }
+                }
+            }
+            if (survey.hasOlder) {
+                item {
+                    if (survey.historyError) {
+                        TextButton(onClick = survey::loadOlder) { Text(stringResource(R.string.retry_history)) }
+                    } else {
+                        LaunchedEffect(rows.lastOrNull()?.id) { survey.loadOlder() }
+                        Text(stringResource(R.string.loading))
+                    }
                 }
             }
         }
@@ -467,29 +615,37 @@ class MainActivity : AppCompatActivity() {
         var mapLoaded by remember { mutableStateOf(false) }
         var loadingTimedOut by remember { mutableStateOf(false) }
         LaunchedEffect(mapLoaded) {
-            if (!mapLoaded) { delay(8_000); loadingTimedOut = true }
+            if (!mapLoaded) {
+                delay(8_000)
+                loadingTimedOut = true
+            }
         }
         GoogleMap(
-            modifier = Modifier.fillMaxSize(), cameraPositionState = camera, properties = properties,
+            modifier = Modifier.fillMaxSize(),
+            cameraPositionState = camera,
+            properties = properties,
+            contentPadding = PaddingValues(start = Dimens.spaceS, end = Dimens.spaceS, bottom = Dimens.spaceS),
             uiSettings = MapUiSettings(myLocationButtonEnabled = false, zoomControlsEnabled = false),
             onMapLoaded = { mapLoaded = true },
         ) {
-            pinned.forEach { check -> key(check.id) {
-                val fix = requireNotNull(check.fix)
-                val hue = when (check.result) {
-                    Result.GOOD -> BitmapDescriptorFactory.HUE_GREEN
-                    Result.WEAK -> BitmapDescriptorFactory.HUE_ORANGE
-                    Result.NO_CONTACT -> BitmapDescriptorFactory.HUE_RED
+            pinned.forEach { check ->
+                key(check.id) {
+                    val fix = requireNotNull(check.fix)
+                    val hue = check.result.style.mapHue
+                    Marker(
+                        state = remember { MarkerState(position = LatLng(fix.latitude, fix.longitude)) },
+                        title = stringResource(check.result.label),
+                        snippet = check.rssiDbm?.let { stringResource(R.string.rssi_value, it) }
+                            ?: stringResource(R.string.gps_accuracy, fix.accuracyM.toInt()),
+                        icon = remember(hue) { BitmapDescriptorFactory.defaultMarker(hue) },
+                    )
                 }
-                Marker(state = remember { MarkerState(position = LatLng(fix.latitude, fix.longitude)) }, title = stringResource(check.result.label),
-                    snippet = check.rssiDbm?.let { stringResource(R.string.rssi_value, it) }
-                        ?: stringResource(R.string.gps_accuracy, fix.accuracyM.toInt()), icon = BitmapDescriptorFactory.defaultMarker(hue))
-            } }
+            }
         }
         if (loadingTimedOut && !mapLoaded) {
-            Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.TopCenter) {
-                Card {
-                    Column(Modifier.padding(12.dp)) {
+            Box(Modifier.fillMaxSize().padding(Dimens.spaceL), contentAlignment = Alignment.TopCenter) {
+                GlassPanel(overContent = true) {
+                    Column(Modifier.padding(Dimens.spaceM)) {
                         Text(stringResource(R.string.map_not_loaded))
                         TextButton(onClick = { showSavedChecks = true }) { Text(stringResource(R.string.saved_checks)) }
                     }
@@ -497,50 +653,38 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if ((unpinned > 0 || survey.hasOlderPins) && !(loadingTimedOut && !mapLoaded)) {
-            Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.TopStart) {
-                Surface(shape = RoundedCornerShape(16.dp), shadowElevation = 2.dp) {
-                    Column(Modifier.padding(10.dp)) {
-                        if (survey.hasOlderPins) Text(
-                            stringResource(R.string.map_recent_pins, pinned.size),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        if (unpinned > 0) Text(
-                            pluralStringResource(R.plurals.unpinned_checks, unpinned, unpinned),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+            Box(Modifier.fillMaxSize().padding(Dimens.spaceM), contentAlignment = Alignment.TopStart) {
+                GlassPanel(shape = GlassControlShape, overContent = true) {
+                    Column(Modifier.padding(Dimens.spaceM)) {
+                        if (survey.hasOlderPins) {
+                            Text(
+                                stringResource(R.string.map_recent_pins, pinned.size),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        if (unpinned > 0) {
+                            Text(
+                                pluralStringResource(R.plurals.unpinned_checks, unpinned, unpinned),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                     }
                 }
             }
         }
-        Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 28.dp), contentAlignment = Alignment.BottomEnd) {
-            SmallFloatingActionButton(onClick = ::recenterMap) {
+        Box(
+            Modifier.fillMaxSize().padding(start = Dimens.spaceL, end = Dimens.spaceL, top = Dimens.spaceL, bottom = Dimens.spaceXxl),
+            contentAlignment = Alignment.BottomEnd,
+        ) {
+            GlassIconButton(onClick = ::recenterMap, enabled = !survey.busy && !locating, overContent = true) {
                 Icon(Icons.Default.MyLocation, stringResource(R.string.map_recenter))
             }
         }
-
     }
 
     @Composable private fun isSystemOrSelectedDark() = when (theme) {
         ThemeChoice.SYSTEM -> isSystemInDarkTheme()
         ThemeChoice.LIGHT -> false
         ThemeChoice.DARK -> true
-    }
-
-    private fun Result.icon() = when (this) {
-        Result.GOOD -> Icons.Default.Check
-        Result.WEAK -> Icons.Default.Warning
-        Result.NO_CONTACT -> Icons.Default.Close
-    }
-
-    private fun Result.fill() = when (this) {
-        Result.GOOD -> Color(0xFFE0F3E8)
-        Result.WEAK -> Color(0xFFFFF0D6)
-        Result.NO_CONTACT -> Color(0xFFFFE8EA)
-    }
-
-    private fun Result.tint() = when (this) {
-        Result.GOOD -> Color(0xFF087853)
-        Result.WEAK -> Color(0xFF945700)
-        Result.NO_CONTACT -> Color(0xFFB52F38)
     }
 }

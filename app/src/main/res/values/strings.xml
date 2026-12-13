@@ -12,6 +12,7 @@
     <string name="dark">Dark</string>
     <string name="english" translatable="false">English</string>
     <string name="hebrew" translatable="false">עברית</string>
+    <string name="arabic" translatable="false">العربية</string>
     <string name="back">Back</string>
     <string name="cancel">Cancel</string>
     <string name="good">Good</string>
