@@ -8,6 +8,7 @@ import android.database.sqlite.SQLiteConstraintException
 import android.graphics.Bitmap
 import android.location.Location
 import android.location.LocationManager
+import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
 import androidx.compose.runtime.*
@@ -19,6 +20,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -195,7 +197,11 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
         status = null
     }
 
-    internal fun log(result: Result, rssiDbm: Int?, longRange: Boolean) {
+    /**
+     * Saves a check at [picked] when the user chose a point on the map, otherwise at [recent] if that live
+     * GPS reading is still usable, otherwise at the next usable GPS fix.
+     */
+    internal fun log(result: Result, rssiDbm: Int?, longRange: Boolean, picked: GpsFix? = null, recent: GpsFix? = null) {
         if (busy || !ready || changingProject || surveyStopped) return
         busy = true
         val at = System.currentTimeMillis()
@@ -204,10 +210,17 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
         val tap = SystemClock.elapsedRealtime()
         val context = getApplication<Application>()
         val precise = hasPreciseLocation(context)
-        status = Notice(if (precise) R.string.gps_wait else R.string.saving_without_pin)
+        val known = picked ?: recent?.takeIf { precise && usableFix(it, tap, tap) }
+        status = Notice(
+            when {
+                known != null -> R.string.saving
+                precise -> R.string.gps_wait
+                else -> R.string.saving_without_pin
+            },
+        )
         viewModelScope.launch {
             try {
-                val fix = if (precise) findUsableLocation(context, tap) else null
+                val fix = known ?: if (precise) findUsableLocation(context, tap) else null
                 val saved = withContext(Dispatchers.IO) {
                     store.save(Check(0, surveyId, result, at, fix, rssiDbm, longRange), projectId)
                 }
@@ -258,35 +271,54 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
 internal fun hasPreciseLocation(context: Context): Boolean = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
     PackageManager.PERMISSION_GRANTED
 
-internal suspend fun findUsableLocation(context: Context, tap: Long): GpsFix? {
-    val manager = context.getSystemService(LocationManager::class.java)
-    return try {
-        if (!manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) return null
-        withTimeoutOrNull(10_000L) {
-            callbackFlow {
-                val listener = object : LocationListenerCompat {
-                    override fun onLocationChanged(location: Location) {
-                        trySend(
-                            GpsFix(
-                                location.latitude,
-                                location.longitude,
-                                if (location.hasAccuracy()) location.accuracy else -1f,
-                                location.elapsedRealtimeNanos / 1_000_000,
-                            ),
-                        )
-                    }
+internal suspend fun findUsableLocation(context: Context, tap: Long): GpsFix? = withTimeoutOrNull(10_000L) {
+    gpsFixes(context, 0L).firstUsableFix(tap, SystemClock::elapsedRealtime)
+}
 
-                    override fun onProviderDisabled(provider: String) {
-                        close()
-                    }
-                }
-                manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0L, 0f, listener, Looper.getMainLooper())
-                awaitClose { manager.removeUpdates(listener) }
-            }.firstUsableFix(tap, SystemClock::elapsedRealtime)
+private fun Location.toFix() = GpsFix(
+    latitude,
+    longitude,
+    if (hasAccuracy()) accuracy else -1f,
+    elapsedRealtimeNanos / 1_000_000,
+)
+
+/**
+ * Live readings for following the user on the map: the fused provider (GPS plus Wi-Fi and cell) where the
+ * phone has one, so the map finds the user indoors too; plain GPS otherwise. Checks still only use a
+ * reading that passes [usableFix].
+ */
+internal fun liveFixes(context: Context, intervalMs: Long): Flow<GpsFix> {
+    val manager = context.getSystemService(LocationManager::class.java)
+    val fused = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && LocationManager.FUSED_PROVIDER in manager.allProviders
+    return gpsFixes(context, intervalMs, if (fused) LocationManager.FUSED_PROVIDER else LocationManager.GPS_PROVIDER)
+}
+
+/**
+ * Location readings while collected. Ends quietly when GPS is off, permission is missing, or the provider is
+ * turned off, so callers can simply restart collection when those change.
+ */
+internal fun gpsFixes(context: Context, intervalMs: Long, provider: String = LocationManager.GPS_PROVIDER): Flow<GpsFix> = callbackFlow {
+    val manager = context.getSystemService(LocationManager::class.java)
+    val listener = object : LocationListenerCompat {
+        override fun onLocationChanged(location: Location) {
+            trySend(location.toFix())
+        }
+
+        override fun onProviderDisabled(provider: String) {
+            close()
+        }
+    }
+    try {
+        if (!manager.isProviderEnabled(provider)) {
+            close()
+        } else {
+            manager.getLastKnownLocation(provider)?.let { trySend(it.toFix()) }
+            manager.requestLocationUpdates(provider, intervalMs, 0f, listener, Looper.getMainLooper())
         }
     } catch (_: SecurityException) {
-        null
+        close()
     } catch (_: IllegalArgumentException) {
-        null
+        close()
     }
+    awaitClose { manager.removeUpdates(listener) }
 }

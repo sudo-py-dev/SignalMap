@@ -85,9 +85,12 @@
     <string name="image_saved">Survey image saved.</string>
     <string name="image_error">Couldn’t save the survey image.</string>
     <string name="image_export">Export survey image</string>
-    <string name="map_recenter">Recenter on my location</string>
-    <string name="map_centered">Map centered on your location.</string>
-    <string name="map_fix_unavailable">Location unavailable. Turn on GPS or try somewhere with a clearer view of the sky.</string>
+    <string name="map_recenter">Follow my location</string>
+    <string name="map_tap_hint">Checks save where you are. Tap the map to pick another spot.</string>
+    <string name="map_point_picked">Checking at the spot you picked</string>
+    <string name="map_use_my_location">Use my location</string>
+    <string name="map_point_saved">Picked on the map</string>
+    <string name="point_location_picked">%1$.5f, %2$.5f (picked on the map)</string>
     <string name="location_intro">Precise location shows your blue dot and lets SignalMap place radio checks on the map. You can still view saved checks and log without a pin if you skip it.</string>
     <string name="turn_on_location">Turn on device location</string>
     <string name="location_system_off">Location is off on your device. Turn it on to show your position and save GPS pins. Saved checks are still available.</string>

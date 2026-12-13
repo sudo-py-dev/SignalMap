@@ -83,9 +83,12 @@
     <string name="image_saved">תמונת הסבב נשמרה.</string>
     <string name="image_error">לא הצלחנו לשמור את תמונת הסבב.</string>
     <string name="image_export">ייצוא תמונת סבב</string>
-    <string name="map_recenter">מרכוז למיקום שלי</string>
-    <string name="map_centered">המפה ממורכזת על המיקום שלך.</string>
-    <string name="map_fix_unavailable">המיקום לא זמין. כדאי להפעיל GPS או לנסות במקום פתוח יותר.</string>
+    <string name="map_recenter">לעקוב אחרי המיקום שלי</string>
+    <string name="map_tap_hint">בדיקות נשמרות איפה שאתם נמצאים. נגיעה במפה בוחרת נקודה אחרת.</string>
+    <string name="map_point_picked">בודקים בנקודה שבחרתם</string>
+    <string name="map_use_my_location">המיקום שלי</string>
+    <string name="map_point_saved">נבחר על המפה</string>
+    <string name="point_location_picked">%1$.5f, %2$.5f (נבחר על המפה)</string>
     <string name="location_intro">מיקום מדויק מציג את הנקודה הכחולה שלך ומאפשר להוסיף בדיקות קשר למפה. אפשר לדלג, לצפות בבדיקות שמורות ולרשום בדיקה בלי סיכה.</string>
     <string name="turn_on_location">הפעלת המיקום במכשיר</string>
     <string name="location_system_off">המיקום במכשיר כבוי. אפשר להפעיל אותו כדי לראות איפה אתם ולהוסיף סיכות GPS. הבדיקות השמורות עדיין זמינות.</string>

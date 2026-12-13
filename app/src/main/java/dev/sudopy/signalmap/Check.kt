@@ -6,7 +6,11 @@ import java.time.Instant
 
 enum class Result(val label: Int) { GOOD(R.string.good), WEAK(R.string.weak), NO_CONTACT(R.string.no_contact) }
 
-data class GpsFix(val latitude: Double, val longitude: Double, val accuracyM: Float, val elapsedMs: Long)
+/** A check location. [pickedOnMap] marks a point the user tapped instead of a GPS reading; it has no accuracy. */
+data class GpsFix(val latitude: Double, val longitude: Double, val accuracyM: Float, val elapsedMs: Long, val pickedOnMap: Boolean = false)
+
+internal fun mapPoint(latitude: Double, longitude: Double): GpsFix? = GpsFix(latitude, longitude, 0f, 0, pickedOnMap = true)
+    .takeIf { latitude in -90.0..90.0 && longitude in -180.0..180.0 }
 
 data class Check(val id: Long, val surveyId: Long, val result: Result, val checkedAtMs: Long, val fix: GpsFix?, val rssiDbm: Int? = null, val longRange: Boolean = false)
 
@@ -23,7 +27,13 @@ internal fun writeCsvRows(checks: Sequence<Check>, out: Appendable) {
         out.appendLine(
             listOf(
                 check.surveyId, Instant.ofEpochMilli(check.checkedAtMs), check.result.name,
-                fix?.latitude, fix?.longitude, fix?.accuracyM, if (fix == null) "no_fix" else "fixed", if (check.longRange) "long" else "short", check.rssiDbm,
+                fix?.latitude, fix?.longitude, fix?.accuracyM?.takeUnless { fix.pickedOnMap },
+                when {
+                    fix == null -> "no_fix"
+                    fix.pickedOnMap -> "map_point"
+                    else -> "fixed"
+                },
+                if (check.longRange) "long" else "short", check.rssiDbm,
             )
                 .joinToString(",") { it?.toString().orEmpty() },
         )
