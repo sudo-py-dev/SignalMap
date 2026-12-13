@@ -2,12 +2,11 @@ package dev.sudopy.signalmap
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.os.Build
-import android.location.Location
 import android.location.LocationManager
 import android.os.Bundle
 import android.os.SystemClock
@@ -31,7 +30,7 @@ import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MyLocation
@@ -46,9 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextAlign
-import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
-import android.os.CancellationSignal
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -59,23 +57,15 @@ import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.maps.android.compose.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.text.DateFormat
 import java.util.Date
-import kotlin.coroutines.resume
 
 class MainActivity : AppCompatActivity() {
-    private val store by lazy { CheckStore(applicationContext) }
-    private var checks by mutableStateOf(emptyList<Check>())
-    private var session by mutableStateOf<Long?>(null)
+    private val survey by lazy { ViewModelProvider(this)[SurveyModel::class.java] }
     private var options by mutableStateOf(false)
-    private var busy by mutableStateOf(false)
-    private var ready by mutableStateOf(false)
     private var showSavedChecks by mutableStateOf(false)
     private var status by mutableIntStateOf(0)
-    private var statusResult by mutableStateOf<Result?>(null)
     private var settings by mutableStateOf(false)
     private var mapForeground by mutableStateOf(false)
     private var mapPermission by mutableStateOf(false)
@@ -85,46 +75,44 @@ class MainActivity : AppCompatActivity() {
     private var locating by mutableStateOf(false)
     private var recenterJob: Job? = null
     private var mapCenter by mutableStateOf<GpsFix?>(null)
-    private var imageSheet by mutableStateOf(false)
-    private var pendingLayers = ImageLayers()
+    private var imageLoading by mutableStateOf(false)
     private var imageRows: List<Check>? = null
     private val preferences by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
     private var theme by mutableStateOf(ThemeChoice.SYSTEM)
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         mapPermission = hasPrecise()
-        status = if (mapPermission) R.string.gps_ready else R.string.precise_off
+        showStatus(if (mapPermission) R.string.gps_ready else R.string.precise_off)
     }
     private val export = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri == null) return@registerForActivityResult
         lifecycleScope.launch {
             val exported = withContext(Dispatchers.IO) {
                 runCatching {
-                    val rows = store.load()
-                    requireNotNull(contentResolver.openOutputStream(uri)).bufferedWriter().use { writeCsv(rows, it) }
+                    requireNotNull(contentResolver.openOutputStream(uri)).bufferedWriter().use(survey.store::writeCsv)
                 }.isSuccess
             }
-            status = if (exported) R.string.csv_saved else R.string.csv_error
+            showStatus(if (exported) R.string.csv_saved else R.string.csv_error)
         }
     }
 
     private val exportImage = registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
-        val snapshot = imageRows
-        imageRows = null
+        val bitmap = survey.pendingImage
+        survey.pendingImage = null
         if (uri == null) return@registerForActivityResult
-        val layers = pendingLayers
+        if (bitmap == null) {
+            showStatus(R.string.image_error)
+            return@registerForActivityResult
+        }
         lifecycleScope.launch {
             val saved = withContext(Dispatchers.IO) {
                 runCatching {
-                    val bitmap = renderSurveyImage(this@MainActivity, snapshot ?: store.load(), layers)
-                    try {
-                        requireNotNull(contentResolver.openOutputStream(uri)).use {
-                            check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
-                        }
-                    } finally { bitmap.recycle() }
+                    requireNotNull(contentResolver.openOutputStream(uri)).use {
+                        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                    }
                 }.isSuccess
             }
-            status = if (saved) R.string.image_saved else R.string.image_error
+            showStatus(if (saved) R.string.image_saved else R.string.image_error)
         }
     }
 
@@ -133,19 +121,14 @@ class MainActivity : AppCompatActivity() {
         theme = ThemeChoice.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: ThemeChoice.SYSTEM
         settings = savedInstanceState?.getBoolean("settings") ?: false
         showSavedChecks = savedInstanceState?.getBoolean("saved_checks_open") ?: false
-        pendingLayers = ImageLayers(
-            grid = savedInstanceState?.getBoolean("image_grid", true) ?: true,
-            rssi = savedInstanceState?.getBoolean("image_rssi") ?: false,
-            coordinates = savedInstanceState?.getBoolean("image_coords") ?: false,
-            statuses = savedInstanceState?.getStringArrayList("image_statuses")?.map { Result.valueOf(it) }?.toSet()
-                ?: Result.entries.toSet(),
-        )
-        session = savedInstanceState?.getLong("session", 0L)?.takeUnless { it == 0L }
-        lifecycleScope.launch {
-            val loaded = withContext(Dispatchers.IO) { runCatching { store.load() } }
-            loaded.onSuccess { checks = it; ready = true }.onFailure { status = R.string.open_error }
-        }
+        survey.start(savedInstanceState?.getLong("session", 0L)?.takeUnless { it == 0L })
         setContent {
+            LaunchedEffect(survey.savedCheckId) {
+                if (survey.savedCheckId != null) {
+                    acknowledgeSavedCheck()
+                    survey.consumeSavedCheck()
+                }
+            }
             val dark = when (theme) {
                 ThemeChoice.SYSTEM -> isSystemInDarkTheme()
                 ThemeChoice.LIGHT -> false
@@ -202,20 +185,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun recenterMap() {
-        if (locating || busy) return
+        if (locating || survey.busy) return
         if (!locationIsOn() || !hasPrecise()) {
             showLocationIntro = true
             return
         }
         locating = true
-        status = R.string.gps_wait
         recenterJob = lifecycleScope.launch {
             try {
-                val fix = try { findFix(SystemClock.elapsedRealtime()) } catch (_: IllegalArgumentException) { null }
+                val fix = findUsableLocation(applicationContext, SystemClock.elapsedRealtime())
                 if (fix != null) {
                     mapCenter = fix
-                    status = R.string.map_centered
-                } else status = R.string.map_fix_unavailable
+                    showStatus(R.string.map_centered)
+                } else showStatus(R.string.map_fix_unavailable)
             } finally { locating = false }
         }
     }
@@ -224,15 +206,16 @@ class MainActivity : AppCompatActivity() {
         super.onSaveInstanceState(outState)
         outState.putBoolean("settings", settings)
         outState.putBoolean("saved_checks_open", showSavedChecks)
-        outState.putBoolean("image_grid", pendingLayers.grid)
-        outState.putBoolean("image_rssi", pendingLayers.rssi)
-        outState.putBoolean("image_coords", pendingLayers.coordinates)
-        outState.putStringArrayList("image_statuses", ArrayList(pendingLayers.statuses.map { it.name }))
-        session?.let { outState.putLong("session", it) }
+        survey.session?.let { outState.putLong("session", it) }
     }
 
-    private fun hasPrecise() = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
-        PackageManager.PERMISSION_GRANTED
+    private fun hasPrecise() = hasPreciseLocation(this)
+
+    private fun showStatus(message: Int) {
+        if (survey.busy) return
+        survey.clearStatus()
+        status = message
+    }
 
     private fun askForLocation() {
         locationPrefs.edit().putBoolean("requested", true).apply()
@@ -240,32 +223,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun log(result: Result, rssiDbm: Int?, longRange: Boolean) {
-        if (busy || !ready) return
+        if (survey.busy || !survey.ready) return
         options = false
-        busy = true
-        val at = System.currentTimeMillis()
-        val current = session ?: at.also { session = it }
-        val tap = SystemClock.elapsedRealtime()
-        status = if (hasPrecise()) R.string.gps_wait else R.string.saving_without_pin
-        lifecycleScope.launch {
-            try {
-                val captured = try {
-                    if (hasPrecise()) findFix(tap) else null
-                } catch (_: SecurityException) { null } catch (_: IllegalArgumentException) { null }
-                val saved = withContext(Dispatchers.IO) {
-                    runCatching {
-                        store.save(Check(0, current, result, at, captured, rssiDbm, longRange))
-                        store.load()
-                    }
-                }
-                saved.onSuccess {
-                    checks = it
-                    acknowledgeSavedCheck()
-                    statusResult = result
-                    status = if (captured != null) R.string.pinned else R.string.no_fix_saved
-                }.onFailure { status = R.string.save_error }
-            } finally { busy = false }
-        }
+        recenterJob?.cancel()
+        mapCenter = null
+        status = 0
+        survey.log(result, rssiDbm, longRange)
     }
 
     private fun acknowledgeSavedCheck() {
@@ -275,37 +238,33 @@ class MainActivity : AppCompatActivity() {
         window.decorView.performHapticFeedback(feedback)
     }
 
-    private suspend fun findFix(tap: Long): GpsFix? = withTimeoutOrNull(10_000L) {
-        val manager = getSystemService(LocationManager::class.java)
-        if (!manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) return@withTimeoutOrNull null
-        suspendCancellableCoroutine { c ->
-            val cancel = CancellationSignal()
-            c.invokeOnCancellation { cancel.cancel() }
+    private fun openImagePreview() {
+        if (imageLoading || survey.pendingImage != null) return
+        imageLoading = true
+        lifecycleScope.launch {
             try {
-                LocationManagerCompat.getCurrentLocation(manager, LocationManager.GPS_PROVIDER, cancel, mainExecutorCompat) { location ->
-                    if (c.isActive) c.resume(location?.toFix()?.takeIf { usableFix(it, tap, SystemClock.elapsedRealtime()) })
-                }
-            } catch (_: SecurityException) {
-                if (c.isActive) c.resume(null)
+                val loaded = withContext(Dispatchers.IO) { runCatching { survey.store.load() } }
+                loaded.onSuccess { imageRows = it }.onFailure { showStatus(R.string.image_error) }
+            } finally {
+                imageLoading = false
             }
         }
     }
 
-    private val mainExecutorCompat get() = ContextCompat.getMainExecutor(this)
-    private fun Location.toFix() = GpsFix(latitude, longitude, if (hasAccuracy()) accuracy else -1f, elapsedRealtimeNanos / 1_000_000)
-
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable private fun SurveyScreen() {
         var menu by remember { mutableStateOf(false) }
-        val rows = checks
+        val busy = survey.busy
+        val ready = survey.ready
+        val rows = survey.history
         BackHandler(enabled = BuildConfig.HAS_MAPS_KEY && showSavedChecks) { showSavedChecks = false }
-        val liveRows = session?.let { id -> checks.count { it.surveyId == id } }
+        val liveRows = survey.session?.let { survey.sessionCount }
         Scaffold(
             topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }, actions = {
                 if (BuildConfig.HAS_MAPS_KEY) {
                     IconButton(onClick = { showSavedChecks = !showSavedChecks }, enabled = !busy) {
                         Icon(
-                            if (showSavedChecks) Icons.Default.MyLocation else Icons.Default.List,
+                            if (showSavedChecks) Icons.Default.MyLocation else Icons.AutoMirrored.Filled.List,
                             stringResource(if (showSavedChecks) R.string.return_to_map else R.string.saved_checks),
                         )
                     }
@@ -314,12 +273,12 @@ class MainActivity : AppCompatActivity() {
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.enable_location)) }, enabled = !mapPermission || !systemLocation, onClick = { menu = false; showLocationIntro = true })
                     DropdownMenuItem(text = { Text(stringResource(R.string.settings)) }, leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { menu = false; settings = true })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.end_survey)) }, enabled = session != null, onClick = {
-                        menu = false; session = null; status = R.string.survey_ended
+                    DropdownMenuItem(text = { Text(stringResource(R.string.end_survey)) }, enabled = ready && survey.session != null, onClick = {
+                        menu = false; status = 0; survey.endSurvey()
                     })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.image_export)) }, enabled = checks.any { it.fix != null },
-                        onClick = { menu = false; imageSheet = true })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.export_csv)) }, enabled = checks.isNotEmpty(), onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.image_export)) }, enabled = survey.pins.isNotEmpty() && !imageLoading,
+                        onClick = { menu = false; openImagePreview() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.export_csv)) }, enabled = rows.isNotEmpty(), onClick = {
                         menu = false; export.launch("SignalMap-checks.csv")
                     })
                 }
@@ -327,16 +286,21 @@ class MainActivity : AppCompatActivity() {
         ) { insets ->
             Column(Modifier.fillMaxSize().padding(insets)) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    if (BuildConfig.HAS_MAPS_KEY && !showSavedChecks) PinsMap(rows)
+                    if (BuildConfig.HAS_MAPS_KEY && !showSavedChecks) PinsMap(survey.pins, survey.unpinned)
                     else PointList(rows, missingMap = !BuildConfig.HAS_MAPS_KEY)
                 }
                 Surface(tonalElevation = 4.dp, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         run {
+                            val notice = survey.status
                             val line = when {
-                                status == R.string.pinned || status == R.string.no_fix_saved ->
-                                    stringResource(status, stringResource(requireNotNull(statusResult).label))
+                                busy && notice != null -> stringResource(notice.message)
+                                locating -> stringResource(R.string.gps_wait)
+                                !ready && notice != null -> stringResource(notice.message)
+                                imageLoading -> stringResource(R.string.loading)
                                 status != 0 -> stringResource(status)
+                                notice?.result != null -> stringResource(notice.message, stringResource(notice.result.label))
+                                notice != null -> stringResource(notice.message)
                                 !ready -> stringResource(R.string.loading)
                                 liveRows != null -> pluralStringResource(R.plurals.survey_checks, liveRows, liveRows)
                                 else -> stringResource(R.string.instruction)
@@ -355,11 +319,14 @@ class MainActivity : AppCompatActivity() {
         }
         if (showLocationIntro) LocationIntro()
         if (options) CheckSheet()
-        if (imageSheet) ImageExportSheet(checks, { imageSheet = false }) { layers ->
-            pendingLayers = layers
-            imageRows = checks.toList()
-            imageSheet = false
-            exportImage.launch("SignalMap-survey.png")
+        imageRows?.let { rowsForImage ->
+            ImageExportSheet(rowsForImage, { imageRows = null }) { bitmap ->
+                if (survey.pendingImage == null) {
+                    survey.pendingImage = bitmap
+                    imageRows = null
+                    exportImage.launch("SignalMap-survey.png")
+                }
+            }
         }
     }
 
@@ -448,7 +415,7 @@ class MainActivity : AppCompatActivity() {
                 if (missingMap) Text(stringResource(R.string.map_free), style = MaterialTheme.typography.bodyMedium)
                 if (rows.isEmpty()) Text(stringResource(R.string.no_checks), Modifier.padding(top = 12.dp))
             }
-            items(rows.asReversed(), key = { it.id }) { check ->
+            items(rows, key = { it.id }) { check ->
                 ElevatedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -463,12 +430,19 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
+            if (survey.hasOlder) item {
+                if (survey.historyError) {
+                    TextButton(onClick = survey::loadOlder) { Text(stringResource(R.string.retry_history)) }
+                } else {
+                    LaunchedEffect(rows.lastOrNull()?.id) { survey.loadOlder() }
+                    Text(stringResource(R.string.loading))
+                }
+            }
         }
     }
 
-    @Composable private fun PinsMap(rows: List<Check>) {
-        val pinned = rows.filter { it.fix != null }
-        val lastPin = pinned.lastOrNull()
+    @Composable private fun PinsMap(pinned: List<Check>, unpinned: Int) {
+        val lastPin = pinned.firstOrNull()
         val camera = rememberCameraPositionState {
             position = lastPin?.fix?.let { CameraPosition.fromLatLngZoom(LatLng(it.latitude, it.longitude), 15f) }
                 ?: CameraPosition.fromLatLngZoom(LatLng(0.0, 0.0), 1f)
@@ -522,12 +496,19 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        val unpinned = rows.count { it.fix == null }
-        if (unpinned > 0 && !(loadingTimedOut && !mapLoaded)) {
+        if ((unpinned > 0 || survey.hasOlderPins) && !(loadingTimedOut && !mapLoaded)) {
             Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.TopStart) {
                 Surface(shape = RoundedCornerShape(16.dp), shadowElevation = 2.dp) {
-                    Text(pluralStringResource(R.plurals.unpinned_checks, unpinned, unpinned),
-                        Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall)
+                    Column(Modifier.padding(10.dp)) {
+                        if (survey.hasOlderPins) Text(
+                            stringResource(R.string.map_recent_pins, pinned.size),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        if (unpinned > 0) Text(
+                            pluralStringResource(R.plurals.unpinned_checks, unpinned, unpinned),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                 }
             }
         }

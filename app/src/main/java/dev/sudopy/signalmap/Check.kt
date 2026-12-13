@@ -1,6 +1,8 @@
 package dev.sudopy.signalmap
 
 import java.time.Instant
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.firstOrNull
 
 enum class Result(val label: Int) { GOOD(R.string.good), WEAK(R.string.weak), NO_CONTACT(R.string.no_contact) }
 
@@ -13,7 +15,10 @@ internal fun usableFix(fix: GpsFix, tapMs: Long, nowMs: Long): Boolean =
         fix.accuracyM > 0f && fix.accuracyM <= 30f &&
         fix.elapsedMs in (tapMs - 5_000)..minOf(nowMs, tapMs + 10_000)
 
-internal fun writeCsv(checks: List<Check>, out: Appendable) {
+internal suspend fun Flow<GpsFix>.firstUsableFix(tap: Long, now: () -> Long): GpsFix? =
+    firstOrNull { usableFix(it, tap, now()) }
+
+internal fun writeCsvRows(checks: Sequence<Check>, out: Appendable) {
     out.appendLine("survey_id,checked_at_utc,result,latitude,longitude,accuracy_m,gps_status,range_mode,rssi_dbm")
     checks.forEach { check ->
         val fix = check.fix

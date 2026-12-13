@@ -19,6 +19,8 @@
     <string name="csv_saved">קובץ ה-CSV נשמר.</string>
     <string name="csv_error">לא הצלחנו לשמור את קובץ ה-CSV.</string>
     <string name="open_error">לא הצלחנו לפתוח את הבדיקות השמורות. כדאי לפתוח מחדש את האפליקציה.</string>
+    <string name="retry_history">לנסות שוב לטעון בדיקות ישנות יותר</string>
+    <string name="map_recent_pins">מוצגים %1$d הסמנים האחרונים</string>
     <string name="gps_wait">מאתרים את המיקום שלך…</string>
     <string name="saving_without_pin">שומרים את הבדיקה בלי סיכה…</string>
     <string name="pinned">נוספה סיכה: %1$s</string>

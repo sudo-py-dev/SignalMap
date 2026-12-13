@@ -22,6 +22,8 @@
     <string name="csv_saved">CSV saved.</string>
     <string name="csv_error">Couldn’t save the CSV.</string>
     <string name="open_error">Couldn’t open saved checks. Reopen the app to try again.</string>
+    <string name="retry_history">Retry loading older checks</string>
+    <string name="map_recent_pins">Showing the latest %1$d pins</string>
     <string name="gps_wait">Getting your GPS location…</string>
     <string name="saving_without_pin">Saving check without a GPS pin…</string>
     <string name="pinned">Pinned: %1$s</string>

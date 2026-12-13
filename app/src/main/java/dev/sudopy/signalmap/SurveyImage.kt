@@ -20,6 +20,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.cos
 
 internal data class ImageLayers(val grid: Boolean = true, val rssi: Boolean = false, val coordinates: Boolean = false, val statuses: Set<Result> = Result.entries.toSet())
@@ -94,13 +96,15 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun ImageExportSheet(rows: List<Check>, onDismiss: () -> Unit, onExport: (ImageLayers) -> Unit) {
+@Composable internal fun ImageExportSheet(rows: List<Check>, onDismiss: () -> Unit, onExport: (Bitmap) -> Unit) {
     val context = LocalContext.current
     var layers by remember { mutableStateOf(ImageLayers()) }
-    var preview by remember { mutableStateOf<Bitmap?>(null) }
+    var rendered by remember(rows, context) { mutableStateOf<Pair<ImageLayers, Bitmap>?>(null) }
+    val requestedLayers = layers
+    val preview = rendered?.takeIf { it.first == requestedLayers }?.second
     LaunchedEffect(rows, layers, context) {
-        preview = null
-        preview = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { renderSurveyImage(context, rows, layers) }
+        val bitmap = withContext(Dispatchers.Default) { renderSurveyImage(context, rows, requestedLayers) }
+        rendered = requestedLayers to bitmap
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -117,7 +121,7 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
             LayerToggle(R.string.image_rssi, layers.rssi) { layers = layers.copy(rssi = it) }
             LayerToggle(R.string.image_coordinate_layer, layers.coordinates) { layers = layers.copy(coordinates = it) }
             Text(stringResource(R.string.image_privacy), style = MaterialTheme.typography.bodySmall)
-            Button(onClick = { onExport(layers) }, enabled = preview != null && rows.any { it.fix != null && it.result in layers.statuses }, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { preview?.let(onExport) }, enabled = preview != null && rows.any { it.fix != null && it.result in layers.statuses }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.image_save))
             }
         }
