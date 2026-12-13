@@ -2,7 +2,12 @@ package dev.sudopy.signalmap
 
 import android.os.SystemClock
 import android.view.ViewGroup
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
@@ -11,12 +16,16 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.dp
 import androidx.core.view.descendants
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import java.util.UUID
@@ -25,6 +34,53 @@ import kotlin.math.abs
 
 class DrivingMapTest {
     @get:Rule val rule = createComposeRule()
+
+    @Test
+    fun ordinaryRecenterTapMovesRealCameraBackToVisibleFix() {
+        val fix = GpsFix(32.79396, 35.53152, 8f, SystemClock.elapsedRealtime())
+        val following = mutableStateOf(false)
+        val request = mutableStateOf(0)
+        val map = AtomicReference<MapLibreMap>()
+        val confirmed = AtomicReference<Int>()
+        lateinit var root: ViewGroup
+        rule.setContent {
+            root = LocalView.current.rootView as ViewGroup
+            SignalMapTheme(false) {
+                Box(Modifier.fillMaxSize()) {
+                    OfflineFieldMap(
+                        null, MapLayer.STREET, emptyList(), null, fix, fix, following.value, request.value,
+                        onPan = { following.value = false }, onPick = { _, _ -> error("Recenter tapped the map") }, onLoaded = {},
+                        modifier = Modifier.fillMaxSize(), onSavedPoint = {}, onClearPick = {},
+                        onRecentered = { confirmed.set(it) },
+                    )
+                    Box(Modifier.align(Alignment.BottomEnd).padding(20.dp)) {
+                        RecenterMapButton(onTap = {
+                            following.value = true
+                            request.value++
+                        })
+                    }
+                }
+            }
+        }
+        rule.waitUntil(15_000) { rule.onAllNodes(hasTestTag("map-tiles-ready")).fetchSemanticsNodes().isNotEmpty() }
+        rule.runOnIdle { root.descendants.filterIsInstance<MapView>().first().getMapAsync { map.set(it) } }
+        rule.waitUntil(5_000) { map.get() != null }
+        rule.runOnIdle {
+            map.get().moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(fix.latitude, fix.longitude), 4.0))
+        }
+        fun cameraLongitude() = requireNotNull(map.get().cameraPosition.target).longitude
+        rule.onNodeWithTag("map-tiles-ready").performTouchInput {
+            swipe(start = center, end = center.copy(x = center.x - width / 4f), durationMillis = 800)
+        }
+        rule.waitUntil(5_000) { rule.runOnUiThread { abs(cameraLongitude() - fix.longitude) > 0.01 } }
+        rule.onNodeWithTag("follow-me").performTouchInput { click(center) }
+        rule.waitUntil(5_000) {
+            rule.runOnUiThread {
+                val actual = requireNotNull(map.get().cameraPosition.target)
+                abs(actual.latitude - fix.latitude) < 0.00001 && abs(actual.longitude - fix.longitude) < 0.00001 && confirmed.get() == 1
+            }
+        }
+    }
 
     @Test
     fun followsSyntheticTurnAndConfirmsOnlyTheTappedFixture() {

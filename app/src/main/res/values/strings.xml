@@ -142,5 +142,7 @@
     <string name="osm_region_downloading">Downloading…</string>
     <string name="osm_region_active">In use</string>
     <string name="osm_location_outside_region">Outside this offline region. Showing your location on the world map.</string>
+    <string name="osm_location_still_waiting">Still waiting for a GPS fix. Try an open area.</string>
+    <string name="osm_location_camera_unavailable">GPS found your location, but the map has not centered. Try Recenter again.</string>
     <string name="osm_location_centering">Centering on your location…</string>
 </resources>

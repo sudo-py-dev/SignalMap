@@ -146,5 +146,7 @@
     <string name="osm_region_downloading">جارٍ التنزيل…</string>
     <string name="osm_region_active">قيد الاستخدام</string>
     <string name="osm_location_outside_region">موقعك خارج المنطقة غير المتصلة. نعرض موقعك على خريطة العالم.</string>
+    <string name="osm_location_still_waiting">لا يزال التطبيق ينتظر إشارة تحديد الموقع. جرّب مكانًا مفتوحًا.</string>
+    <string name="osm_location_camera_unavailable">تم تحديد موقعك، لكن الخريطة لم تتمركز عليه. حاول مرة أخرى.</string>
     <string name="osm_location_centering">جارٍ توسيط الخريطة على موقعك…</string>
 </resources>
