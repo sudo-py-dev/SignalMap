@@ -24,7 +24,8 @@ internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, laye
     val south = located.minOf { it.second.latitude }
     val east = located.maxOf { it.second.longitude }
     val west = located.minOf { it.second.longitude }
-    val pad = maxOf(north - south, east - west, 0.001) * 0.08
+    val pad = maxOf(maxOf(north - south, east - west) * 0.15, 0.002)
+    val names = MapNames.load(context)
     val box = LatLngBounds.from(north + pad, east + pad, south - pad, west - pad)
     return withTimeoutOrNull(10_000) {
         suspendCancellableCoroutine { continuation ->
@@ -40,7 +41,9 @@ internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, laye
             snapshotter.start({ snapshot ->
                 if (continuation.isActive) {
                     val points = located.associate { (id, point) -> id to snapshot.pixelForLatLng(point) }
-                    continuation.resume(SurveyBasemap(snapshot.bitmap, points))
+                    val bitmap = snapshot.bitmap.copy(Bitmap.Config.ARGB_8888, true)
+                    android.graphics.Canvas(bitmap).drawMapNames(names, box, layer == MapLayer.DARK, 1.8f, points.values, snapshot::pixelForLatLng)
+                    continuation.resume(SurveyBasemap(bitmap, points))
                 }
             }, { if (continuation.isActive) continuation.resume(null) })
         }

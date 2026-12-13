@@ -56,13 +56,15 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     val bitmap = Bitmap.createBitmap(1080, 1200, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    canvas.drawColor(Color.rgb(248, 251, 255))
+    canvas.drawColor(Color.WHITE)
     val rtl = context.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
     fun text(value: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean = false, right: Boolean = rtl) {
         paint.color = color
         paint.textSize = size
         paint.textAlign = if (right) Paint.Align.RIGHT else Paint.Align.LEFT
         paint.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        val available = if (right) x - 32f else 1048f - x
+        if (paint.measureText(value) > available) paint.textSize *= available / paint.measureText(value)
         canvas.drawText(value, x, y, paint)
     }
     val ink = Color.rgb(23, 37, 52)
@@ -72,11 +74,17 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     text(context.getString(R.string.image_disclaimer), start, 152f, 25f, soft)
     paint.color = Color.rgb(232, 240, 250)
     canvas.drawRoundRect(70f, 195f, 1010f, 990f, 28f, 28f, paint)
+    canvas.save()
+    canvas.clipPath(
+        android.graphics.Path().apply {
+            addRoundRect(70f, 195f, 1010f, 990f, 28f, 28f, android.graphics.Path.Direction.CW)
+        },
+    )
     basemap?.let {
         canvas.drawBitmap(it.bitmap, null, android.graphics.Rect(70, 195, 1010, 990), null)
     }
     if (layers.grid) {
-        paint.color = Color.rgb(203, 219, 237)
+        paint.color = Color.argb(125, 151, 174, 195)
         paint.strokeWidth = 2f
         for (line in 0..8) {
             val x = 110f + line * 107.5f
@@ -85,41 +93,58 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
             canvas.drawLine(110f, y, 970f, y, paint)
         }
     }
+    fun marker(result: Result, x: Float, y: Float, radius: Float) {
+        paint.color = Color.WHITE
+        canvas.drawCircle(x, y, radius + 4f, paint)
+        paint.color = result.style.ink.toArgb()
+        canvas.drawCircle(x, y, radius, paint)
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = radius * 1.35f
+        paint.typeface = Typeface.DEFAULT_BOLD
+        paint.color = Color.WHITE
+        canvas.drawText(result.style.glyph, x, y - (paint.ascent() + paint.descent()) / 2, paint)
+    }
+    fun annotation(value: String, x: Float, y: Float) {
+        paint.textSize = 20f
+        paint.typeface = Typeface.DEFAULT_BOLD
+        val width = paint.measureText(value) + 22f
+        val left = (if (x > 540f) x - width - 30f else x + 30f).coerceIn(80f, 1000f - width)
+        val center = y.coerceIn(220f, 963f)
+        paint.color = Color.argb(242, 255, 255, 255)
+        canvas.drawRoundRect(left, center - 17f, left + width, center + 17f, 10f, 10f, paint)
+        text(value, left + 11f, center + 7f, 20f, ink, true, false)
+    }
     val plotted = projectChecks(rows.filter { it.result in layers.statuses })
     plotted.forEach { point ->
         val mapped = basemap?.points?.get(point.check.id)
         val x = mapped?.x?.plus(70f) ?: (180f + point.x * 720f)
         val y = mapped?.y?.plus(195f) ?: (270f + point.y * 650f)
-        val style = point.check.result.style
-        paint.color = Color.WHITE
-        canvas.drawCircle(x, y, 22f, paint)
-        paint.color = style.ink.toArgb()
-        canvas.drawCircle(x, y, 18f, paint)
-        text(style.glyph, x - 8f, y + 8f, 22f, Color.WHITE, true, false)
-        if (layers.rssi) point.check.rssiDbm?.let { text(context.getString(R.string.rssi_value, it), if (x > 700f) x - 28f else x + 28f, y + 6f, 20f, ink, right = x > 700f) }
+        marker(point.check.result, x, y, 19f)
+        val signal = point.check.rssiDbm.takeIf { layers.rssi }
+        signal?.let { annotation(context.getString(R.string.rssi_value, it), x, y) }
         if (layers.coordinates) {
             point.check.fix?.let {
-                text(
+                annotation(
                     context.getString(R.string.image_coordinates, it.latitude, it.longitude),
                     x,
-                    y + 45f,
-                    18f,
-                    ink,
-                    right = x > 700f,
+                    if (signal == null) {
+                        y
+                    } else if (y > 900f) {
+                        y - 40f
+                    } else {
+                        y + 40f
+                    },
                 )
             }
         }
     }
-    text(
-        Result.entries.filter { it in layers.statuses }.joinToString("   •   ") { result ->
-            "${result.style.glyph} ${context.getString(result.label)}"
-        },
-        start,
-        1070f,
-        29f,
-        ink,
-        true,
-    )
+    canvas.restore()
+    val direction = if (rtl) -1 else 1
+    Result.entries.filter { it in layers.statuses }.forEachIndexed { index, result ->
+        val x = start + direction * (18f + index * 308f)
+        marker(result, x, 1057f, 18f)
+        text(context.getString(result.label), x + direction * 34f, 1067f, 29f, ink, true)
+    }
     text(context.getString(R.string.image_counts, plotted.size, rows.count { it.result in layers.statuses && it.fix == null }), start, 1128f, 25f, soft)
     if (basemap != null) {
         // Leave the whole map unobstructed and print the license URL on the export itself.
@@ -139,18 +164,22 @@ internal fun ImageExportSheet(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
-    var layers by remember { mutableStateOf(ImageLayers()) }
+    var layers by remember { mutableStateOf(ImageLayers(grid = archive == null)) }
     var mapOption by remember { mutableStateOf(archive != null) }
     var requestedMapFailed by remember { mutableStateOf(false) }
     var rendered by remember(rows, context, archive, mapLayer, mapOption) { mutableStateOf<Pair<ImageLayers, Bitmap>?>(null) }
     val requestedLayers = layers
     val preview = rendered?.takeIf { it.first == requestedLayers }?.second
+    var background by remember(rows, layers.statuses, context, archive, mapLayer, mapOption) {
+        mutableStateOf<SurveyBasemap?>(null)
+    }
     LaunchedEffect(rows, layers, context, archive, mapLayer, mapOption) {
-        val map = if (mapOption && archive != null) {
+        val map = background ?: if (mapOption && archive != null) {
             snapshotSurveyBasemap(context, archive, mapLayer, rows.filter { it.result in requestedLayers.statuses })
         } else {
             null
         }
+        background = map
         requestedMapFailed = mapOption && map == null
         val bitmap = withContext(Dispatchers.Default) { renderSurveyImage(context, rows, requestedLayers, map) }
         rendered = requestedLayers to bitmap

@@ -8,15 +8,53 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
 class MapsIntegrationTest {
+    @Test
+    fun downloadsAndVerifiesCoastPack() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("signalMapDownloadQa") == "true")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assumeTrue(context.packageName.endsWith(".glassqa"))
+        val region = PublishedMapRegions.single { it.id == "israel-coast" }
+        val directory = context.filesDir.resolve("offline-maps")
+        assumeTrue(region.installedFile(directory) == null)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            rule.waitUntil(10000) {
+                rule.onAllNodes(hasTestTag("offline-maps")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
+            rule.onNodeWithTag("offline-maps").performClick()
+            rule.onNodeWithTag("region-action-israel-coast").performScrollTo().performClick()
+            rule.waitUntil(90000) { region.installedFile(directory) != null }
+        }
+    }
+
+    @Test
+    fun rendersLabeledSurvey() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("signalMapVerifyOfflineMap") == "true")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val archive = requireNotNull(PublishedMapRegions.first().installedFile(context.filesDir.resolve("offline-maps")))
+        val checks = Result.entries.mapIndexed { index, result ->
+            Check(index.toLong(), 1, result, 0, mapPoint(32.810 + index * 0.0015, 34.993 + index * 0.002))
+        }
+        val map = runBlocking(Dispatchers.Main) { snapshotSurveyBasemap(context, archive, MapLayer.STREET, checks) }
+        requireNotNull(map)
+        assertTrue(map.points.size == 3)
+        val image = renderSurveyImage(context, checks, ImageLayers(grid = false), map)
+        context.cacheDir.resolve("qa-survey.png").outputStream().use {
+            assertTrue(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+        }
+    }
+
     @get:Rule
     val rule = createEmptyComposeRule()
 

@@ -2,6 +2,7 @@ package dev.sudopy.signalmap
 
 import android.content.Context
 import android.os.SystemClock
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -10,6 +11,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -90,6 +93,10 @@ internal fun OfflineFieldMap(
         MapView(context)
     }
     var map by remember(view) { mutableStateOf<MapLibreMap?>(null) }
+    var moving by remember(view) { mutableStateOf(false) }
+    val names by produceState(emptyList<MapName>(), archive, context) {
+        value = if (archive == null) emptyList() else MapNames.load(context)
+    }
     var tilesReady by remember(view, archive, layer) { mutableStateOf(false) }
     var styleReady by remember(view, archive, layer) { mutableStateOf(false) }
     DisposableEffect(view, lifecycle) {
@@ -106,8 +113,10 @@ internal fun OfflineFieldMap(
             instance.uiSettings.isLogoEnabled = false
             instance.uiSettings.isAttributionEnabled = false
             instance.addOnCameraMoveStartedListener { reason ->
+                moving = true
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) latestPan()
             }
+            instance.addOnCameraIdleListener { moving = false }
             instance.addOnMapClickListener { point ->
                 latestPick(point.latitude, point.longitude)
                 true
@@ -176,6 +185,18 @@ internal fun OfflineFieldMap(
     }
     Box(modifier) {
         AndroidView(factory = { view }, modifier = Modifier.fillMaxSize().testTag(if (tilesReady) "map-tiles-ready" else "map-tiles-loading"))
+        val instance = map
+        if (instance != null && tilesReady && !moving && names.isNotEmpty()) {
+            Canvas(Modifier.fillMaxSize()) {
+                val projection = instance.projection
+                val pins = (pinned.mapNotNull { it.fix } + listOfNotNull(picked, live)).map {
+                    projection.toScreenLocation(LatLng(it.latitude, it.longitude))
+                }
+                drawIntoCanvas {
+                    it.nativeCanvas.drawMapNames(names, projection.visibleRegion.latLngBounds, layer == MapLayer.DARK, density, pins, projection::toScreenLocation)
+                }
+            }
+        }
         LiveMapAttribution(Modifier.align(Alignment.BottomStart).padding(start = Dimens.spaceS, bottom = Dimens.spaceXs))
     }
 }
