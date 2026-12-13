@@ -1,9 +1,6 @@
 package dev.sudopy.signalmap
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
 import android.os.SystemClock
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
@@ -23,14 +20,20 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 import org.maplibre.android.MapLibre
-import org.maplibre.android.annotations.IconFactory
-import org.maplibre.android.annotations.Marker
-import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.PropertyFactory.circleColor
+import org.maplibre.android.style.layers.PropertyFactory.circleRadius
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.Point
 import java.io.File
 
 internal const val OSM_CREDIT = "© OpenStreetMap contributors · openstreetmap.org/copyright"
@@ -83,22 +86,6 @@ internal fun OfflineFieldMap(
     var map by remember(view) { mutableStateOf<MapLibreMap?>(null) }
     var tilesReady by remember(view, archive, layer) { mutableStateOf(false) }
     var styleReady by remember(view, archive, layer) { mutableStateOf(false) }
-    var savedMarkers by remember(view) { mutableStateOf(emptyList<Marker>()) }
-    var liveMarker by remember(view) { mutableStateOf<Marker?>(null) }
-    var pickedMarker by remember(view) { mutableStateOf<Marker?>(null) }
-    val icons = remember(view) {
-        IconFactory.getInstance(context).let { factory ->
-            (Result.entries.map { it.style.ink.toArgb() } + listOf(0xFF246BCE.toInt(), 0xFF234E91.toInt())).associateWith { color ->
-                val bitmap = Bitmap.createBitmap(34, 34, Bitmap.Config.ARGB_8888)
-                val canvas = Canvas(bitmap)
-                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = android.graphics.Color.WHITE }
-                canvas.drawCircle(17f, 17f, 15f, paint)
-                paint.color = color
-                canvas.drawCircle(17f, 17f, 11f, paint)
-                factory.fromBitmap(bitmap)
-            }
-        }
-    }
     DisposableEffect(view, lifecycle) {
         var alive = true
         view.onCreate(null)
@@ -156,36 +143,16 @@ internal fun OfflineFieldMap(
         if (!tilesReady) latestLoaded(false)
     }
     LaunchedEffect(map, styleReady, pinned) {
-        val instance = map?.takeIf { styleReady } ?: return@LaunchedEffect
-        savedMarkers.forEach { instance.removeAnnotation(it) }
-        savedMarkers = pinned.mapNotNull { check ->
-            check.fix?.let { fix ->
-                instance.addMarker(
-                    MarkerOptions().position(LatLng(fix.latitude, fix.longitude))
-                        .title(context.getString(check.result.label)).icon(icons.getValue(check.result.style.ink.toArgb())),
-                )
-            }
+        val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
+        Result.entries.forEach { result ->
+            val id = "checks-${result.name.lowercase()}"
+            style.setPointLayer(id, result.style.ink.toArgb(), 7f, pinned.filter { it.result == result }.mapNotNull { it.fix })
         }
     }
-    LaunchedEffect(map, styleReady, picked) {
-        val instance = map?.takeIf { styleReady } ?: return@LaunchedEffect
-        pickedMarker?.let { instance.removeAnnotation(it) }
-        pickedMarker = picked?.let {
-            instance.addMarker(
-                MarkerOptions().position(LatLng(it.latitude, it.longitude))
-                    .title(context.getString(R.string.map_point_picked)).icon(icons.getValue(0xFF234E91.toInt())),
-            )
-        }
-    }
-    LaunchedEffect(map, styleReady, live) {
-        val instance = map?.takeIf { styleReady } ?: return@LaunchedEffect
-        liveMarker?.let { instance.removeAnnotation(it) }
-        liveMarker = live?.let {
-            instance.addMarker(
-                MarkerOptions().position(LatLng(it.latitude, it.longitude))
-                    .title(context.getString(R.string.map_recenter)).icon(icons.getValue(0xFF246BCE.toInt())),
-            )
-        }
+    LaunchedEffect(map, styleReady, picked, live) {
+        val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
+        style.setPointLayer("picked-point", 0xFF234E91.toInt(), 8f, listOfNotNull(picked))
+        style.setPointLayer("live-position", 0xFF246BCE.toInt(), 6f, listOfNotNull(live))
     }
     var previousTarget by remember(view, following, archive) { mutableStateOf<GpsFix?>(null) }
     LaunchedEffect(map, tilesReady, following, cameraHint) {
@@ -204,4 +171,15 @@ internal fun OfflineFieldMap(
             Text(OSM_CREDIT)
         }
     }
+}
+
+private fun Style.setPointLayer(id: String, color: Int, radius: Float, locations: List<GpsFix>) {
+    val data = FeatureCollection.fromFeatures(locations.map { fix -> Feature.fromGeometry(Point.fromLngLat(fix.longitude, fix.latitude)) })
+    val existing = getSourceAs<GeoJsonSource>(id)
+    if (existing != null) {
+        existing.setGeoJson(data)
+        return
+    }
+    addSource(GeoJsonSource(id, data))
+    addLayer(CircleLayer(id, id).withProperties(circleColor(color), circleRadius(radius), circleStrokeColor(0xFFFFFFFF.toInt()), circleStrokeWidth(2f)))
 }
