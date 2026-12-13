@@ -13,3 +13,4 @@ Use a map-free build and, separately, an authorized keyed build. Do not claim th
 - Use a 320 dp-wide device or emulator at Android large text (200%) in Hebrew and English. Verify the explanation scrolls as needed, both stacked actions remain reachable, and labels wrap without clipping.
 
 - On a keyed build, open saved checks from the map toolbar, rotate, then use Back to return to the map. With unpinned checks and unavailable tiles, verify a single unobstructed fallback card.
+- Confirm one short haptic after a check is saved, including a check without a GPS pin. Confirm no feedback when opening the form, cancelling, or if saving fails; turn off system touch feedback and confirm it stays off. Test on a recent device and Android 8–10.

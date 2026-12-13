@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import android.view.HapticFeedbackConstants
+import android.os.Build
 import android.location.Location
 import android.location.LocationManager
 import android.os.Bundle
@@ -258,11 +260,19 @@ class MainActivity : AppCompatActivity() {
                 }
                 saved.onSuccess {
                     checks = it
+                    acknowledgeSavedCheck()
                     statusResult = result
                     status = if (captured != null) R.string.pinned else R.string.no_fix_saved
                 }.onFailure { status = R.string.save_error }
             } finally { busy = false }
         }
+    }
+
+    private fun acknowledgeSavedCheck() {
+        if (!mapForeground) return
+        val feedback = if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM
+            else HapticFeedbackConstants.VIRTUAL_KEY
+        window.decorView.performHapticFeedback(feedback)
     }
 
     private suspend fun findFix(tap: Long): GpsFix? = withTimeoutOrNull(10_000L) {
