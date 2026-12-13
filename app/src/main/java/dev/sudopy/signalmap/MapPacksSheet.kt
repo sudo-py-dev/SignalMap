@@ -44,7 +44,7 @@ internal fun MapPacksSheet(
                                 val ready = if (installed != null) stringResource(R.string.osm_pack_ready) else "$mib MiB"
                                 Text(ready, style = MaterialTheme.typography.bodySmall)
                             }
-                            FilledTonalButton(
+                            GlassAction(
                                 enabled = downloadingId == null && !isActive,
                                 onClick = { if (installed == null) onDownload(region) else onSelect(installed) },
                                 modifier = Modifier.heightIn(min = 48.dp).testTag("region-action-${region.id}"),

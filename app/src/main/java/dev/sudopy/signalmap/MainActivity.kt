@@ -996,7 +996,7 @@ internal fun OfflineMapsBar(
         Column {
             if (progress != null) DownloadProgress(progress)
             if (shortcutLabel != null) {
-                Button(
+                GlassAction(
                     onClick = onShortcut,
                     modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget).testTag("offline-map-shortcut"),
                 ) { Text(shortcutLabel) }

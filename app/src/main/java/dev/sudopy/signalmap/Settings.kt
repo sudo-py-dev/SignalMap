@@ -2,6 +2,8 @@ package dev.sudopy.signalmap
 
 import androidx.activity.compose.BackHandler
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -11,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.BrightnessAuto
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Language
@@ -108,17 +111,23 @@ internal fun SettingsScreen(
 internal fun ThemePicker(theme: ThemeChoice, onTheme: (ThemeChoice) -> Unit) {
     val view = LocalView.current
     val title = stringResource(R.string.theme_title)
-    Row(
-        Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = title }.height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
-    ) {
-        ThemeChoice.entries.forEach { choice ->
-            val selected = theme == choice
-            val colors = MaterialTheme.colorScheme
-            Box(Modifier.weight(1f)) {
-                GlassRowCard(selected = selected) {
+    GlassPanel(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = title }.height(IntrinsicSize.Min).padding(Dimens.spaceXs),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+        ) {
+            ThemeChoice.entries.forEach { choice ->
+                val selected = theme == choice
+                val colors = MaterialTheme.colorScheme
+                Box(Modifier.weight(1f)) {
+                    val selection = if (selected) {
+                        Modifier.background(colors.surface.copy(alpha = 0.85f), GlassPanelShape)
+                            .border(glassRim(), GlassPanelShape)
+                    } else {
+                        Modifier
+                    }
                     Column(
-                        Modifier.fillMaxSize().selectable(selected, role = Role.RadioButton) {
+                        Modifier.fillMaxSize().then(selection).selectable(selected, role = Role.RadioButton) {
                             view.signalHaptic()
                             onTheme(choice)
                         }.padding(horizontal = Dimens.spaceXs, vertical = Dimens.spaceL),
@@ -130,11 +139,10 @@ internal fun ThemePicker(theme: ThemeChoice, onTheme: (ThemeChoice) -> Unit) {
                             ThemeChoice.LIGHT -> Icons.Outlined.LightMode
                             ThemeChoice.DARK -> Icons.Outlined.DarkMode
                         }
-                        Surface(shape = GlassActionShape, color = if (selected) colors.primary else colors.surface) {
-                            Icon(icon, null, Modifier.padding(Dimens.spaceS))
-                        }
+                        Icon(icon, null, tint = if (selected) colors.tertiary else colors.onSurfaceVariant)
                         Text(stringResource(choice.label), style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
+                    if (selected) Icon(Icons.Outlined.CheckCircle, null, Modifier.align(Alignment.TopEnd).padding(Dimens.spaceS).size(Dimens.spaceL), tint = colors.tertiary)
                 }
             }
         }
