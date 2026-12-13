@@ -19,6 +19,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,6 +29,7 @@ import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MyLocation
@@ -128,6 +130,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         theme = ThemeChoice.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: ThemeChoice.SYSTEM
         settings = savedInstanceState?.getBoolean("settings") ?: false
+        showSavedChecks = savedInstanceState?.getBoolean("saved_checks_open") ?: false
         pendingLayers = ImageLayers(
             grid = savedInstanceState?.getBoolean("image_grid", true) ?: true,
             rssi = savedInstanceState?.getBoolean("image_rssi") ?: false,
@@ -218,6 +221,7 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("settings", settings)
+        outState.putBoolean("saved_checks_open", showSavedChecks)
         outState.putBoolean("image_grid", pendingLayers.grid)
         outState.putBoolean("image_rssi", pendingLayers.rssi)
         outState.putBoolean("image_coords", pendingLayers.coordinates)
@@ -284,16 +288,21 @@ class MainActivity : AppCompatActivity() {
     @Composable private fun SurveyScreen() {
         var menu by remember { mutableStateOf(false) }
         val rows = checks
+        BackHandler(enabled = BuildConfig.HAS_MAPS_KEY && showSavedChecks) { showSavedChecks = false }
         val liveRows = session?.let { id -> checks.count { it.surveyId == id } }
         Scaffold(
             topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }, actions = {
+                if (BuildConfig.HAS_MAPS_KEY) {
+                    IconButton(onClick = { showSavedChecks = !showSavedChecks }, enabled = !busy) {
+                        Icon(
+                            if (showSavedChecks) Icons.Default.MyLocation else Icons.Default.List,
+                            stringResource(if (showSavedChecks) R.string.return_to_map else R.string.saved_checks),
+                        )
+                    }
+                }
                 IconButton(onClick = { menu = true }, enabled = !busy) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.enable_location)) }, enabled = !mapPermission || !systemLocation, onClick = { menu = false; showLocationIntro = true })
-                    if (BuildConfig.HAS_MAPS_KEY) DropdownMenuItem(
-                        text = { Text(stringResource(if (showSavedChecks) R.string.return_to_map else R.string.saved_checks)) },
-                        onClick = { menu = false; showSavedChecks = !showSavedChecks },
-                    )
                     DropdownMenuItem(text = { Text(stringResource(R.string.settings)) }, leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { menu = false; settings = true })
                     DropdownMenuItem(text = { Text(stringResource(R.string.end_survey)) }, enabled = session != null, onClick = {
                         menu = false; session = null; status = R.string.survey_ended
@@ -504,7 +513,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         val unpinned = rows.count { it.fix == null }
-        if (unpinned > 0) {
+        if (unpinned > 0 && !(loadingTimedOut && !mapLoaded)) {
             Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.TopStart) {
                 Surface(shape = RoundedCornerShape(16.dp), shadowElevation = 2.dp) {
                     Text(pluralStringResource(R.plurals.unpinned_checks, unpinned, unpinned),
@@ -517,13 +526,7 @@ class MainActivity : AppCompatActivity() {
                 Icon(Icons.Default.MyLocation, stringResource(R.string.map_recenter))
             }
         }
-        if (rows.any { it.fix == null }) {
-            Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.TopStart) {
-                Surface(shape = RoundedCornerShape(16.dp), shadowElevation = 2.dp) {
-                    Text(pluralStringResource(R.plurals.unpinned_checks, rows.count { it.fix == null }, rows.count { it.fix == null }), Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
+
     }
 
     @Composable private fun isSystemOrSelectedDark() = when (theme) {
