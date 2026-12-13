@@ -1,12 +1,9 @@
 package dev.sudopy.signalmap
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.io.File
@@ -34,15 +31,6 @@ internal fun MapPacksSheet(
     onDismiss: () -> Unit,
     onInstall: (() -> File) -> Unit,
 ) {
-    val context = LocalContext.current
-    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            onInstall {
-                val source = checkNotNull(context.contentResolver.openInputStream(uri))
-                installOfflineMapPack(directory, NorthernIsraelPack, source)
-            }
-        }
-    }
     GlassSheet(onDismiss = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.osm_download_area), style = MaterialTheme.typography.titleLarge)
@@ -52,9 +40,6 @@ internal fun MapPacksSheet(
                 TextButton(enabled = !downloading, onClick = { onInstall { downloadOfflineMapPack(directory, entry) } }) {
                     Text(stringResource(R.string.osm_download_north))
                 }
-            }
-            TextButton(enabled = !downloading, onClick = { open.launch(arrayOf("application/octet-stream", "*/*")) }) {
-                Text(stringResource(R.string.osm_import_pack))
             }
             if (offlineReady) Text(stringResource(R.string.osm_pack_ready))
             if (downloading) {
