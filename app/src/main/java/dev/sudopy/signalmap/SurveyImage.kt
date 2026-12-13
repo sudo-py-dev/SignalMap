@@ -122,9 +122,8 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     )
     text(context.getString(R.string.image_counts, plotted.size, rows.count { it.result in layers.statuses && it.fix == null }), start, 1128f, 25f, soft)
     if (basemap != null) {
-        paint.color = Color.WHITE
-        canvas.drawRect(70f, 960f, 1010f, 990f, paint)
-        text(OSM_CREDIT, 80f, 982f, 21f, ink, right = false)
+        // Leave the whole map unobstructed and print the license URL on the export itself.
+        text(OSM_PNG_CREDIT, start, 1176f, 20f, ink)
     }
     return bitmap
 }

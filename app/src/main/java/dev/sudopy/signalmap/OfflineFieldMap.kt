@@ -2,9 +2,11 @@ package dev.sudopy.signalmap
 
 import android.content.Context
 import android.os.SystemClock
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -13,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -35,8 +38,11 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 import java.io.File
+import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
-internal const val OSM_CREDIT = "© OpenStreetMap contributors · openstreetmap.org/copyright"
+internal const val OSM_COPYRIGHT_URL = "https://www.openstreetmap.org/copyright"
+internal const val OSM_LIVE_CREDIT = "© OpenStreetMap"
+internal const val OSM_PNG_CREDIT = "© OpenStreetMap contributors · $OSM_COPYRIGHT_URL"
 
 internal fun offlineStyle(context: Context, layer: MapLayer, file: File?): String {
     val style = JSONObject(context.assets.open(layer.styleAsset).bufferedReader().use { it.readText() })
@@ -75,7 +81,6 @@ internal fun OfflineFieldMap(
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val uri = LocalUriHandler.current
     val latestPan by rememberUpdatedState(onPan)
     val latestPick by rememberUpdatedState(onPick)
     val latestLoaded by rememberUpdatedState(onLoaded)
@@ -167,8 +172,26 @@ internal fun OfflineFieldMap(
     }
     Box(modifier) {
         AndroidView(factory = { view }, modifier = Modifier.fillMaxSize().testTag(if (tilesReady) "map-tiles-ready" else "map-tiles-loading"))
-        TextButton(onClick = { uri.openUri("https://www.openstreetmap.org/copyright") }, modifier = Modifier.align(Alignment.BottomStart)) {
-            Text(OSM_CREDIT)
+        LiveMapAttribution(Modifier.align(Alignment.BottomStart).padding(start = Dimens.spaceS, bottom = Dimens.spaceXs))
+    }
+}
+
+@Composable
+internal fun LiveMapAttribution(modifier: Modifier = Modifier) {
+    val uri = LocalUriHandler.current
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier.sizeIn(minWidth = Dimens.touchTarget, minHeight = Dimens.touchTarget)
+            .clickable(role = Role.Button) { uri.openUri(OSM_COPYRIGHT_URL) },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        // A solid neutral surface keeps the credit readable on every map layer.
+        Surface(shape = GlassActionShape, color = colors.surface, contentColor = colors.onSurface) {
+            Text(
+                OSM_LIVE_CREDIT,
+                Modifier.padding(horizontal = Dimens.spaceS, vertical = Dimens.spaceXs),
+                style = MaterialTheme.typography.labelMedium,
+            )
         }
     }
 }
