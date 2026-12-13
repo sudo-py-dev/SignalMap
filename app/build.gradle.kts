@@ -2,9 +2,9 @@ import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    id("com.android.application") version "9.4.1"
-    id("org.jetbrains.kotlin.android") version "2.5.0"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
+    id("com.android.application") version "9.3.1"
+    id("org.jetbrains.kotlin.android") version "2.4.21"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
 }
 
 val local = Properties().apply {
