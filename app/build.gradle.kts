@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.gradle.api.artifacts.Configuration
 
 plugins {
     id("com.android.application") version "9.3.1"
@@ -14,6 +15,38 @@ spotless {
     kotlinGradle {
         target("build.gradle.kts", "../settings.gradle.kts")
         ktlint("1.8.0")
+    }
+}
+
+
+configurations.configureEach {
+    when {
+        name.startsWith("unified-test-platform-") -> {
+            resolutionStrategy.force("com.google.guava:guava:33.7.2-jre")
+        }
+        name.endsWith("AndroidTestCompileClasspath") || name.endsWith("AndroidTestRuntimeClasspath") -> {
+            resolutionStrategy.force("com.google.guava:guava:33.7.2-android")
+        }
+    }
+}
+
+tasks.register("verifyToolingGuava") {
+    doLast {
+        val host = buildscript.configurations.getByName("classpath")
+        val testCore = configurations.getByName("unified-test-platform-core")
+        val testRuntime = configurations.getByName("debugAndroidTestRuntimeClasspath")
+        val releaseRuntime = configurations.getByName("releaseRuntimeClasspath")
+        val guava = { config: Configuration ->
+            config.incoming.resolutionResult.allComponents
+                .mapNotNull { it.moduleVersion }
+                .filter { it.group == "com.google.guava" && it.name == "guava" }
+                .map { it.version }
+                .toSet()
+        }
+        check(guava(host) == setOf("33.7.2-jre")) { "Unexpected build classpath Guava version" }
+        check(guava(testCore) == setOf("33.7.2-jre")) { "Unexpected host test Guava version" }
+        check(guava(testRuntime).all { it == "33.7.2-android" }) { "Unexpected Android test Guava version" }
+        check(guava(releaseRuntime).isEmpty()) { "Guava must not be added to the release APK" }
     }
 }
 
