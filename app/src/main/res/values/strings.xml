@@ -62,4 +62,17 @@
     <string name="rssi_help">Enter the reading shown on your radio, or leave it blank.</string>
     <string name="rssi_error">Enter a whole number from −200 to 0, or clear the field.</string>
     <string name="rssi_value">RSSI: %1$d dBm</string>
+    <string name="image_title">SignalMap survey</string>
+    <string name="image_disclaimer">Recorded points only. No basemap or coverage estimate.</string>
+    <string name="image_coordinates">%1$.5f, %2$.5f</string>
+    <string name="image_counts">%1$d plotted • %2$d checks without GPS</string>
+    <string name="image_preview">Preview of the survey image</string>
+    <string name="image_grid">Show reference grid</string>
+    <string name="image_rssi">Show RSSI labels</string>
+    <string name="image_coordinate_layer">Show GPS coordinates</string>
+    <string name="image_privacy">The plot shows relative positions. Turn on coordinates only if you want them visible.</string>
+    <string name="image_save">Save PNG</string>
+    <string name="image_saved">Survey image saved.</string>
+    <string name="image_error">Couldn’t save the survey image.</string>
+    <string name="image_export">Export survey image</string>
 </resources>

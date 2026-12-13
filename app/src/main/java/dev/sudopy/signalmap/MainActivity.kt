@@ -66,6 +66,9 @@ class MainActivity : AppCompatActivity() {
     private var status by mutableIntStateOf(0)
     private var statusResult by mutableStateOf<Result?>(null)
     private var settings by mutableStateOf(false)
+    private var imageSheet by mutableStateOf(false)
+    private var pendingLayers = ImageLayers()
+    private var imageRows: List<Check>? = null
     private val preferences by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
     private var theme by mutableStateOf(ThemeChoice.SYSTEM)
 
@@ -85,10 +88,37 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val exportImage = registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        val snapshot = imageRows
+        imageRows = null
+        if (uri == null) return@registerForActivityResult
+        val layers = pendingLayers
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bitmap = renderSurveyImage(this@MainActivity, snapshot ?: store.load(), layers)
+                    try {
+                        requireNotNull(contentResolver.openOutputStream(uri)).use {
+                            check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                        }
+                    } finally { bitmap.recycle() }
+                }.isSuccess
+            }
+            status = if (saved) R.string.image_saved else R.string.image_error
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         theme = ThemeChoice.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: ThemeChoice.SYSTEM
         settings = savedInstanceState?.getBoolean("settings") ?: false
+        pendingLayers = ImageLayers(
+            grid = savedInstanceState?.getBoolean("image_grid", true) ?: true,
+            rssi = savedInstanceState?.getBoolean("image_rssi") ?: false,
+            coordinates = savedInstanceState?.getBoolean("image_coords") ?: false,
+            statuses = savedInstanceState?.getStringArrayList("image_statuses")?.map { Result.valueOf(it) }?.toSet()
+                ?: Result.entries.toSet(),
+        )
         session = savedInstanceState?.getLong("session", 0L)?.takeUnless { it == 0L }
         lifecycleScope.launch {
             val loaded = withContext(Dispatchers.IO) { runCatching { store.load() } }
@@ -123,6 +153,10 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("settings", settings)
+        outState.putBoolean("image_grid", pendingLayers.grid)
+        outState.putBoolean("image_rssi", pendingLayers.rssi)
+        outState.putBoolean("image_coords", pendingLayers.coordinates)
+        outState.putStringArrayList("image_statuses", ArrayList(pendingLayers.statuses.map { it.name }))
         session?.let { outState.putLong("session", it) }
     }
 
@@ -193,6 +227,8 @@ class MainActivity : AppCompatActivity() {
                     DropdownMenuItem(text = { Text(stringResource(R.string.end_survey)) }, enabled = session != null && !demo, onClick = {
                         menu = false; session = null; status = R.string.survey_ended
                     })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.image_export)) }, enabled = checks.any { it.fix != null } && !demo,
+                        onClick = { menu = false; imageSheet = true })
                     DropdownMenuItem(text = { Text(stringResource(R.string.export_csv)) }, enabled = checks.isNotEmpty() && !demo, onClick = {
                         menu = false; export.launch("SignalMap-checks.csv")
                     })
@@ -230,6 +266,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (options) CheckSheet()
+        if (imageSheet) ImageExportSheet(checks, { imageSheet = false }) { layers ->
+            pendingLayers = layers
+            imageRows = checks.toList()
+            imageSheet = false
+            exportImage.launch("SignalMap-survey.png")
+        }
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
