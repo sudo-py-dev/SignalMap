@@ -110,13 +110,21 @@
     <string name="osm_default_layer">طبقة الخريطة الافتراضية</string>
     <string name="osm_download_area">تنزيل منطقة الخريطة</string>
     <string name="osm_pack_missing">ثبّت منطقة خريطة بلا اتصال لعرض الشوارع والمباني. تبقى الفحوص المحفوظة متاحة.</string>
-    <string name="osm_north_area">شمال إسرائيل · 34.2 MiB</string>
-    <string name="osm_catalog_unavailable">لا تتوفر تنزيلات خرائط في هذا الإصدار. يمكنك استيراد ملف خريطة تم التحقق منه.</string>
-    <string name="osm_import_pack">استيراد حزمة شمال إسرائيل</string>
+    <string name="osm_catalog_unavailable">لا توجد مناطق متاحة للتنزيل.</string>
     <string name="osm_pack_failed">تعذر تثبيت حزمة الخريطة. لم تتغير الخرائط الحالية أو الفحوص المحفوظة.</string>
     <string name="osm_export_layer">تضمين خلفية OpenStreetMap</string>
     <string name="osm_export_fallback">تعذر عرض منطقة الخريطة لهذه الفحوص. تعرض المعاينة النقاط والشبكة المحددة.</string>
     <string name="osm_world_overview">خريطة عالمية مبسطة. نزّل منطقة لعرض الشوارع والمباني وتصدير الصور مع الخريطة.</string>
     <string name="osm_pack_ready">جاهزة بلا اتصال</string>
     <string name="osm_pack_loading">جارٍ تثبيت منطقة الخريطة…</string>
+    <string name="osm_region_north">شمال إسرائيل</string>
+    <string name="osm_region_coast">الساحل الأوسط</string>
+    <string name="osm_region_valleys">وسط البلاد الداخلي</string>
+    <string name="osm_region_jerusalem">القدس والجبال</string>
+    <string name="osm_region_negev">النقب</string>
+    <string name="osm_region_eilat">إيلات ووادي عربة الجنوبي</string>
+    <string name="osm_region_download">تنزيل</string>
+    <string name="osm_region_use">استخدام دون اتصال</string>
+    <string name="osm_region_downloading">جارٍ التنزيل…</string>
+    <string name="osm_region_active">قيد الاستخدام</string>
 </resources>

@@ -73,8 +73,10 @@ class MainActivity : AppCompatActivity() {
     private var following by mutableStateOf(true)
     private var mapLayer by mutableStateOf(MapLayer.STREET)
     private var packSheet by mutableStateOf(false)
-    private var packLoading by mutableStateOf(false)
-    private var packError by mutableStateOf(false)
+    private var packDownloadingId by mutableStateOf<String?>(null)
+    private val packLoading get() = packDownloadingId != null
+    private var packFailedId by mutableStateOf<String?>(null)
+    private val packError get() = packFailedId != null
     private var mapArchive by mutableStateOf<java.io.File?>(null)
     private val mapPackDirectory get() = java.io.File(filesDir, "offline-maps")
     private var pickedPoint by mutableStateOf<GpsFix?>(null)
@@ -132,7 +134,9 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         mapLayer = MapLayer.fromId(preferences.getString("map-layer", null))
-        mapArchive = java.io.File(mapPackDirectory, "israel-north.pmtiles").takeIf { it.isFile }
+        val selectedRegion = preferences.getString("offline-map-region", "israel-north")
+        mapArchive = PublishedMapRegions.find { it.id == selectedRegion }?.installedFile(mapPackDirectory)
+            ?: PublishedMapRegions.firstNotNullOfOrNull { it.installedFile(mapPackDirectory) }
         theme = ThemeChoice.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: ThemeChoice.SYSTEM
         settings = savedInstanceState?.getBoolean("settings") ?: false
         showSavedChecks = savedInstanceState?.getBoolean("saved_checks_open") ?: false
@@ -312,7 +316,7 @@ class MainActivity : AppCompatActivity() {
                     liveFixes(applicationContext, LIVE_FIX_INTERVAL_MS).collect { (fix, cached) ->
                         if (!usableCameraFix(fix, SystemClock.elapsedRealtime())) return@collect
                         if (fix.elapsedMs >= (cameraFix?.elapsedMs ?: 0L)) cameraFix = fix
-                        if (!cached && fix.elapsedMs >= (liveFix?.elapsedMs ?: 0L)) liveFix = fix
+                        if ((!cached || liveFix == null) && fix.elapsedMs >= (liveFix?.elapsedMs ?: 0L)) liveFix = fix
                     }
                 } finally {
                     cameraFix = null
@@ -430,23 +434,28 @@ class MainActivity : AppCompatActivity() {
         if (packSheet) {
             MapPacksSheet(
                 directory = mapPackDirectory,
-                offlineReady = mapArchive != null,
-                downloading = packLoading,
-                failed = packError,
+                active = mapArchive,
+                downloadingId = packDownloadingId,
+                failedId = packFailedId,
                 onDismiss = { packSheet = false },
-                onInstall = { load ->
-                    packSheet = false
-                    packLoading = true
-                    packError = false
+                onSelect = { archive ->
+                    mapArchive = archive
+                    preferences.edit().putString("offline-map-region", mapRegionFor(archive)?.id).apply()
+                },
+                onDownload = { region ->
+                    packDownloadingId = region.id
+                    packFailedId = null
                     lifecycleScope.launch {
                         try {
-                            mapArchive = withContext(Dispatchers.IO) { load() }
+                            val archive = withContext(Dispatchers.IO) { downloadOfflineMapPack(mapPackDirectory, region.download) }
+                            mapArchive = archive
+                            preferences.edit().putString("offline-map-region", region.id).apply()
                         } catch (e: kotlinx.coroutines.CancellationException) {
                             throw e
                         } catch (_: Exception) {
-                            packError = true
+                            packFailedId = region.id
                         } finally {
-                            packLoading = false
+                            packDownloadingId = null
                         }
                     }
                 },

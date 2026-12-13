@@ -15,10 +15,11 @@ import kotlin.coroutines.resume
 
 internal data class SurveyBasemap(val bitmap: Bitmap, val points: Map<Long, PointF>)
 
-/** North-up export from the installed area only. Uncovered checks keep the plain plot fallback. */
+/** North-up export from the active installed area only. Uncovered checks keep the plain plot fallback. */
 internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, layer: MapLayer, rows: List<Check>): SurveyBasemap? {
     val located = rows.mapNotNull { check -> check.fix?.let { check.id to LatLng(it.latitude, it.longitude) } }
-    if (located.isEmpty() || located.any { (_, p) -> p.latitude !in 32.36..33.34 || p.longitude !in 34.77..35.96 }) return null
+    val bounds = mapRegionFor(archive)?.bounds ?: return null
+    if (located.isEmpty() || located.any { (_, p) -> !bounds.includes(p.latitude, p.longitude) }) return null
     val north = located.maxOf { it.second.latitude }
     val south = located.minOf { it.second.latitude }
     val east = located.maxOf { it.second.longitude }

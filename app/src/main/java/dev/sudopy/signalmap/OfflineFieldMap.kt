@@ -136,9 +136,10 @@ internal fun OfflineFieldMap(
         tilesReady = false
         styleReady = false
         latestLoaded(false)
-        val point = pinned.firstOrNull()?.fix
+        val region = mapRegionFor(archive)
+        val point = pinned.firstNotNullOfOrNull { check -> check.fix?.takeIf { region?.bounds?.includes(it.latitude, it.longitude) == true } }
         if (instance.cameraPosition.zoom < 2 || (archive != null && instance.cameraPosition.zoom < 8)) {
-            val center = if (archive == null) LatLng(14.0, 20.0) else point?.let { LatLng(it.latitude, it.longitude) } ?: LatLng(32.85, 35.365)
+            val center = if (archive == null) LatLng(14.0, 20.0) else point?.let { LatLng(it.latitude, it.longitude) } ?: LatLng(region?.centerLatitude ?: 31.4, region?.centerLongitude ?: 35.0)
             instance.moveCamera(CameraUpdateFactory.newLatLngZoom(center, if (archive == null) 1.5 else 9.0))
         }
         instance.setStyle(Style.Builder().fromJson(offlineStyle(context, layer, archive))) {
@@ -160,12 +161,14 @@ internal fun OfflineFieldMap(
         style.setPointLayer("live-position", 0xFF246BCE.toInt(), 6f, listOfNotNull(live))
     }
     var previousTarget by remember(view, following, archive) { mutableStateOf<GpsFix?>(null) }
-    LaunchedEffect(map, tilesReady, following, cameraHint) {
-        val fix = cameraHint?.takeIf { following && tilesReady && archive != null && usableCameraFix(it, SystemClock.elapsedRealtime()) } ?: return@LaunchedEffect
+    LaunchedEffect(map, styleReady, following, cameraHint, archive) {
+        val fix = cameraHint?.takeIf { following && styleReady && usableCameraFix(it, SystemClock.elapsedRealtime()) } ?: return@LaunchedEffect
         if (!shouldMoveCamera(previousTarget, fix)) return@LaunchedEffect
         val target = LatLng(fix.latitude, fix.longitude)
         map?.let {
-            val update = CameraUpdateFactory.newLatLngZoom(target, maxOf(it.cameraPosition.zoom, 15.0))
+            if (archive != null && mapRegionFor(archive)?.bounds?.includes(fix.latitude, fix.longitude) != true) return@let
+            val zoom = if (archive != null) maxOf(it.cameraPosition.zoom, 15.0) else 4.0
+            val update = CameraUpdateFactory.newLatLngZoom(target, zoom)
             if (previousTarget == null) it.moveCamera(update) else it.animateCamera(update, 400)
             previousTarget = fix
         }
