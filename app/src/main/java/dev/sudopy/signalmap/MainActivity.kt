@@ -6,7 +6,15 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.Bundle
 import android.os.SystemClock
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -14,6 +22,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddLocationAlt
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +44,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.maps.android.compose.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -36,7 +55,7 @@ import java.text.DateFormat
 import java.util.Date
 import kotlin.coroutines.resume
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     private val store by lazy { CheckStore(applicationContext) }
     private var checks by mutableStateOf(emptyList<Check>())
     private var session by mutableStateOf<Long?>(null)
@@ -44,10 +63,17 @@ class MainActivity : ComponentActivity() {
     private var busy by mutableStateOf(false)
     private var ready by mutableStateOf(false)
     private var demo by mutableStateOf(false)
-    private var status by mutableStateOf("")
+    private var status by mutableIntStateOf(0)
+    private var statusResult by mutableStateOf<Result?>(null)
+    private var settings by mutableStateOf(false)
+    private var imageSheet by mutableStateOf(false)
+    private var pendingLayers = ImageLayers()
+    private var imageRows: List<Check>? = null
+    private val preferences by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
+    private var theme by mutableStateOf(ThemeChoice.SYSTEM)
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        status = if (hasPrecise()) "GPS is ready to use." else "Precise location is off. Checks can still be saved without pins."
+        status = if (hasPrecise()) R.string.gps_ready else R.string.precise_off
     }
     private val export = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri == null) return@registerForActivityResult
@@ -58,26 +84,79 @@ class MainActivity : ComponentActivity() {
                     requireNotNull(contentResolver.openOutputStream(uri)).bufferedWriter().use { writeCsv(rows, it) }
                 }.isSuccess
             }
-            status = if (exported) "CSV saved." else "Couldn't save the CSV."
+            status = if (exported) R.string.csv_saved else R.string.csv_error
+        }
+    }
+
+    private val exportImage = registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        val snapshot = imageRows
+        imageRows = null
+        if (uri == null) return@registerForActivityResult
+        val layers = pendingLayers
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bitmap = renderSurveyImage(this@MainActivity, snapshot ?: store.load(), layers)
+                    try {
+                        requireNotNull(contentResolver.openOutputStream(uri)).use {
+                            check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                        }
+                    } finally { bitmap.recycle() }
+                }.isSuccess
+            }
+            status = if (saved) R.string.image_saved else R.string.image_error
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        theme = ThemeChoice.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: ThemeChoice.SYSTEM
+        settings = savedInstanceState?.getBoolean("settings") ?: false
+        pendingLayers = ImageLayers(
+            grid = savedInstanceState?.getBoolean("image_grid", true) ?: true,
+            rssi = savedInstanceState?.getBoolean("image_rssi") ?: false,
+            coordinates = savedInstanceState?.getBoolean("image_coords") ?: false,
+            statuses = savedInstanceState?.getStringArrayList("image_statuses")?.map { Result.valueOf(it) }?.toSet()
+                ?: Result.entries.toSet(),
+        )
         session = savedInstanceState?.getLong("session", 0L)?.takeUnless { it == 0L }
         lifecycleScope.launch {
             val loaded = withContext(Dispatchers.IO) { runCatching { store.load() } }
-            loaded.onSuccess { checks = it; ready = true }.onFailure { status = "Couldn't open saved checks. Reopen the app to try again." }
+            loaded.onSuccess { checks = it; ready = true }.onFailure { status = R.string.open_error }
         }
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF1559B7), surface = Color(0xFFFAFCFF))) {
-                SurveyScreen()
+            val dark = when (theme) {
+                ThemeChoice.SYSTEM -> isSystemInDarkTheme()
+                ThemeChoice.LIGHT -> false
+                ThemeChoice.DARK -> true
+            }
+            SideEffect {
+                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+            val colors = if (dark) darkColorScheme(primary = Color(0xFFADC6FF), surface = Color(0xFF141A23))
+                else lightColorScheme(primary = Color(0xFF1559B7), surface = Color(0xFFFAFCFF))
+            MaterialTheme(colorScheme = colors) {
+                if (settings) SettingsScreen(
+                    theme = theme,
+                    language = LanguageChoice.current(),
+                    onBack = { settings = false },
+                    onTheme = { theme = it; preferences.edit().putString("theme", it.name).apply() },
+                    onLanguage = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it.tag)) },
+                ) else SurveyScreen()
             }
         }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putBoolean("settings", settings)
+        outState.putBoolean("image_grid", pendingLayers.grid)
+        outState.putBoolean("image_rssi", pendingLayers.rssi)
+        outState.putBoolean("image_coords", pendingLayers.coordinates)
+        outState.putStringArrayList("image_statuses", ArrayList(pendingLayers.statuses.map { it.name }))
         session?.let { outState.putLong("session", it) }
     }
 
@@ -86,14 +165,14 @@ class MainActivity : ComponentActivity() {
 
     private fun askForLocation() = permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
 
-    private fun log(result: Result) {
+    private fun log(result: Result, rssiDbm: Int?, longRange: Boolean) {
         if (busy || !ready || demo) return
         options = false
         busy = true
         val at = System.currentTimeMillis()
         val current = session ?: at.also { session = it }
         val tap = SystemClock.elapsedRealtime()
-        status = if (hasPrecise()) "Getting your GPS location…" else "Saving check without a GPS pin…"
+        status = if (hasPrecise()) R.string.gps_wait else R.string.saving_without_pin
         lifecycleScope.launch {
             try {
                 val captured = try {
@@ -101,14 +180,15 @@ class MainActivity : ComponentActivity() {
                 } catch (_: SecurityException) { null } catch (_: IllegalArgumentException) { null }
                 val saved = withContext(Dispatchers.IO) {
                     runCatching {
-                        store.save(Check(0, current, result, at, captured))
+                        store.save(Check(0, current, result, at, captured, rssiDbm, longRange))
                         store.load()
                     }
                 }
                 saved.onSuccess {
                     checks = it
-                    status = if (captured != null) "${result.label} check pinned." else "${result.label} saved without a pin. No accurate GPS fix."
-                }.onFailure { status = "Couldn't save the check. Try again." }
+                    statusResult = result
+                    status = if (captured != null) R.string.pinned else R.string.no_fix_saved
+                }.onFailure { status = R.string.save_error }
             } finally { busy = false }
         }
     }
@@ -138,59 +218,105 @@ class MainActivity : ComponentActivity() {
         val rows = if (demo) sampleChecks else checks
         val liveRows = session?.let { id -> checks.count { it.surveyId == id } }
         Scaffold(
-            topBar = { TopAppBar(title = { Text("SignalMap") }, actions = {
-                TextButton(onClick = { menu = true }, enabled = !busy) { Text("More") }
+            topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }, actions = {
+                IconButton(onClick = { menu = true }, enabled = !busy) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(if (demo) "Exit demo" else "View demo") }, onClick = { menu = false; demo = !demo })
-                    DropdownMenuItem(text = { Text("Enable precise location") }, onClick = { menu = false; askForLocation() })
-                    DropdownMenuItem(text = { Text("End survey") }, enabled = session != null && !demo, onClick = {
-                        menu = false; session = null; status = "Survey ended. Your checks are saved."
+                    DropdownMenuItem(text = { Text(if (demo) stringResource(R.string.exit_demo) else stringResource(R.string.view_demo)) }, onClick = { menu = false; demo = !demo })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.enable_location)) }, onClick = { menu = false; askForLocation() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.settings)) }, leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { menu = false; settings = true })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.end_survey)) }, enabled = session != null && !demo, onClick = {
+                        menu = false; session = null; status = R.string.survey_ended
                     })
-                    DropdownMenuItem(text = { Text("Export CSV") }, enabled = checks.isNotEmpty() && !demo, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.image_export)) }, enabled = checks.any { it.fix != null } && !demo,
+                        onClick = { menu = false; imageSheet = true })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.export_csv)) }, enabled = checks.isNotEmpty() && !demo, onClick = {
                         menu = false; export.launch("SignalMap-checks.csv")
                     })
                 }
             }) },
         ) { insets ->
             Column(Modifier.fillMaxSize().padding(insets)) {
-                if (demo) Text("Demo • Sample data only", Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.primary)
+                if (demo) Text(stringResource(R.string.demo_label), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.primary)
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (BuildConfig.HAS_MAPS_KEY && !demo) PinsMap(rows)
                     else PointList(rows, demo)
                 }
                 Surface(tonalElevation = 4.dp, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (demo) Text("See how saved radio checks look. Demo points are never saved or exported.")
+                        if (demo) Text(stringResource(R.string.demo_body))
                         else {
-                            val line = status.ifEmpty {
-                                when { !ready -> "Loading saved checks…"; liveRows != null -> "$liveRows checks this survey"; else -> "Do a radio check, then log how it went." }
+                            val line = when {
+                                status == R.string.pinned || status == R.string.no_fix_saved ->
+                                    stringResource(status, stringResource(requireNotNull(statusResult).label))
+                                status != 0 -> stringResource(status)
+                                !ready -> stringResource(R.string.loading)
+                                liveRows != null -> pluralStringResource(R.plurals.survey_checks, liveRows, liveRows)
+                                else -> stringResource(R.string.instruction)
                             }
-                            Text(line, style = MaterialTheme.typography.bodyMedium)
+                            Text(line, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
                         }
                         Button(onClick = {
                             if (demo) demo = false else options = true
-                        }, enabled = demo || (ready && !busy), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                            Text(if (demo) "Back to survey" else if (busy) "Saving…" else "Log check")
+                        }, enabled = demo || (ready && !busy), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("log-check")) {
+                            if (!demo) { Icon(Icons.Default.AddLocationAlt, null); Spacer(Modifier.width(8.dp)) }
+                            Text(if (demo) stringResource(R.string.back_to_survey) else if (busy) stringResource(R.string.saving) else stringResource(R.string.log_check))
                         }
                     }
                 }
             }
         }
-        if (options) ModalBottomSheet(onDismissRequest = { options = false }) {
-            Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("How was the radio check?", style = MaterialTheme.typography.titleLarge)
+        if (options) CheckSheet()
+        if (imageSheet) ImageExportSheet(checks, { imageSheet = false }) { layers ->
+            pendingLayers = layers
+            imageRows = checks.toList()
+            imageSheet = false
+            exportImage.launch("SignalMap-survey.png")
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable private fun CheckSheet() {
+        var longRange by remember { mutableStateOf(false) }
+        var rssi by remember { mutableStateOf("") }
+        val parsed = parseRssi(rssi)
+        val invalid = longRange && rssi.isNotBlank() && parsed == null
+        ModalBottomSheet(onDismissRequest = { options = false }) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.check_question), style = MaterialTheme.typography.titleLarge)
                 if (!hasPrecise()) {
-                    Text("Enable precise location to drop a pin. Otherwise, this check is saved without one.")
-                    TextButton(onClick = { options = false; askForLocation() }) { Text("Enable precise location") }
+                    Text(stringResource(R.string.precise_note))
+                    TextButton(onClick = { options = false; askForLocation() }) { Text(stringResource(R.string.enable_location)) }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
+                    .heightIn(min = 48.dp).testTag("long-range").toggleable(value = longRange, role = Role.Switch,
+                        onValueChange = { longRange = it })) {
+                    Text(stringResource(R.string.long_range), Modifier.weight(1f))
+                    Switch(checked = longRange, onCheckedChange = null)
+                }
+                if (longRange) {
+                    OutlinedTextField(
+                        value = rssi,
+                        onValueChange = { rssi = it.take(8) },
+                        label = { Text(stringResource(R.string.rssi_optional)) },
+                        supportingText = { Text(stringResource(if (invalid) R.string.rssi_error else R.string.rssi_help)) },
+                        isError = invalid,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("optional-rssi"),
+                    )
                 }
                 Result.entries.forEach { result ->
                     FilledTonalButton(
-                        onClick = { log(result) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                        onClick = { log(result, parsed.takeIf { longRange }, longRange) },
+                        enabled = !invalid,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag(result.name),
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = result.fill(), contentColor = result.tint(),
                         ),
-                    ) { Text(result.label, Modifier.fillMaxWidth()) }
+                    ) {
+                        Icon(result.icon(), null)
+                        Spacer(Modifier.width(10.dp))
+                        Text(stringResource(result.label), Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -199,16 +325,21 @@ class MainActivity : ComponentActivity() {
     @Composable private fun PointList(rows: List<Check>, demo: Boolean) {
         LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
-                Text(if (demo) "Sample checks" else "Saved checks", style = MaterialTheme.typography.headlineSmall)
-                if (!demo) Text("Map-free mode. GPS checks still work.", style = MaterialTheme.typography.bodyMedium)
-                if (rows.isEmpty()) Text("No checks yet.", Modifier.padding(top = 12.dp))
+                Text(if (demo) stringResource(R.string.sample_checks) else stringResource(R.string.saved_checks), style = MaterialTheme.typography.headlineSmall)
+                if (!demo) Text(stringResource(R.string.map_free), style = MaterialTheme.typography.bodyMedium)
+                if (rows.isEmpty()) Text(stringResource(R.string.no_checks), Modifier.padding(top = 12.dp))
             }
             items(rows.asReversed(), key = { it.id }) { check ->
                 ElevatedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(check.result.label, color = check.result.tint(), style = MaterialTheme.typography.titleMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val color = if (isSystemOrSelectedDark()) check.result.fill() else check.result.tint()
+                            Icon(check.result.icon(), null, tint = color)
+                            Text(stringResource(check.result.label), color = color, style = MaterialTheme.typography.titleMedium)
+                        }
+                        check.rssiDbm?.let { Text(stringResource(R.string.rssi_value, it)) }
                         Text(DateFormat.getDateTimeInstance().format(Date(check.checkedAtMs)), style = MaterialTheme.typography.bodySmall)
-                        Text(check.fix?.let { "%.5f, %.5f (±%.0f m)".format(it.latitude, it.longitude, it.accuracyM) } ?: "No GPS pin",
+                        Text(check.fix?.let { stringResource(R.string.point_location, it.latitude, it.longitude, it.accuracyM) } ?: stringResource(R.string.no_gps_pin),
                             style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -226,7 +357,12 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(lastPin?.id) {
             lastPin?.fix?.let { camera.position = CameraPosition.fromLatLngZoom(LatLng(it.latitude, it.longitude), 15f) }
         }
-        GoogleMap(modifier = Modifier.fillMaxSize(), cameraPositionState = camera) {
+        val context = LocalContext.current
+        val dark = isSystemOrSelectedDark()
+        val properties = remember(context, dark) {
+            MapProperties(mapStyleOptions = if (dark) MapStyleOptions.loadRawResourceStyle(context, R.raw.map_dark) else null)
+        }
+        GoogleMap(modifier = Modifier.fillMaxSize(), cameraPositionState = camera, properties = properties) {
             pinned.forEach { check -> key(check.id) {
                 val fix = requireNotNull(check.fix)
                 val hue = when (check.result) {
@@ -234,17 +370,30 @@ class MainActivity : ComponentActivity() {
                     Result.WEAK -> BitmapDescriptorFactory.HUE_ORANGE
                     Result.NO_CONTACT -> BitmapDescriptorFactory.HUE_RED
                 }
-                Marker(state = remember { MarkerState(position = LatLng(fix.latitude, fix.longitude)) }, title = check.result.label,
-                    snippet = "GPS accuracy ±${fix.accuracyM.toInt()} m", icon = BitmapDescriptorFactory.defaultMarker(hue))
+                Marker(state = remember { MarkerState(position = LatLng(fix.latitude, fix.longitude)) }, title = stringResource(check.result.label),
+                    snippet = check.rssiDbm?.let { stringResource(R.string.rssi_value, it) }
+                        ?: stringResource(R.string.gps_accuracy, fix.accuracyM.toInt()), icon = BitmapDescriptorFactory.defaultMarker(hue))
             } }
         }
         if (rows.any { it.fix == null }) {
             Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.TopStart) {
                 Surface(shape = RoundedCornerShape(16.dp), shadowElevation = 2.dp) {
-                    Text("${rows.count { it.fix == null }} checks without GPS pins", Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall)
+                    Text(pluralStringResource(R.plurals.unpinned_checks, rows.count { it.fix == null }, rows.count { it.fix == null }), Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
+    }
+
+    @Composable private fun isSystemOrSelectedDark() = when (theme) {
+        ThemeChoice.SYSTEM -> isSystemInDarkTheme()
+        ThemeChoice.LIGHT -> false
+        ThemeChoice.DARK -> true
+    }
+
+    private fun Result.icon() = when (this) {
+        Result.GOOD -> Icons.Default.Check
+        Result.WEAK -> Icons.Default.Warning
+        Result.NO_CONTACT -> Icons.Default.Close
     }
 
     private fun Result.fill() = when (this) {

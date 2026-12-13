@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-labelledby="title">
+  <title id="title">SignalMap launcher icon</title>
+  <defs><linearGradient id="bg" x2="100%" y2="100%"><stop stop-color="#2978D9"/><stop offset="1" stop-color="#12458E"/></linearGradient></defs>
+  <rect x="4" y="4" width="100" height="100" rx="25" fill="url(#bg)"/>
+  <path fill="#fff" fill-rule="evenodd" d="M54 29C40 29 33 38 33 50C33 64 54 79 54 79C54 79 75 64 75 50C75 38 68 29 54 29ZM54 41A9 9 0 1 0 54 59A9 9 0 1 0 54 41Z"/>
+</svg>
