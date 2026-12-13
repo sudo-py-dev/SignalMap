@@ -54,4 +54,9 @@
         <item quantity="one">בדיקה אחת בלי סיכת GPS</item>
         <item quantity="other">%1$d בדיקות בלי סיכת GPS</item>
     </plurals>
+    <string name="long_range">בדיקה לטווח ארוך</string>
+    <string name="rssi_optional">עוצמת קליטה ב-dBm (לא חובה)</string>
+    <string name="rssi_help">אפשר להזין את הקריאה שמופיעה במכשיר הקשר או להשאיר ריק.</string>
+    <string name="rssi_error">אפשר להזין מספר שלם בין ‎−200‎ ל-0 או להשאיר ריק.</string>
+    <string name="rssi_value">עוצמת קליטה: %1$d dBm</string>
 </resources>

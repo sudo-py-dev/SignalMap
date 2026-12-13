@@ -10,6 +10,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -119,7 +121,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun askForLocation() = permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
 
-    private fun log(result: Result) {
+    private fun log(result: Result, rssiDbm: Int?, longRange: Boolean) {
         if (busy || !ready || demo) return
         options = false
         busy = true
@@ -134,7 +136,7 @@ class MainActivity : AppCompatActivity() {
                 } catch (_: SecurityException) { null } catch (_: IllegalArgumentException) { null }
                 val saved = withContext(Dispatchers.IO) {
                     runCatching {
-                        store.save(Check(0, current, result, at, captured))
+                        store.save(Check(0, current, result, at, captured, rssiDbm, longRange))
                         store.load()
                     }
                 }
@@ -216,16 +218,41 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        if (options) ModalBottomSheet(onDismissRequest = { options = false }) {
-            Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (options) CheckSheet()
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable private fun CheckSheet() {
+        var longRange by remember { mutableStateOf(false) }
+        var rssi by remember { mutableStateOf("") }
+        val parsed = parseRssi(rssi)
+        val invalid = longRange && rssi.isNotBlank() && parsed == null
+        ModalBottomSheet(onDismissRequest = { options = false }) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.check_question), style = MaterialTheme.typography.titleLarge)
                 if (!hasPrecise()) {
                     Text(stringResource(R.string.precise_note))
                     TextButton(onClick = { options = false; askForLocation() }) { Text(stringResource(R.string.enable_location)) }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.long_range), Modifier.weight(1f))
+                    Switch(checked = longRange, onCheckedChange = { longRange = it })
+                }
+                if (longRange) {
+                    OutlinedTextField(
+                        value = rssi,
+                        onValueChange = { rssi = it.take(8) },
+                        label = { Text(stringResource(R.string.rssi_optional)) },
+                        supportingText = { Text(stringResource(if (invalid) R.string.rssi_error else R.string.rssi_help)) },
+                        isError = invalid,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 Result.entries.forEach { result ->
                     FilledTonalButton(
-                        onClick = { log(result) },
+                        onClick = { log(result, parsed.takeIf { longRange }, longRange) },
+                        enabled = !invalid,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = result.fill(), contentColor = result.tint(),
@@ -247,6 +274,7 @@ class MainActivity : AppCompatActivity() {
                 ElevatedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(stringResource(check.result.label), color = if (isSystemOrSelectedDark()) check.result.fill() else check.result.tint(), style = MaterialTheme.typography.titleMedium)
+                        check.rssiDbm?.let { Text(stringResource(R.string.rssi_value, it)) }
                         Text(DateFormat.getDateTimeInstance().format(Date(check.checkedAtMs)), style = MaterialTheme.typography.bodySmall)
                         Text(check.fix?.let { stringResource(R.string.point_location, it.latitude, it.longitude, it.accuracyM) } ?: stringResource(R.string.no_gps_pin),
                             style = MaterialTheme.typography.bodySmall)
@@ -280,7 +308,8 @@ class MainActivity : AppCompatActivity() {
                     Result.NO_CONTACT -> BitmapDescriptorFactory.HUE_RED
                 }
                 Marker(state = remember { MarkerState(position = LatLng(fix.latitude, fix.longitude)) }, title = stringResource(check.result.label),
-                    snippet = stringResource(R.string.gps_accuracy, fix.accuracyM.toInt()), icon = BitmapDescriptorFactory.defaultMarker(hue))
+                    snippet = check.rssiDbm?.let { stringResource(R.string.rssi_value, it) }
+                        ?: stringResource(R.string.gps_accuracy, fix.accuracyM.toInt()), icon = BitmapDescriptorFactory.defaultMarker(hue))
             } }
         }
         if (rows.any { it.fix == null }) {

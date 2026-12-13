@@ -57,4 +57,9 @@
         <item quantity="one">One check without a GPS pin</item>
         <item quantity="other">%1$d checks without GPS pins</item>
     </plurals>
+    <string name="long_range">Long-range check</string>
+    <string name="rssi_optional">Radio RSSI in dBm (optional)</string>
+    <string name="rssi_help">Enter the reading shown on your radio, or leave it blank.</string>
+    <string name="rssi_error">Enter a whole number from −200 to 0, or clear the field.</string>
+    <string name="rssi_value">RSSI: %1$d dBm</string>
 </resources>
