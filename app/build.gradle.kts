@@ -1,10 +1,8 @@
 import java.util.Properties
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application") version "9.3.1"
-    id("org.jetbrains.kotlin.android") version "2.4.21"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.2.10"
 }
 
 val local = Properties().apply {
@@ -42,8 +40,6 @@ android {
     }
     lint { warningsAsErrors = false }
 }
-
-kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
