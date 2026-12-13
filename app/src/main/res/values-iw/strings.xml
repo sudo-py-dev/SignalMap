@@ -111,4 +111,5 @@
     <string name="osm_pack_failed">לא ניתן להתקין את חבילת המפה. המפות הקיימות והבדיקות השמורות לא השתנו.</string>
     <string name="osm_export_layer">הכללת רקע OpenStreetMap</string>
     <string name="osm_export_fallback">לא ניתן להציג את אזור המפה לבדיקות אלה. התצוגה כוללת נקודות ואת הרשת שנבחרה.</string>
+    <string name="osm_world_overview">מפת עולם כללית. הורידו אזור כדי לראות רחובות ומבנים ולייצא תמונות עם מפה.</string>
 </resources>

@@ -702,16 +702,6 @@ class MainActivity : AppCompatActivity() {
         var loaded by remember(archive, mapLayer) { mutableStateOf(false) }
         var timedOut by remember(archive, mapLayer) { mutableStateOf(false) }
         var retry by remember { mutableIntStateOf(0) }
-        if (archive == null) {
-            Box(Modifier.fillMaxSize().padding(insets).padding(Dimens.spaceL), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stringResource(R.string.osm_pack_missing))
-                    TextButton(onClick = { packSheet = true }) { Text(stringResource(R.string.osm_download_area)) }
-                    TextButton(onClick = { showSavedChecks = true }) { Text(stringResource(R.string.saved_checks)) }
-                }
-            }
-            return
-        }
         LaunchedEffect(archive, mapLayer, loaded, retry) {
             if (!loaded) {
                 delay(8_000)
@@ -733,6 +723,14 @@ class MainActivity : AppCompatActivity() {
         }
         Box(Modifier.fillMaxSize().padding(insets)) {
             MapOverlays(pinned.size, unpinned, loaded, timedOut, onRetry = { timedOut = false; retry++ })
+            if (archive == null) {
+                GlassPanel(Modifier.align(Alignment.Center).padding(Dimens.spaceL)) {
+                    Column(Modifier.padding(Dimens.spaceM)) {
+                        Text(stringResource(R.string.osm_world_overview))
+                        TextButton(onClick = { packSheet = true }) { Text(stringResource(R.string.osm_download_area)) }
+                    }
+                }
+            }
             Box(Modifier.align(Alignment.TopEnd).padding(Dimens.spaceS)) {
                 TextButton(onClick = { layerPicker = true }) { Text(stringResource(mapLayer.label)) }
                 DropdownMenu(layerPicker, onDismissRequest = { layerPicker = false }) {

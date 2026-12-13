@@ -28,15 +28,27 @@ import java.io.File
 
 internal const val OSM_CREDIT = "© OpenStreetMap contributors · openstreetmap.org/copyright"
 
-internal fun offlineStyle(context: Context, layer: MapLayer, file: File): String {
+internal fun offlineStyle(context: Context, layer: MapLayer, file: File?): String {
     val style = JSONObject(context.assets.open(layer.styleAsset).bufferedReader().use { it.readText() })
+    if (file == null) {
+        val background = style.getJSONArray("layers").getJSONObject(0)
+        val water = style.getJSONArray("layers").getJSONObject(2).getJSONObject("paint").getString("fill-color")
+        val land = background.getJSONObject("paint").getString("background-color")
+        background.getJSONObject("paint").put("background-color", water)
+        style.put("sources", JSONObject().put("world", JSONObject().put("type", "geojson").put("data", "asset://osm/world-overview.geojson")))
+        style.put("layers", org.json.JSONArray().put(background).put(
+            JSONObject().put("id", "world-land").put("type", "fill").put("source", "world")
+                .put("paint", JSONObject().put("fill-color", land)),
+        ))
+        return style.toString()
+    }
     style.getJSONObject("sources").getJSONObject("osm").put("url", "pmtiles://${file.toURI().toASCIIString().replaceFirst("file:/", "file:///")}")
     return style.toString()
 }
 
 @Composable
 internal fun OfflineFieldMap(
-    archive: File,
+    archive: File?,
     layer: MapLayer,
     pinned: List<Check>,
     picked: GpsFix?,
@@ -92,8 +104,9 @@ internal fun OfflineFieldMap(
         tilesReady = false
         latestLoaded(false)
         val point = pinned.firstOrNull()?.fix
-        if (instance.cameraPosition.zoom < 8) {
-            instance.moveCamera(CameraUpdateFactory.newLatLngZoom(point?.let { LatLng(it.latitude, it.longitude) } ?: LatLng(32.85, 35.365), 9.0))
+        if (instance.cameraPosition.zoom < 2 || (archive != null && instance.cameraPosition.zoom < 8)) {
+            val center = if (archive == null) LatLng(14.0, 20.0) else point?.let { LatLng(it.latitude, it.longitude) } ?: LatLng(32.85, 35.365)
+            instance.moveCamera(CameraUpdateFactory.newLatLngZoom(center, if (archive == null) 1.5 else 9.0))
         }
         instance.setStyle(Style.Builder().fromJson(offlineStyle(context, layer, archive))) {
             tilesReady = true
@@ -112,7 +125,7 @@ internal fun OfflineFieldMap(
         live?.let { instance.addMarker(MarkerOptions().position(LatLng(it.latitude, it.longitude)).title(context.getString(R.string.map_recenter))) }
     }
     LaunchedEffect(map, tilesReady, following, live) {
-        val fix = live?.takeIf { following && tilesReady } ?: return@LaunchedEffect
+        val fix = live?.takeIf { following && tilesReady && archive != null } ?: return@LaunchedEffect
         val target = LatLng(fix.latitude, fix.longitude)
         map?.let { if (it.cameraPosition.target?.distanceTo(target)?.let { distance -> distance >= 8 } != false) {
             it.animateCamera(CameraUpdateFactory.newLatLngZoom(target, maxOf(it.cameraPosition.zoom, 15.0)), 400)

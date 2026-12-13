@@ -117,4 +117,5 @@
     <string name="osm_pack_failed">تعذر تثبيت حزمة الخريطة. لم تتغير الخرائط الحالية أو الفحوص المحفوظة.</string>
     <string name="osm_export_layer">تضمين خلفية OpenStreetMap</string>
     <string name="osm_export_fallback">تعذر عرض منطقة الخريطة لهذه الفحوص. تعرض المعاينة النقاط والشبكة المحددة.</string>
+    <string name="osm_world_overview">خريطة عالمية مبسطة. نزّل منطقة لعرض الشوارع والمباني وتصدير الصور مع الخريطة.</string>
 </resources>

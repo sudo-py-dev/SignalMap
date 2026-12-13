@@ -113,4 +113,5 @@
     <string name="osm_pack_failed">The map pack could not be installed. Existing maps and saved checks are unchanged.</string>
     <string name="osm_export_layer">Include OpenStreetMap background</string>
     <string name="osm_export_fallback">The map area could not be rendered for these checks; the preview uses dots and the selected grid.</string>
+    <string name="osm_world_overview">World overview. Download an area for streets, buildings, and map-backed PNGs.</string>
 </resources>
