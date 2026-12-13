@@ -48,10 +48,12 @@
     <string name="gps_accuracy">דיוק GPS: ±%1$d מטר</string>
     <plurals name="survey_checks">
         <item quantity="one">בדיקה אחת בסבב הזה</item>
+        <item quantity="two">שתי בדיקות בסבב הזה</item>
         <item quantity="other">%1$d בדיקות בסבב הזה</item>
     </plurals>
     <plurals name="unpinned_checks">
         <item quantity="one">בדיקה אחת בלי סיכת GPS</item>
+        <item quantity="two">שתי בדיקות בלי סיכת GPS</item>
         <item quantity="other">%1$d בדיקות בלי סיכת GPS</item>
     </plurals>
     <string name="long_range">בדיקה לטווח ארוך</string>

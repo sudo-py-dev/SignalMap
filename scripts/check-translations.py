@@ -26,6 +26,10 @@ for path in ROOT.glob('values-*/strings.xml'):
     if translated.keys() != default.keys():
         raise SystemExit(f'{path}: missing {default.keys() - translated.keys()}, extra {translated.keys() - default.keys()}')
     for key, item in translated.items():
-        if slots(item) != slots(default[key]):
+        actual, expected = slots(item), slots(default[key])
+        if item.tag == 'plurals' and path.parent.name == 'values-iw':
+            if actual.pop('two', None) != Counter():
+                raise SystemExit(f'{path}: expected a spelled-out Hebrew dual for {key}')
+        if actual != expected:
             raise SystemExit(f'{path}: formatting slots differ for {key}')
     print(f'{path.parent.name}: {len(translated)} localized resources match')
