@@ -303,12 +303,13 @@ internal fun GlassDialog(
 
 @Composable
 internal fun GlassMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val finish = LocalGlassFinish.current
+    val colors = MaterialTheme.colorScheme
     MaterialTheme(
-        colorScheme = MaterialTheme.colorScheme.copy(surfaceContainer = finish.overlay, surface = finish.overlay, surfaceTint = Color.Transparent),
+        // Map tiles and labels must not show through. Let the popup itself own the rounded surface and shadow.
+        colorScheme = colors.copy(surface = colors.surfaceContainer, surfaceTint = Color.Transparent),
         shapes = MaterialTheme.shapes.copy(extraSmall = GlassControlShape),
     ) {
-        DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = Modifier.border(glassRim(), GlassControlShape), content = content)
+        DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, content = content)
     }
 }
 
