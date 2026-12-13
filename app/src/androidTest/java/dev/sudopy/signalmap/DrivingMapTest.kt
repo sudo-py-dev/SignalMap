@@ -16,7 +16,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.core.view.descendants
 import androidx.test.platform.app.InstrumentationRegistry
@@ -69,9 +68,15 @@ class DrivingMapTest {
             map.get().moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(fix.latitude, fix.longitude), 4.0))
         }
         fun cameraLongitude() = requireNotNull(map.get().cameraPosition.target).longitude
-        rule.onNodeWithTag("map-tiles-ready").performTouchInput {
-            swipe(start = center, end = center.copy(x = center.x - width / 4f), durationMillis = 800)
+        val swipe = rule.runOnUiThread {
+            val view = root.descendants.filterIsInstance<MapView>().first()
+            val origin = IntArray(2).also(view::getLocationOnScreen)
+            val x = origin[0] + view.width / 2
+            val y = origin[1] + view.height / 2
+            "input swipe $x $y ${x - view.width / 4} $y 550"
         }
+        val input = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(swipe)
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(input).use { it.readBytes() }
         rule.waitUntil(5_000) { rule.runOnUiThread { abs(cameraLongitude() - fix.longitude) > 0.01 } }
         rule.onNodeWithTag("follow-me").performTouchInput { click(center) }
         rule.waitUntil(5_000) {
