@@ -22,6 +22,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddLocationAlt
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -175,11 +185,11 @@ class MainActivity : AppCompatActivity() {
         val liveRows = session?.let { id -> checks.count { it.surveyId == id } }
         Scaffold(
             topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }, actions = {
-                TextButton(onClick = { menu = true }, enabled = !busy) { Text(stringResource(R.string.more)) }
+                IconButton(onClick = { menu = true }, enabled = !busy) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(if (demo) stringResource(R.string.exit_demo) else stringResource(R.string.view_demo)) }, onClick = { menu = false; demo = !demo })
                     DropdownMenuItem(text = { Text(stringResource(R.string.enable_location)) }, onClick = { menu = false; askForLocation() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.settings)) }, onClick = { menu = false; settings = true })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.settings)) }, leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { menu = false; settings = true })
                     DropdownMenuItem(text = { Text(stringResource(R.string.end_survey)) }, enabled = session != null && !demo, onClick = {
                         menu = false; session = null; status = R.string.survey_ended
                     })
@@ -207,11 +217,12 @@ class MainActivity : AppCompatActivity() {
                                 liveRows != null -> pluralStringResource(R.plurals.survey_checks, liveRows, liveRows)
                                 else -> stringResource(R.string.instruction)
                             }
-                            Text(line, style = MaterialTheme.typography.bodyMedium)
+                            Text(line, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
                         }
                         Button(onClick = {
                             if (demo) demo = false else options = true
-                        }, enabled = demo || (ready && !busy), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                        }, enabled = demo || (ready && !busy), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("log-check")) {
+                            if (!demo) { Icon(Icons.Default.AddLocationAlt, null); Spacer(Modifier.width(8.dp)) }
                             Text(if (demo) stringResource(R.string.back_to_survey) else if (busy) stringResource(R.string.saving) else stringResource(R.string.log_check))
                         }
                     }
@@ -234,9 +245,11 @@ class MainActivity : AppCompatActivity() {
                     Text(stringResource(R.string.precise_note))
                     TextButton(onClick = { options = false; askForLocation() }) { Text(stringResource(R.string.enable_location)) }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
+                    .heightIn(min = 48.dp).testTag("long-range").toggleable(value = longRange, role = Role.Switch,
+                        onValueChange = { longRange = it })) {
                     Text(stringResource(R.string.long_range), Modifier.weight(1f))
-                    Switch(checked = longRange, onCheckedChange = { longRange = it })
+                    Switch(checked = longRange, onCheckedChange = null)
                 }
                 if (longRange) {
                     OutlinedTextField(
@@ -246,18 +259,22 @@ class MainActivity : AppCompatActivity() {
                         supportingText = { Text(stringResource(if (invalid) R.string.rssi_error else R.string.rssi_help)) },
                         isError = invalid,
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().testTag("optional-rssi"),
                     )
                 }
                 Result.entries.forEach { result ->
                     FilledTonalButton(
                         onClick = { log(result, parsed.takeIf { longRange }, longRange) },
                         enabled = !invalid,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag(result.name),
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = result.fill(), contentColor = result.tint(),
                         ),
-                    ) { Text(stringResource(result.label), Modifier.fillMaxWidth()) }
+                    ) {
+                        Icon(result.icon(), null)
+                        Spacer(Modifier.width(10.dp))
+                        Text(stringResource(result.label), Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -273,7 +290,11 @@ class MainActivity : AppCompatActivity() {
             items(rows.asReversed(), key = { it.id }) { check ->
                 ElevatedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(stringResource(check.result.label), color = if (isSystemOrSelectedDark()) check.result.fill() else check.result.tint(), style = MaterialTheme.typography.titleMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val color = if (isSystemOrSelectedDark()) check.result.fill() else check.result.tint()
+                            Icon(check.result.icon(), null, tint = color)
+                            Text(stringResource(check.result.label), color = color, style = MaterialTheme.typography.titleMedium)
+                        }
                         check.rssiDbm?.let { Text(stringResource(R.string.rssi_value, it)) }
                         Text(DateFormat.getDateTimeInstance().format(Date(check.checkedAtMs)), style = MaterialTheme.typography.bodySmall)
                         Text(check.fix?.let { stringResource(R.string.point_location, it.latitude, it.longitude, it.accuracyM) } ?: stringResource(R.string.no_gps_pin),
@@ -325,6 +346,12 @@ class MainActivity : AppCompatActivity() {
         ThemeChoice.SYSTEM -> isSystemInDarkTheme()
         ThemeChoice.LIGHT -> false
         ThemeChoice.DARK -> true
+    }
+
+    private fun Result.icon() = when (this) {
+        Result.GOOD -> Icons.Default.Check
+        Result.WEAK -> Icons.Default.Warning
+        Result.NO_CONTACT -> Icons.Default.Close
     }
 
     private fun Result.fill() = when (this) {

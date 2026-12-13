@@ -8,6 +8,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,18 +48,18 @@ internal enum class LanguageChoice(val tag: String, val label: Int) {
     BackHandler(onBack = onBack)
     Scaffold(topBar = {
         TopAppBar(title = { Text(stringResource(R.string.settings)) }, navigationIcon = {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
         })
     }) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.appearance), style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary)
-            SettingRow(R.string.theme_title, theme.label) { choice = R.string.theme_title }
+            SettingRow(Icons.Default.Palette, R.string.theme_title, theme.label) { choice = R.string.theme_title }
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary)
-            SettingRow(R.string.app_language, language.label) { choice = R.string.app_language }
+            SettingRow(Icons.Default.Language, R.string.app_language, language.label) { choice = R.string.app_language }
         }
     }
     if (choice != 0) {
@@ -71,10 +76,11 @@ internal enum class LanguageChoice(val tag: String, val label: Int) {
     }
 }
 
-@Composable private fun SettingRow(title: Int, selected: Int, onClick: () -> Unit) {
+@Composable private fun SettingRow(icon: ImageVector, title: Int, selected: Int, onClick: () -> Unit) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         ListItem(headlineContent = { Text(stringResource(title)) },
             supportingContent = { Text(stringResource(selected)) },
+            leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceVariant))
     }
 }

@@ -29,7 +29,7 @@ jobs:
       - name: Check translation resources
         run: python3 scripts/check-translations.py
       - name: Test and build map-free preview
-        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: signalmap-map-free-debug
