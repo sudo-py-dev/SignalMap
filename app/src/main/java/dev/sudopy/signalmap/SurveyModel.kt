@@ -70,6 +70,9 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
     private var olderJob: Job? = null
     internal var pendingImage: Bitmap? = null
 
+    // Keep the viewport across history navigation and recreation, never the MapView itself.
+    internal val viewports = mutableMapOf<Pair<Long, String?>, org.maplibre.android.camera.CameraPosition>()
+
     internal data class Notice(val message: Int, val result: Result? = null)
 
     internal fun start(restoredSession: Long?, restoredProjectId: Long) {

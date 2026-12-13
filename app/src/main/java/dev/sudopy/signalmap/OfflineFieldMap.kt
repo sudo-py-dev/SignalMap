@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -15,6 +17,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -86,6 +90,8 @@ internal fun OfflineFieldMap(
     modifier: Modifier = Modifier,
     onSavedPoint: (Check) -> Unit,
     onClearPick: () -> Unit,
+    initialCamera: CameraPosition? = null,
+    onSaveCamera: (CameraPosition) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -101,6 +107,7 @@ internal fun OfflineFieldMap(
         MapView(context)
     }
     var map by remember(view) { mutableStateOf<MapLibreMap?>(null) }
+    var cameraInitialized by remember(view) { mutableStateOf(false) }
     var moving by remember(view) { mutableStateOf(false) }
     var cameraFrame by remember(view) { mutableIntStateOf(0) }
     val names by produceState(emptyList<MapName>(), archive, context) {
@@ -164,6 +171,7 @@ internal fun OfflineFieldMap(
         }
         lifecycle.addObserver(observer)
         onDispose {
+            if (cameraInitialized) map?.cameraPosition?.let(onSaveCamera)
             alive = false
             lifecycle.removeObserver(observer)
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view.onPause()
@@ -178,9 +186,15 @@ internal fun OfflineFieldMap(
         latestLoaded(false)
         val region = mapRegionFor(archive)
         val point = pinned.firstNotNullOfOrNull { check -> check.fix?.takeIf { region?.bounds?.includes(it.latitude, it.longitude) == true } }
-        if (instance.cameraPosition.zoom < 2 || (archive != null && instance.cameraPosition.zoom < 8)) {
-            val center = if (archive == null) LatLng(14.0, 20.0) else point?.let { LatLng(it.latitude, it.longitude) } ?: LatLng(region?.centerLatitude ?: 31.4, region?.centerLongitude ?: 35.0)
-            instance.moveCamera(CameraUpdateFactory.newLatLngZoom(center, if (archive == null) 1.5 else 9.0))
+        if (!cameraInitialized) {
+            val update = if (initialCamera != null) {
+                CameraUpdateFactory.newCameraPosition(initialCamera)
+            } else {
+                val center = if (archive == null) LatLng(14.0, 20.0) else point?.let { LatLng(it.latitude, it.longitude) } ?: LatLng(region?.centerLatitude ?: 31.4, region?.centerLongitude ?: 35.0)
+                CameraUpdateFactory.newLatLngZoom(center, if (archive == null) 1.5 else 9.0)
+            }
+            instance.moveCamera(update)
+            cameraInitialized = true
         }
         instance.setStyle(Style.Builder().fromJson(offlineStyle(context, layer, archive))) {
             styleReady = true
@@ -228,7 +242,22 @@ internal fun OfflineFieldMap(
             previousTarget = fix
         }
     }
-    Box(modifier) {
+    // Observe without consuming touches. MapLibre can already be animating when a drag begins.
+    Box(
+        modifier.pointerInput(view) {
+            awaitEachGesture {
+                val start = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                while (true) {
+                    val touches = awaitPointerEvent(PointerEventPass.Initial).changes
+                    val finger = touches.firstOrNull { it.id == start.id && it.pressed } ?: break
+                    if (touches.size > 1 || (finger.position - start.position).getDistance() > viewConfiguration.touchSlop) {
+                        latestPan()
+                        break
+                    }
+                }
+            }
+        },
+    ) {
         AndroidView(factory = { view }, modifier = Modifier.fillMaxSize().testTag(if (tilesReady) "map-tiles-ready" else "map-tiles-loading"))
         val instance = map
         if (instance != null && tilesReady && (!moving || centered) && names.isNotEmpty()) {

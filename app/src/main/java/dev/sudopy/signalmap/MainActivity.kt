@@ -803,6 +803,7 @@ class MainActivity : AppCompatActivity() {
     @Composable private fun PinsMap(pinned: List<Check>, unpinned: Int, insets: PaddingValues, mapLayer: MapLayer) {
         val view = LocalView.current
         val archive = mapArchive.takeUnless { showRecenterOverview }
+        val viewportKey = survey.project.id to archive?.name
         var layerPicker by remember { mutableStateOf(false) }
         var loaded by remember(archive, mapLayer) { mutableStateOf(false) }
         var timedOut by remember(archive, mapLayer) { mutableStateOf(false) }
@@ -816,6 +817,8 @@ class MainActivity : AppCompatActivity() {
         key(archive, retry) {
             OfflineFieldMap(
                 archive, mapLayer, pinned, pickedPoint, liveFix, cameraFix, following, recenterRequest,
+                initialCamera = survey.viewports[viewportKey],
+                onSaveCamera = { survey.viewports[viewportKey] = it },
                 onClearPick = { pickedPoint = null },
                 onSavedPoint = { check ->
                     if (!survey.busy && !survey.changingProject && !imageLoading) removalCandidate = check
