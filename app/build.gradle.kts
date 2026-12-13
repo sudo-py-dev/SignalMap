@@ -161,3 +161,30 @@ tasks.register("verifyKotlinBuildPlugin") {
         check(kotlin == setOf("2.4.21")) { "Unexpected Kotlin Gradle plugin versions: $kotlin" }
     }
 }
+
+// The host-side test result listener also uses the AGP SDK helper dependency tree.
+configurations.configureEach {
+    if (name == "unified-test-platform-android-test-plugin-result-listener-gradle") {
+        resolutionStrategy.force(
+            "org.apache.commons:commons-lang3:3.18.0",
+            "org.apache.httpcomponents:httpclient:4.5.14",
+        )
+    }
+}
+
+tasks.register("verifyAndroidBuildHelpers") {
+    doLast {
+        val host = buildscript.configurations.getByName("classpath")
+        val listener = configurations.getByName("unified-test-platform-android-test-plugin-result-listener-gradle")
+        val shared = mapOf("commons-lang3" to "3.18.0", "httpclient" to "4.5.14")
+        val scoped = mapOf(host to shared + mapOf("jose4j" to "0.9.6", "jdom2" to "2.0.6.1"), listener to shared)
+        scoped.forEach { (configuration, expected) ->
+            val selected = configuration.incoming.resolutionResult.allComponents
+                .mapNotNull { it.moduleVersion }
+                .filter { it.name in expected }
+                .associate { it.name to it.version }
+            check(selected == expected) { "Unexpected Android tooling dependency versions for ${configuration.name}: $selected" }
+            logger.lifecycle("${configuration.name} build helper versions verified")
+        }
+    }
+}

@@ -39,6 +39,8 @@ jobs:
           python3 scripts/check-build-crypto.py "$report"
       - name: Check translation resources
         run: python3 scripts/check-translations.py
+      - name: Verify Android build helper versions
+        run: ./gradlew --no-daemon :app:verifyAndroidBuildHelpers
       - name: Test and build map-free preview
         run: |
           set -o pipefail
