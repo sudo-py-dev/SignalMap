@@ -829,13 +829,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (!following || cameraFix == null || recenterState(cameraFix, mapRegionFor(mapArchive)?.bounds) == RecenterState.OutsideRegion) {
             Box(Modifier.fillMaxSize().padding(Dimens.spaceL), contentAlignment = Alignment.BottomEnd) {
-                GlassIconButton(
-                    onClick = ::followMe,
-                    modifier = Modifier.testTag("follow-me"),
-                    overContent = true,
-                ) {
-                    Icon(Icons.Outlined.MyLocation, stringResource(R.string.map_recenter))
-                }
+                RecenterMapButton(onTap = ::followMe)
             }
         }
     }
@@ -857,5 +851,12 @@ internal fun BoxScope.OfflineOverviewDownloadCard(
             if (downloading) Text(stringResource(R.string.osm_pack_loading))
             if (failed) Text(stringResource(R.string.osm_pack_failed))
         }
+    }
+}
+
+@Composable
+internal fun RecenterMapButton(onTap: () -> Unit) {
+    GlassIconButton(onClick = onTap, modifier = Modifier.testTag("follow-me"), overContent = true) {
+        Icon(Icons.Outlined.MyLocation, stringResource(R.string.map_recenter))
     }
 }
