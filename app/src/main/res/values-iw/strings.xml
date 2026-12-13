@@ -79,5 +79,8 @@
     <string name="open_location_settings">פתיחת הגדרות המיקום</string>
     <string name="location_later">לא עכשיו</string>
     <string name="return_to_map">מפה</string>
-    <string name="map_not_loaded">המפה עדיין לא נטענה. אפשר להמשיך לתעד או לצפות בבדיקות השמורות.</string>
+    <string name="map_loading">טוענים את המפה…</string>
+    <string name="map_unavailable">המפה לא זמינה</string>
+    <string name="map_not_loaded">בדקו את החיבור או נסו שוב. עדיין אפשר לתעד בדיקות ולצפות בתוצאות השמורות.</string>
+    <string name="map_retry">לטעון שוב את המפה</string>
 </resources>

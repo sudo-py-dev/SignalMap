@@ -85,5 +85,8 @@
     <string name="open_location_settings">فتح إعدادات الموقع</string>
     <string name="location_later">ليس الآن</string>
     <string name="return_to_map">الخريطة</string>
-    <string name="map_not_loaded">لم تُحمّل الخريطة بعد. يمكنك مواصلة التسجيل أو عرض الاختبارات المحفوظة.</string>
+    <string name="map_loading">جارٍ تحميل الخريطة…</string>
+    <string name="map_unavailable">الخريطة غير متاحة</string>
+    <string name="map_not_loaded">تحقّق من الاتصال أو حاول مرة أخرى. لا يزال بإمكانك تسجيل الاختبارات وعرض النتائج المحفوظة.</string>
+    <string name="map_retry">إعادة تحميل الخريطة</string>
 </resources>

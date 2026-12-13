@@ -22,14 +22,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.AddLocationAlt
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.outlined.AddLocationAlt
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -282,32 +283,32 @@ class MainActivity : AppCompatActivity() {
                             enabled = !busy,
                         ) {
                             Icon(
-                                if (showSavedChecks) Icons.Default.MyLocation else Icons.AutoMirrored.Filled.List,
+                                if (showSavedChecks) Icons.Outlined.Map else Icons.AutoMirrored.Outlined.List,
                                 stringResource(if (showSavedChecks) R.string.return_to_map else R.string.saved_checks),
                             )
                         }
                     }
                     Box(Modifier.padding(end = Dimens.spaceL)) {
                         GlassIconButton(onClick = { menu = true }, enabled = !busy) {
-                            Icon(Icons.Default.MoreVert, stringResource(R.string.more))
+                            Icon(Icons.Outlined.MoreVert, stringResource(R.string.more))
                         }
                         GlassMenu(expanded = menu, onDismiss = { menu = false }) {
                             GlassMenuItem(
                                 text = { Text(stringResource(R.string.enable_location)) },
-                                icon = Icons.Default.MyLocation,
+                                icon = Icons.Outlined.MyLocation,
                                 enabled = !mapPermission || !systemLocation,
                                 onClick = {
                                     menu = false
                                     showLocationIntro = true
                                 },
                             )
-                            GlassMenuItem(text = { Text(stringResource(R.string.settings)) }, icon = Icons.Default.Settings, onClick = {
+                            GlassMenuItem(text = { Text(stringResource(R.string.settings)) }, icon = Icons.Outlined.Settings, onClick = {
                                 menu = false
                                 settings = true
                             })
                             GlassMenuItem(
                                 text = { Text(stringResource(R.string.end_survey)) },
-                                icon = Icons.Default.Flag,
+                                icon = Icons.Outlined.Flag,
                                 enabled = ready && survey.session != null,
                                 onClick = {
                                     menu = false
@@ -317,7 +318,7 @@ class MainActivity : AppCompatActivity() {
                             )
                             GlassMenuItem(
                                 text = { Text(stringResource(R.string.image_export)) },
-                                icon = Icons.Default.Image,
+                                icon = Icons.Outlined.Image,
                                 enabled = survey.pins.isNotEmpty() && !imageLoading,
                                 onClick = {
                                     menu = false
@@ -326,7 +327,7 @@ class MainActivity : AppCompatActivity() {
                             )
                             GlassMenuItem(
                                 text = { Text(stringResource(R.string.export_csv)) },
-                                icon = Icons.Default.Download,
+                                icon = Icons.Outlined.Download,
                                 enabled = rows.isNotEmpty(),
                                 onClick = {
                                     menu = false
@@ -387,7 +388,7 @@ class MainActivity : AppCompatActivity() {
                                     strokeWidth = Dimens.progressStroke,
                                 )
                             } else {
-                                Icon(Icons.Default.AddLocationAlt, null)
+                                Icon(Icons.Outlined.AddLocationAlt, null)
                             }
                             Spacer(Modifier.width(Dimens.spaceS))
                             Text(if (busy) stringResource(R.string.saving) else stringResource(R.string.log_check))
@@ -612,47 +613,50 @@ class MainActivity : AppCompatActivity() {
                 mapStyleOptions = MapStyleOptions.loadRawResourceStyle(context, if (dark) R.raw.map_dark else R.raw.map_field),
             )
         }
-        var mapLoaded by remember { mutableStateOf(false) }
-        var loadingTimedOut by remember { mutableStateOf(false) }
-        LaunchedEffect(mapLoaded) {
+        var mapAttempt by remember { mutableIntStateOf(0) }
+        val attempt = mapAttempt
+        var mapLoaded by remember(attempt) { mutableStateOf(false) }
+        var loadingTimedOut by remember(attempt) { mutableStateOf(false) }
+        LaunchedEffect(attempt, mapLoaded) {
             if (!mapLoaded) {
                 delay(8_000)
                 loadingTimedOut = true
             }
         }
-        GoogleMap(
-            modifier = Modifier.fillMaxSize(),
-            cameraPositionState = camera,
-            properties = properties,
-            contentPadding = PaddingValues(start = Dimens.spaceS, end = Dimens.spaceS, bottom = Dimens.spaceS),
-            uiSettings = MapUiSettings(myLocationButtonEnabled = false, zoomControlsEnabled = false),
-            onMapLoaded = { mapLoaded = true },
-        ) {
-            pinned.forEach { check ->
-                key(check.id) {
-                    val fix = requireNotNull(check.fix)
-                    val hue = check.result.style.mapHue
-                    Marker(
-                        state = remember { MarkerState(position = LatLng(fix.latitude, fix.longitude)) },
-                        title = stringResource(check.result.label),
-                        snippet = check.rssiDbm?.let { stringResource(R.string.rssi_value, it) }
-                            ?: stringResource(R.string.gps_accuracy, fix.accuracyM.toInt()),
-                        icon = remember(hue) { BitmapDescriptorFactory.defaultMarker(hue) },
-                    )
-                }
-            }
-        }
-        if (loadingTimedOut && !mapLoaded) {
-            Box(Modifier.fillMaxSize().padding(Dimens.spaceL), contentAlignment = Alignment.TopCenter) {
-                GlassPanel(overContent = true) {
-                    Column(Modifier.padding(Dimens.spaceM)) {
-                        Text(stringResource(R.string.map_not_loaded))
-                        TextButton(onClick = { showSavedChecks = true }) { Text(stringResource(R.string.saved_checks)) }
+        key(attempt) {
+            GoogleMap(
+                modifier = Modifier.fillMaxSize(),
+                cameraPositionState = camera,
+                properties = properties,
+                contentPadding = PaddingValues(start = Dimens.spaceS, end = Dimens.spaceS, bottom = Dimens.spaceS),
+                uiSettings = MapUiSettings(myLocationButtonEnabled = false, zoomControlsEnabled = false),
+                onMapLoaded = { if (attempt == mapAttempt) mapLoaded = true },
+            ) {
+                pinned.forEach { check ->
+                    key(check.id) {
+                        val fix = requireNotNull(check.fix)
+                        val hue = check.result.style.mapHue
+                        Marker(
+                            state = remember { MarkerState(position = LatLng(fix.latitude, fix.longitude)) },
+                            title = stringResource(check.result.label),
+                            snippet = check.rssiDbm?.let { stringResource(R.string.rssi_value, it) }
+                                ?: stringResource(R.string.gps_accuracy, fix.accuracyM.toInt()),
+                            icon = remember(hue) { BitmapDescriptorFactory.defaultMarker(hue) },
+                        )
                     }
                 }
             }
         }
-        if ((unpinned > 0 || survey.hasOlderPins) && !(loadingTimedOut && !mapLoaded)) {
+        if (!mapLoaded) {
+            Box(Modifier.fillMaxSize().padding(Dimens.spaceL), contentAlignment = Alignment.TopCenter) {
+                if (loadingTimedOut) {
+                    MapRecovery(onRetry = { mapAttempt++ }, onHistory = { showSavedChecks = true })
+                } else {
+                    MapLoadingNotice()
+                }
+            }
+        }
+        if (mapLoaded && (unpinned > 0 || survey.hasOlderPins)) {
             Box(Modifier.fillMaxSize().padding(Dimens.spaceM), contentAlignment = Alignment.TopStart) {
                 GlassPanel(shape = GlassControlShape, overContent = true) {
                     Column(Modifier.padding(Dimens.spaceM)) {
@@ -677,7 +681,7 @@ class MainActivity : AppCompatActivity() {
             contentAlignment = Alignment.BottomEnd,
         ) {
             GlassIconButton(onClick = ::recenterMap, enabled = !survey.busy && !locating, overContent = true) {
-                Icon(Icons.Default.MyLocation, stringResource(R.string.map_recenter))
+                Icon(Icons.Outlined.MyLocation, stringResource(R.string.map_recenter))
             }
         }
     }
