@@ -21,21 +21,21 @@ configurations.configureEach {
     when {
         name == "androidLintTool" -> {
             resolutionStrategy.force(
-                "com.google.guava:guava:33.7.2-jre",
-                "org.bouncycastle:bcprov-jdk18on:1.85",
-                "org.bouncycastle:bcpkix-jdk18on:1.85",
-                "org.bouncycastle:bcutil-jdk18on:1.85",
-                "org.apache.commons:commons-lang3:3.18.0",
+                "com.google.guava:guava:33.8.0-jre",
+                "org.bouncycastle:bcprov-jdk18on:1.87",
+                "org.bouncycastle:bcpkix-jdk18on:1.87",
+                "org.bouncycastle:bcutil-jdk18on:1.87",
+                "org.apache.commons:commons-lang3:3.22.0",
                 "org.apache.httpcomponents:httpclient:4.5.14",
             )
         }
 
         name.startsWith("unified-test-platform-") -> {
-            resolutionStrategy.force("com.google.guava:guava:33.7.2-jre")
+            resolutionStrategy.force("com.google.guava:guava:33.8.0-jre")
         }
 
         name.endsWith("AndroidTestCompileClasspath") || name.endsWith("AndroidTestRuntimeClasspath") -> {
-            resolutionStrategy.force("com.google.guava:guava:33.7.2-android")
+            resolutionStrategy.force("com.google.guava:guava:33.8.0-android")
         }
     }
 }
@@ -54,21 +54,21 @@ tasks.register("verifyToolingGuava") {
                 .map { it.version }
                 .toSet()
         }
-        check(guava(host) == setOf("33.7.2-jre")) { "Unexpected build classpath Guava version" }
-        check(guava(lintTool) == setOf("33.7.2-jre")) { "Unexpected Android lint tool Guava version" }
+        check(guava(host) == setOf("33.8.0-jre")) { "Unexpected build classpath Guava version" }
+        check(guava(lintTool) == setOf("33.8.0-jre")) { "Unexpected Android lint tool Guava version" }
         val versions = lintTool.incoming.resolutionResult.allComponents.mapNotNull { it.moduleVersion }
         val expected = mapOf(
-            "org.bouncycastle:bcprov-jdk18on" to "1.85",
-            "org.bouncycastle:bcpkix-jdk18on" to "1.85",
-            "org.bouncycastle:bcutil-jdk18on" to "1.85",
-            "org.apache.commons:commons-lang3" to "3.18.0",
+            "org.bouncycastle:bcprov-jdk18on" to "1.87",
+            "org.bouncycastle:bcpkix-jdk18on" to "1.87",
+            "org.bouncycastle:bcutil-jdk18on" to "1.87",
+            "org.apache.commons:commons-lang3" to "3.22.0",
             "org.apache.httpcomponents:httpclient" to "4.5.14",
         )
         val selected = versions.filter { "${it.group}:${it.name}" in expected }.associate { "${it.group}:${it.name}" to it.version }
         check(selected == expected) { "Unexpected host lint dependency versions: $selected" }
 
-        check(guava(testCore) == setOf("33.7.2-jre")) { "Unexpected host test Guava version" }
-        check(guava(testRuntime).all { it == "33.7.2-android" }) { "Unexpected Android test Guava version" }
+        check(guava(testCore) == setOf("33.8.0-jre")) { "Unexpected host test Guava version" }
+        check(guava(testRuntime).all { it == "33.8.0-android" }) { "Unexpected Android test Guava version" }
         check(guava(releaseRuntime).isEmpty()) { "Guava must not be added to the release APK" }
     }
 }
@@ -173,7 +173,10 @@ tasks.register("verifyKotlinBuildPlugin") {
 configurations.configureEach {
     if (name == "unified-test-platform-android-test-plugin-result-listener-gradle") {
         resolutionStrategy.force(
-            "org.apache.commons:commons-lang3:3.18.0",
+            "org.bouncycastle:bcprov-jdk18on:1.87",
+            "org.bouncycastle:bcpkix-jdk18on:1.87",
+            "org.bouncycastle:bcutil-jdk18on:1.87",
+            "org.apache.commons:commons-lang3:3.22.0",
             "org.apache.httpcomponents:httpclient:4.5.14",
         )
     }
@@ -183,8 +186,10 @@ tasks.register("verifyAndroidBuildHelpers") {
     doLast {
         val host = buildscript.configurations.getByName("classpath")
         val listener = configurations.getByName("unified-test-platform-android-test-plugin-result-listener-gradle")
-        val shared = mapOf("commons-lang3" to "3.18.0", "httpclient" to "4.5.14")
-        val scoped = mapOf(host to shared + mapOf("jose4j" to "0.9.6", "jdom2" to "2.0.6.1"), listener to shared)
+        val shared = mapOf("commons-lang3" to "3.22.0", "httpclient" to "4.5.14")
+        val listenerCrypto = setOf("bcprov-jdk18on", "bcpkix-jdk18on", "bcutil-jdk18on")
+            .associateWith { "1.87" }
+        val scoped = mapOf(host to shared + mapOf("jose4j" to "0.9.6", "jdom2" to "2.0.6.1"), listener to shared + listenerCrypto)
         scoped.forEach { (configuration, expected) ->
             val selected = configuration.incoming.resolutionResult.allComponents
                 .mapNotNull { it.moduleVersion }

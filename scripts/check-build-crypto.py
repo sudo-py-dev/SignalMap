@@ -11,6 +11,6 @@ for module in ("bcprov-jdk18on", "bcpkix-jdk18on", "bcutil-jdk18on"):
         report,
     )
     selected = {replacement or requested for requested, replacement in matches}
-    if selected != {"1.85"}:
+    if selected != {"1.87"}:
         raise SystemExit(f"Unexpected resolved build classpath for {module}: {sorted(selected)}")
-    print(f"Verified build classpath: {module} 1.85")
+    print(f"Verified build classpath: {module} 1.87")
