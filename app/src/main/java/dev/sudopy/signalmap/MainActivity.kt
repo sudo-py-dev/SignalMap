@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.AddLocationAlt
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MyLocation
@@ -36,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -73,7 +76,8 @@ class MainActivity : AppCompatActivity() {
     private var liveFix by mutableStateOf<GpsFix?>(null)
     private var cameraFix by mutableStateOf<GpsFix?>(null)
     private var following by mutableStateOf(true)
-    private var mapLayer by mutableStateOf(MapLayer.STREET)
+    private var layerOverride by mutableStateOf<MapLayer?>(null)
+    private var preferredLayer by mutableStateOf<MapLayer?>(null)
     private var showRecenterOverview by mutableStateOf(false)
     private var recenterRequest by mutableIntStateOf(0)
     private var locationNotice by mutableIntStateOf(0)
@@ -138,8 +142,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        mapLayer = MapLayer.fromId(preferences.getString("map-layer", null))
         val selectedRegion = preferences.getString("offline-map-region", "israel-north")
+        preferredLayer = preferences.getString("map-layer", null)?.let(MapLayer::fromId)
         mapArchive = restoreOfflineRegion(mapPackDirectory, selectedRegion)
         theme = ThemeChoice.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: ThemeChoice.SYSTEM
         settings = savedInstanceState?.getBoolean("settings") ?: false
@@ -171,13 +175,15 @@ class MainActivity : AppCompatActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
+            val defaultLayer = preferredLayer ?: if (dark) MapLayer.DARK else MapLayer.STREET
             SignalMapTheme(dark) {
                 if (settings) {
                     SettingsScreen(
-                        defaultMapLayer = MapLayer.fromId(preferences.getString("map-layer", null)),
+                        defaultMapLayer = preferredLayer,
                         onMapLayer = {
-                            mapLayer = it
-                            preferences.edit().putString("map-layer", it.id).apply()
+                            layerOverride = null
+                            preferredLayer = it
+                            preferences.edit().putString("map-layer", it?.id).apply()
                         },
                         onMapPacks = {
                             settings = false
@@ -188,12 +194,13 @@ class MainActivity : AppCompatActivity() {
                         onBack = { settings = false },
                         onTheme = {
                             theme = it
+                            layerOverride = null
                             preferences.edit().putString("theme", it.name).apply()
                         },
                         onLanguage = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it.tag)) },
                     )
                 } else {
-                    SurveyScreen()
+                    SurveyScreen(layerOverride ?: defaultLayer)
                 }
             }
         }
@@ -341,7 +348,7 @@ class MainActivity : AppCompatActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun SurveyScreen() {
+    private fun SurveyScreen(mapLayer: MapLayer) {
         val view = LocalView.current
         var menu by remember { mutableStateOf(false) }
         val busy = survey.busy
@@ -410,7 +417,7 @@ class MainActivity : AppCompatActivity() {
                 })
             },
             bottomBar = {
-                Column {
+                Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
                     if (mapVisible) {
                         val visibleRegion = mapRegionFor(mapArchive).takeUnless { showRecenterOverview }
                         val suggestion = if (mapPermission && systemLocation) {
@@ -444,10 +451,10 @@ class MainActivity : AppCompatActivity() {
                         )
                     }
                     GlassPanel(
-                        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM),
+                        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceS),
                         overContent = mapVisible,
                     ) {
-                        Column(Modifier.fillMaxWidth().padding(Dimens.spaceL), verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+                        Column(Modifier.fillMaxWidth().padding(Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
                             val picked = pickedPoint
                             if (mapVisible && picked != null && !busy && !stopped) {
                                 PickedPointRow(onClear = { pickedPoint = null })
@@ -470,7 +477,8 @@ class MainActivity : AppCompatActivity() {
                                 }
                                 Text(
                                     line,
-                                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                    Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                                    textAlign = TextAlign.Center,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
@@ -514,7 +522,7 @@ class MainActivity : AppCompatActivity() {
             },
         ) { insets ->
             if (mapVisible) {
-                key(survey.project.id) { PinsMap(survey.pins, survey.unpinned, insets) }
+                key(survey.project.id) { PinsMap(survey.pins, survey.unpinned, insets, mapLayer) }
             } else {
                 Box(Modifier.fillMaxSize().padding(insets)) {
                     PointList(rows, missingMap = mapArchive == null)
@@ -771,7 +779,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    @Composable private fun PinsMap(pinned: List<Check>, unpinned: Int, insets: PaddingValues) {
+    @Composable private fun PinsMap(pinned: List<Check>, unpinned: Int, insets: PaddingValues, mapLayer: MapLayer) {
         val view = LocalView.current
         val archive = mapArchive.takeUnless { showRecenterOverview }
         var layerPicker by remember { mutableStateOf(false) }
@@ -807,10 +815,16 @@ class MainActivity : AppCompatActivity() {
                     loaded = it
                     if (it) timedOut = false
                 },
-                modifier = Modifier.fillMaxSize().padding(insets),
+                modifier = Modifier.fillMaxSize(),
             )
         }
+        val shade = MaterialTheme.colorScheme.background
+        Box(
+            Modifier.fillMaxWidth().height(insets.calculateTopPadding())
+                .background(Brush.verticalGradient(listOf(shade.copy(alpha = 0.88f), Color.Transparent))),
+        )
         Box(Modifier.fillMaxSize().padding(insets)) {
+            LiveMapAttribution(Modifier.align(Alignment.BottomStart).padding(start = Dimens.spaceM))
             MapOverlays(pinned.size, unpinned, loaded, timedOut, onRetry = {
                 timedOut = false
                 retry++
@@ -822,18 +836,20 @@ class MainActivity : AppCompatActivity() {
                         locationNotice = 0
                     }
                 }
-                GlassPanel(Modifier.align(Alignment.TopCenter).padding(top = Dimens.primaryControl + Dimens.spaceL)) {
+                GlassPanel(Modifier.align(Alignment.TopCenter).padding(top = Dimens.primaryControl + Dimens.spaceL), overContent = true) {
                     Text(stringResource(locationNotice), Modifier.padding(Dimens.spaceM).semantics { liveRegion = LiveRegionMode.Polite })
                 }
             }
-            Box(Modifier.align(Alignment.TopEnd).padding(Dimens.spaceS)) {
-                TextButton(onClick = { layerPicker = true }) { Text(stringResource(mapLayer.label)) }
-                DropdownMenu(layerPicker, onDismissRequest = { layerPicker = false }) {
+            Box(Modifier.align(Alignment.TopEnd).padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXs)) {
+                GlassIconButton(onClick = { layerPicker = true }, overContent = true) {
+                    Icon(Icons.Outlined.Layers, stringResource(mapLayer.label))
+                }
+                GlassMenu(layerPicker, onDismiss = { layerPicker = false }) {
                     MapLayer.entries.forEach { layer ->
-                        DropdownMenuItem(text = { Text(stringResource(layer.label)) }, onClick = {
-                            mapLayer = layer
+                        GlassChoiceItem(stringResource(layer.label), mapLayer == layer) {
+                            layerOverride = layer
                             layerPicker = false
-                        })
+                        }
                     }
                 }
             }
@@ -851,7 +867,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (mapLoaded && (unpinned > 0 || survey.hasOlderPins)) {
-            Box(Modifier.fillMaxSize().padding(Dimens.spaceM), contentAlignment = Alignment.TopStart) {
+            Box(Modifier.fillMaxSize().padding(start = Dimens.spaceM, end = Dimens.toolbarHeight + Dimens.spaceM), contentAlignment = Alignment.TopStart) {
                 GlassPanel(shape = GlassControlShape, overContent = true) {
                     Column(Modifier.padding(Dimens.spaceM)) {
                         if (survey.hasOlderPins) {
@@ -884,8 +900,8 @@ internal fun OfflineMapsBar(
     progress: Int? = null,
     onShortcut: () -> Unit = {},
 ) {
-    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS)) {
+    GlassPanel(Modifier.padding(horizontal = Dimens.spaceM), overContent = true) {
+        Column {
             if (progress != null) DownloadProgress(progress)
             if (shortcutLabel != null) {
                 Button(
@@ -893,14 +909,15 @@ internal fun OfflineMapsBar(
                     modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget).testTag("offline-map-shortcut"),
                 ) { Text(shortcutLabel) }
             }
-            FilledTonalButton(
-                onClick = onOpen,
-                modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget).testTag("offline-maps"),
+            Row(
+                modifier = Modifier.heightIn(min = Dimens.touchTarget).testTag("offline-maps")
+                    .clickable(role = Role.Button, onClick = onOpen).padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
             ) {
-                Icon(Icons.Outlined.Map, contentDescription = null)
-                Spacer(Modifier.width(Dimens.spaceS))
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
-                    Text(stringResource(R.string.osm_offline_maps))
+                Icon(Icons.Outlined.Map, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Column(Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.Start) {
+                    Text(stringResource(R.string.osm_offline_maps), style = MaterialTheme.typography.labelLarge)
                     if (status != null) {
                         Text(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.labelSmall)
                     }

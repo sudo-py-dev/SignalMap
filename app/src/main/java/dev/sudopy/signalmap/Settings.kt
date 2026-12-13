@@ -5,12 +5,17 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.BrightnessAuto
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,6 +25,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import dev.sudopy.signalmap.SignalMapDimensions as Dimens
@@ -51,8 +57,8 @@ internal enum class LanguageChoice(val tag: String, val label: Int) {
 internal fun SettingsScreen(
     theme: ThemeChoice,
     language: LanguageChoice,
-    defaultMapLayer: MapLayer,
-    onMapLayer: (MapLayer) -> Unit,
+    defaultMapLayer: MapLayer?,
+    onMapLayer: (MapLayer?) -> Unit,
     onMapPacks: () -> Unit,
     onBack: () -> Unit,
     onTheme: (ThemeChoice) -> Unit,
@@ -76,7 +82,15 @@ internal fun SettingsScreen(
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
-            SettingPicker(Icons.Outlined.Palette, R.string.theme_title, theme, ThemeChoice.entries, ThemeChoice::label, onTheme)
+            ThemePicker(theme, onTheme)
+            SettingPicker(
+                Icons.Outlined.Layers,
+                R.string.osm_default_layer,
+                defaultMapLayer,
+                listOf(null) + MapLayer.entries,
+                { it?.label ?: R.string.layer_follow_theme },
+                onMapLayer,
+            )
             Spacer(Modifier.height(Dimens.spaceS))
             Text(
                 stringResource(R.string.language),
@@ -85,8 +99,44 @@ internal fun SettingsScreen(
                 color = MaterialTheme.colorScheme.primary,
             )
             SettingPicker(Icons.Outlined.Language, R.string.app_language, language, LanguageChoice.entries, LanguageChoice::label, onLanguage)
-            SettingPicker(Icons.Outlined.Palette, R.string.osm_default_layer, defaultMapLayer, MapLayer.entries, MapLayer::label, onMapLayer)
-            TextButton(onClick = onMapPacks) { Text(stringResource(R.string.osm_download_area)) }
+            GlassAction(onClick = onMapPacks, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.osm_download_area)) }
+        }
+    }
+}
+
+@Composable
+internal fun ThemePicker(theme: ThemeChoice, onTheme: (ThemeChoice) -> Unit) {
+    val view = LocalView.current
+    val title = stringResource(R.string.theme_title)
+    Row(
+        Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = title }.height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
+    ) {
+        ThemeChoice.entries.forEach { choice ->
+            val selected = theme == choice
+            val colors = MaterialTheme.colorScheme
+            Box(Modifier.weight(1f)) {
+                GlassRowCard(selected = selected) {
+                    Column(
+                        Modifier.fillMaxSize().selectable(selected, role = Role.RadioButton) {
+                            view.signalHaptic()
+                            onTheme(choice)
+                        }.padding(horizontal = Dimens.spaceXs, vertical = Dimens.spaceL),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
+                    ) {
+                        val icon = when (choice) {
+                            ThemeChoice.SYSTEM -> Icons.Outlined.BrightnessAuto
+                            ThemeChoice.LIGHT -> Icons.Outlined.LightMode
+                            ThemeChoice.DARK -> Icons.Outlined.DarkMode
+                        }
+                        Surface(shape = GlassActionShape, color = if (selected) colors.primary else colors.surface) {
+                            Icon(icon, null, Modifier.padding(Dimens.spaceS))
+                        }
+                        Text(stringResource(choice.label), style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
+                }
+            }
         }
     }
 }

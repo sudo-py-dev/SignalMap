@@ -168,7 +168,8 @@ internal fun OfflineFieldMap(
     LaunchedEffect(map, styleReady, picked, live) {
         val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
         style.setPointLayer("picked-point", 0xFF234E91.toInt(), 8f, listOfNotNull(picked))
-        style.setPointLayer("live-position", 0xFF246BCE.toInt(), 6f, listOfNotNull(live))
+        style.setPointLayer("live-halo", 0x402798FF, 19f, listOfNotNull(live), stroke = 0f)
+        style.setPointLayer("live-position", 0xFF007AFF.toInt(), 8f, listOfNotNull(live), stroke = 3f)
     }
     var previousTarget by remember(view, following, archive, recenterRequest) { mutableStateOf<GpsFix?>(null) }
     LaunchedEffect(map, styleReady, following, cameraHint, archive, recenterRequest) {
@@ -197,7 +198,6 @@ internal fun OfflineFieldMap(
                 }
             }
         }
-        LiveMapAttribution(Modifier.align(Alignment.BottomStart).padding(start = Dimens.spaceS, bottom = Dimens.spaceXs))
     }
 }
 
@@ -221,7 +221,7 @@ internal fun LiveMapAttribution(modifier: Modifier = Modifier) {
     }
 }
 
-private fun Style.setPointLayer(id: String, color: Int, radius: Float, locations: List<GpsFix>) {
+private fun Style.setPointLayer(id: String, color: Int, radius: Float, locations: List<GpsFix>, stroke: Float = 2f) {
     val data = FeatureCollection.fromFeatures(locations.map { fix -> Feature.fromGeometry(Point.fromLngLat(fix.longitude, fix.latitude)) })
     val existing = getSourceAs<GeoJsonSource>(id)
     if (existing != null) {
@@ -229,5 +229,5 @@ private fun Style.setPointLayer(id: String, color: Int, radius: Float, locations
         return
     }
     addSource(GeoJsonSource(id, data))
-    addLayer(CircleLayer(id, id).withProperties(circleColor(color), circleRadius(radius), circleStrokeColor(0xFFFFFFFF.toInt()), circleStrokeWidth(2f)))
+    addLayer(CircleLayer(id, id).withProperties(circleColor(color), circleRadius(radius), circleStrokeColor(0xFFFFFFFF.toInt()), circleStrokeWidth(stroke)))
 }
