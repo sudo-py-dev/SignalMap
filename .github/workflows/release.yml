@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       version_tag:
-        description: Existing version tag pointing to the selected main SHA (vX.Y.Z)
+        description: Existing version tag at the selected main SHA (vX.Y.Z or vX.Y.Z-beta.N)
         required: true
         type: string
 permissions:
@@ -19,7 +19,7 @@ jobs:
           VERSION_TAG: ${{ inputs.version_tag }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          [[ "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[1-9][0-9]*)?$ ]]
           [[ "$SOURCE_COMMIT" =~ ^[a-f0-9]{40}([a-f0-9]{24})?$ ]]
           ref="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${VERSION_TAG}")"
           kind="$(jq -r .object.type <<< "$ref")"
