@@ -1,7 +1,10 @@
 package dev.sudopy.signalmap
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import android.location.Location
 import android.location.LocationManager
 import android.os.Bundle
@@ -38,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.os.CancellationSignal
@@ -70,8 +74,10 @@ class MainActivity : AppCompatActivity() {
     private var settings by mutableStateOf(false)
     private var mapForeground by mutableStateOf(false)
     private var mapPermission by mutableStateOf(false)
+    private var systemLocation by mutableStateOf(false)
+    private var showLocationIntro by mutableStateOf(false)
+    private val locationPrefs by lazy { getSharedPreferences("location_prompt", MODE_PRIVATE) }
     private var locating by mutableStateOf(false)
-    private var recenterAfterPermission = false
     private var recenterJob: Job? = null
     private var mapCenter by mutableStateOf<GpsFix?>(null)
     private var imageSheet by mutableStateOf(false)
@@ -83,8 +89,6 @@ class MainActivity : AppCompatActivity() {
     private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         mapPermission = hasPrecise()
         status = if (mapPermission) R.string.gps_ready else R.string.precise_off
-        if (recenterAfterPermission && mapPermission) recenterMap()
-        recenterAfterPermission = false
     }
     private val export = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri == null) return@registerForActivityResult
@@ -164,7 +168,12 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         mapPermission = hasPrecise()
+        systemLocation = locationIsOn()
         mapForeground = true
+        if ((!mapPermission || !systemLocation) && !locationPrefs.getBoolean("seen", false)) {
+            locationPrefs.edit().putBoolean("seen", true).apply()
+            showLocationIntro = true
+        }
     }
 
     override fun onPause() {
@@ -173,11 +182,23 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    private fun locationIsOn(): Boolean = LocationManagerCompat.isLocationEnabled(getSystemService(LocationManager::class.java))
+
+    private fun enableLocation() {
+        if (!locationIsOn()) {
+            startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+        } else if (!hasPrecise()) {
+            if (locationPrefs.getBoolean("requested", false) &&
+                !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)) {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            } else askForLocation()
+        }
+    }
+
     private fun recenterMap() {
         if (locating || busy) return
-        if (!hasPrecise()) {
-            recenterAfterPermission = true
-            askForLocation()
+        if (!locationIsOn() || !hasPrecise()) {
+            showLocationIntro = true
             return
         }
         locating = true
@@ -206,7 +227,10 @@ class MainActivity : AppCompatActivity() {
     private fun hasPrecise() = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED
 
-    private fun askForLocation() = permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+    private fun askForLocation() {
+        locationPrefs.edit().putBoolean("requested", true).apply()
+        permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+    }
 
     private fun log(result: Result, rssiDbm: Int?, longRange: Boolean) {
         if (busy || !ready || demo) return
@@ -265,7 +289,7 @@ class MainActivity : AppCompatActivity() {
                 IconButton(onClick = { menu = true }, enabled = !busy) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(if (demo) stringResource(R.string.exit_demo) else stringResource(R.string.view_demo)) }, onClick = { menu = false; demo = !demo })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.enable_location)) }, onClick = { menu = false; askForLocation() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.enable_location)) }, enabled = !mapPermission || !systemLocation, onClick = { menu = false; showLocationIntro = true })
                     DropdownMenuItem(text = { Text(stringResource(R.string.settings)) }, leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { menu = false; settings = true })
                     DropdownMenuItem(text = { Text(stringResource(R.string.end_survey)) }, enabled = session != null && !demo, onClick = {
                         menu = false; session = null; status = R.string.survey_ended
@@ -308,6 +332,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        if (showLocationIntro) LocationIntro()
         if (options) CheckSheet()
         if (imageSheet) ImageExportSheet(checks, { imageSheet = false }) { layers ->
             pendingLayers = layers
@@ -315,6 +340,36 @@ class MainActivity : AppCompatActivity() {
             imageSheet = false
             exportImage.launch("SignalMap-survey.png")
         }
+    }
+
+    @Composable private fun LocationIntro() {
+        AlertDialog(
+            onDismissRequest = { showLocationIntro = false },
+            title = { Text(stringResource(if (systemLocation) R.string.enable_location else R.string.turn_on_location)) },
+            text = {
+                Text(
+                    stringResource(if (systemLocation) R.string.location_intro else R.string.location_system_off),
+                    Modifier.verticalScroll(rememberScrollState()),
+                )
+            },
+            confirmButton = {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Button(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        onClick = { showLocationIntro = false; enableLocation() },
+                    ) {
+                        Text(
+                            stringResource(if (systemLocation) R.string.enable_location else R.string.open_location_settings),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    TextButton(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        onClick = { showLocationIntro = false },
+                    ) { Text(stringResource(R.string.location_later), textAlign = TextAlign.Center) }
+                }
+            },
+        )
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -328,7 +383,7 @@ class MainActivity : AppCompatActivity() {
                 Text(stringResource(R.string.check_question), style = MaterialTheme.typography.titleLarge)
                 if (!hasPrecise()) {
                     Text(stringResource(R.string.precise_note))
-                    TextButton(onClick = { options = false; askForLocation() }) { Text(stringResource(R.string.enable_location)) }
+                    TextButton(onClick = { options = false; showLocationIntro = true }) { Text(stringResource(R.string.enable_location)) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
                     .heightIn(min = 48.dp).testTag("long-range").toggleable(value = longRange, role = Role.Switch,
@@ -408,9 +463,9 @@ class MainActivity : AppCompatActivity() {
         }
         val context = LocalContext.current
         val dark = isSystemOrSelectedDark()
-        val properties = remember(context, dark, mapPermission, mapForeground) {
+        val properties = remember(context, dark, mapPermission, mapForeground, systemLocation) {
             MapProperties(
-                isMyLocationEnabled = mapPermission && mapForeground,
+                isMyLocationEnabled = mapPermission && mapForeground && systemLocation,
                 mapStyleOptions = MapStyleOptions.loadRawResourceStyle(context, if (dark) R.raw.map_dark else R.raw.map_field),
             )
         }

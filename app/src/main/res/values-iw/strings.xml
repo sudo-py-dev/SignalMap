@@ -77,4 +77,9 @@
     <string name="map_recenter">מרכוז למיקום שלי</string>
     <string name="map_centered">המפה ממורכזת על המיקום שלך.</string>
     <string name="map_fix_unavailable">המיקום לא זמין. כדאי להפעיל GPS או לנסות במקום פתוח יותר.</string>
+    <string name="location_intro">מיקום מדויק מציג את הנקודה הכחולה שלך ומאפשר להוסיף בדיקות קשר למפה. אפשר לדלג, לצפות בבדיקות שמורות ולרשום בדיקה בלי סיכה.</string>
+    <string name="turn_on_location">הפעלת המיקום במכשיר</string>
+    <string name="location_system_off">המיקום במכשיר כבוי. אפשר להפעיל אותו כדי לראות איפה אתם ולהוסיף סיכות GPS. הבדיקות השמורות עדיין זמינות.</string>
+    <string name="open_location_settings">פתיחת הגדרות המיקום</string>
+    <string name="location_later">לא עכשיו</string>
 </resources>
