@@ -4,9 +4,13 @@ import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.WindowManager
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -38,15 +42,19 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -55,7 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
 
 internal object SignalMapDimensions {
-    val border = 0.5.dp
+    val border = 0.6.dp
     val progressStroke = 2.dp
     val spaceXs = 4.dp
     val spaceS = 8.dp
@@ -69,67 +77,75 @@ internal object SignalMapDimensions {
     val touchTarget = 48.dp
     val primaryControl = 56.dp
     val toolbarHeight = 64.dp
-    val switchWidth = 44.dp
-    val switchHeight = 26.dp
-    val switchThumb = 18.dp
+    val switchWidth = 50.dp
+    val switchHeight = 30.dp
+    val switchThumb = 22.dp
     val selectionIcon = 20.dp
-    val previewHeight = 220.dp
-    val backdropBlur = 18.dp
+    val backdropBlur = 24.dp
 }
 
-internal val GlassPanelShape = RoundedCornerShape(SignalMapDimensions.spaceXl)
-internal val GlassControlShape = RoundedCornerShape(SignalMapDimensions.spaceL)
+internal val GlassPanelShape = RoundedCornerShape(28.dp)
+internal val GlassControlShape = RoundedCornerShape(20.dp)
 internal val GlassActionShape = CircleShape
 private val GlassSheetShape = RoundedCornerShape(topStart = SignalMapDimensions.spaceXxl, topEnd = SignalMapDimensions.spaceXxl)
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF2A2928),
+    primary = Color(0xFF242528),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE2E3E6),
-    onPrimaryContainer = Color(0xFF242528),
-    tertiary = Color(0xFF326F61),
-    surface = Color(0xFFF3F1EF),
-    onSurface = Color(0xFF292726),
-    onSurfaceVariant = Color(0xFF575350),
-    surfaceContainer = Color(0xFFECE9E6),
-    surfaceContainerHigh = Color(0xFFE8E5E2),
-    background = Color(0xFFFAF9F8),
-    outline = Color(0xFF79736F),
+    primaryContainer = Color(0xFFD3D5D8),
+    onPrimaryContainer = Color(0xFF17181A),
+    secondaryContainer = Color(0xFFE0E1E4),
+    onSecondaryContainer = Color(0xFF17181A),
+    tertiary = Color(0xFF1261BE),
+    surface = Color(0xFFF8F8F9),
+    onSurface = Color(0xFF17181B),
+    onSurfaceVariant = Color(0xFF46484F),
+    surfaceContainer = Color(0xFFEFEFF1),
+    surfaceContainerHigh = Color(0xFFDFE0E3),
+    background = Color(0xFFE8E9ED),
+    outline = Color(0xFF73767B),
     error = Color(0xFF9D2937),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFF1F1F2),
-    onPrimary = Color(0xFF1E1F21),
-    primaryContainer = Color(0xFF353638),
-    onPrimaryContainer = Color(0xFFF4F4F5),
-    tertiary = Color(0xFF82B5A8),
-    surface = Color(0xFF1C1C1E),
-    onSurface = Color(0xFFF4F4F5),
-    onSurfaceVariant = Color(0xFFB9BABE),
-    surfaceContainer = Color(0xFF222224),
-    surfaceContainerHigh = Color(0xFF2C2C2E),
-    background = Color.Black,
-    outline = Color(0xFF898A90),
+    primary = Color(0xFFF2F2F4),
+    onPrimary = Color(0xFF17181A),
+    primaryContainer = Color(0xFF44464B),
+    onPrimaryContainer = Color(0xFFF9F9FA),
+    secondaryContainer = Color(0xFF393A3E),
+    onSecondaryContainer = Color(0xFFECECEF),
+    tertiary = Color(0xFF81BBFF),
+    surface = Color(0xFF202124),
+    onSurface = Color(0xFFF7F7F8),
+    onSurfaceVariant = Color(0xFFD3D4D7),
+    surfaceContainer = Color(0xFF27282B),
+    surfaceContainerHigh = Color(0xFF3B3C40),
+    background = Color(0xFF0B0B0D),
+    outline = Color(0xFF97999D),
     error = Color(0xFFF3A7AF),
 )
 
 private data class GlassFinish(val highlight: Color, val tint: Color, val edge: Color, val overlay: Color)
 
-private val LightFinish = GlassFinish(Color(0xE5FFFFFF), Color(0xB3F3F1EF), Color(0x33726760), Color(0xECFCFBFA))
-private val DarkFinish = GlassFinish(Color(0x1BFFFFFF), Color(0x18FFFFFF), Color(0x29FFFFFF), Color(0xE62E2E30))
+private val LightFinish = GlassFinish(Color(0xC2FFFFFF), Color(0x56FFFFFF), Color.White, Color(0xCFF8F8FA))
+private val DarkFinish = GlassFinish(Color(0x30FFFFFF), Color(0x0FFFFFFF), Color(0x78FFFFFF), Color(0xD11C1C1E))
 private val LocalGlassFinish = staticCompositionLocalOf { LightFinish }
 private val SurveyTypography = Typography().let {
-    it.copy(titleLarge = it.titleLarge.copy(fontWeight = FontWeight.SemiBold))
+    it.copy(
+        titleLarge = it.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+        titleMedium = it.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        labelLarge = it.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+    )
 }
 
 @Composable
 internal fun SignalMapTheme(dark: Boolean, content: @Composable () -> Unit) {
     val colors = if (dark) DarkColors else LightColors
-    val glow = if (dark) Color(0xFF070708) else Color.White
-    val lowerGlow = if (dark) Color(0xFF040405) else Color(0xFFEEECE9)
+    val glow = if (dark) Color(0xFF343942) else Color(0xFFC8D6E6)
+    val lowerGlow = if (dark) Color(0xFF292629) else Color(0xFFE1DCD7)
     MaterialTheme(colorScheme = colors, typography = SurveyTypography) {
         CompositionLocalProvider(
+            LocalMapGlass provides remember { MapGlass() },
             LocalGlassFinish provides if (dark) DarkFinish else LightFinish,
             LocalContentColor provides colors.onSurface,
         ) {
@@ -137,12 +153,12 @@ internal fun SignalMapTheme(dark: Boolean, content: @Composable () -> Unit) {
                 Modifier.fillMaxSize().background(colors.background).drawWithCache {
                     val top = Brush.radialGradient(
                         listOf(glow, glow.copy(alpha = 0f)),
-                        center = Offset(size.width * 0.85f, size.height * 0.08f),
-                        radius = size.maxDimension * 0.62f,
+                        center = Offset(size.width * 0.92f, size.height * 0.03f),
+                        radius = size.maxDimension * 0.54f,
                     )
                     val bottom = Brush.radialGradient(
                         listOf(lowerGlow, lowerGlow.copy(alpha = 0f)),
-                        center = Offset(size.width * 0.1f, size.height * 0.9f),
+                        center = Offset(size.width * 0.08f, size.height * 0.77f),
                         radius = size.maxDimension * 0.55f,
                     )
                     onDrawBehind {
@@ -156,6 +172,32 @@ internal fun SignalMapTheme(dark: Boolean, content: @Composable () -> Unit) {
 }
 
 @Composable
+internal fun Modifier.glassPress(source: MutableInteractionSource): Modifier {
+    val pressed by source.collectIsPressedAsState()
+    val scale = animateFloatAsState(if (pressed) 0.965f else 1f, spring(0.82f, 640f), label = "Glass press")
+    return graphicsLayer {
+        scaleX = scale.value
+        scaleY = scale.value
+    }
+}
+
+@Composable
+internal fun glassRim(): BorderStroke {
+    val edge = LocalGlassFinish.current.edge
+    return remember(edge) {
+        BorderStroke(
+            0.85.dp,
+            Brush.linearGradient(
+                0f to edge,
+                0.32f to edge.copy(alpha = 0.13f),
+                0.58f to edge.copy(alpha = 0.05f),
+                1f to edge.copy(alpha = 0.52f),
+            ),
+        )
+    }
+}
+
+@Composable
 internal fun GlassPanel(
     modifier: Modifier = Modifier,
     shape: Shape = GlassPanelShape,
@@ -163,15 +205,18 @@ internal fun GlassPanel(
     content: @Composable () -> Unit,
 ) {
     val finish = LocalGlassFinish.current
-    val sheen = remember(finish) { Brush.verticalGradient(listOf(finish.highlight, finish.tint)) }
+    val sheen = remember(finish) {
+        Brush.linearGradient(0f to finish.highlight, 0.48f to finish.tint, 1f to finish.highlight.copy(alpha = finish.highlight.alpha * 0.58f))
+    }
     Surface(
         modifier = modifier,
         shape = shape,
-        color = if (overContent) finish.overlay else Color.Transparent,
+        color = Color.Transparent,
+        shadowElevation = if (overContent) 6.dp else 0.dp,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(SignalMapDimensions.border, finish.edge),
+        border = glassRim(),
     ) {
-        Box(Modifier.background(sheen)) {
+        Box(Modifier.mapFrost(overContent, finish.overlay).background(sheen)) {
             content()
         }
     }
@@ -187,14 +232,20 @@ internal fun GlassIconButton(
 ) {
     val finish = LocalGlassFinish.current
     val view = LocalView.current
+    val source = remember { MutableInteractionSource() }
     IconButton(
+        interactionSource = source,
         onClick = {
             view.signalHaptic()
             onClick()
         },
         modifier = modifier.size(SignalMapDimensions.touchTarget)
-            .background(if (overContent) finish.overlay else finish.highlight, CircleShape)
-            .border(SignalMapDimensions.border, finish.edge, CircleShape),
+            .glassPress(source)
+            .shadow(if (overContent) 5.dp else 0.dp, CircleShape)
+            .clip(CircleShape)
+            .mapFrost(overContent, finish.overlay)
+            .background(Brush.linearGradient(listOf(finish.highlight, finish.tint)), CircleShape)
+            .border(glassRim(), CircleShape),
         enabled = enabled,
         content = content,
     )
@@ -209,12 +260,15 @@ internal fun GlassSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalBottomSheet(
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f))
+        },
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = expandOnOpen),
         shape = GlassSheetShape,
         containerColor = LocalGlassFinish.current.overlay,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.28f),
+        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.22f),
         windowInsets = if (respectHorizontalInsets) {
             WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
         } else {
@@ -234,6 +288,7 @@ internal fun GlassDialog(
     confirmButton: @Composable () -> Unit,
 ) {
     AlertDialog(
+        modifier = Modifier.border(glassRim(), GlassPanelShape),
         onDismissRequest = onDismiss,
         title = {
             BlurBehindGlass()
@@ -250,10 +305,10 @@ internal fun GlassDialog(
 internal fun GlassMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val finish = LocalGlassFinish.current
     MaterialTheme(
-        colorScheme = MaterialTheme.colorScheme.copy(surfaceContainer = finish.overlay),
+        colorScheme = MaterialTheme.colorScheme.copy(surfaceContainer = finish.overlay, surface = finish.overlay, surfaceTint = Color.Transparent),
         shapes = MaterialTheme.shapes.copy(extraSmall = GlassControlShape),
     ) {
-        DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, content = content)
+        DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = Modifier.border(glassRim(), GlassControlShape), content = content)
     }
 }
 

@@ -2,7 +2,10 @@ package dev.sudopy.signalmap
 
 import android.content.Context
 import android.os.SystemClock
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -10,7 +13,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -23,6 +31,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -79,19 +88,34 @@ internal fun OfflineFieldMap(
     onPick: (Double, Double) -> Unit,
     onLoaded: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onSavedPoint: (Check) -> Unit,
+    onClearPick: () -> Unit,
+    initialCamera: CameraPosition? = null,
+    onSaveCamera: (CameraPosition) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val latestPan by rememberUpdatedState(onPan)
     val latestPick by rememberUpdatedState(onPick)
+    val latestPins by rememberUpdatedState(pinned)
+    val latestPicked by rememberUpdatedState(picked)
+    val latestClear by rememberUpdatedState(onClearPick)
+    val latestSavedPoint by rememberUpdatedState(onSavedPoint)
     val latestLoaded by rememberUpdatedState(onLoaded)
     val view = remember(context) {
         MapLibre.getInstance(context.applicationContext)
         MapView(context)
     }
     var map by remember(view) { mutableStateOf<MapLibreMap?>(null) }
+    var cameraInitialized by remember(view) { mutableStateOf(false) }
+    var moving by remember(view) { mutableStateOf(false) }
+    var cameraFrame by remember(view) { mutableIntStateOf(0) }
+    val names by produceState(emptyList<MapName>(), archive, context) {
+        value = if (archive == null) emptyList() else MapNames.load(context)
+    }
     var tilesReady by remember(view, archive, layer) { mutableStateOf(false) }
     var styleReady by remember(view, archive, layer) { mutableStateOf(false) }
+    MapBackdrop(view, tilesReady && !moving, layer)
     DisposableEffect(view, lifecycle) {
         var alive = true
         view.onCreate(null)
@@ -106,10 +130,33 @@ internal fun OfflineFieldMap(
             instance.uiSettings.isLogoEnabled = false
             instance.uiSettings.isAttributionEnabled = false
             instance.addOnCameraMoveStartedListener { reason ->
+                moving = true
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) latestPan()
             }
+            instance.addOnCameraIdleListener { moving = false }
+            instance.addOnCameraMoveListener { cameraFrame++ }
             instance.addOnMapClickListener { point ->
-                latestPick(point.latitude, point.longitude)
+                val projection = instance.projection
+                val tap = projection.toScreenLocation(point)
+                var distance = 18f * view.resources.displayMetrics.density
+                latestPicked?.let { fix ->
+                    val chosen = projection.toScreenLocation(LatLng(fix.latitude, fix.longitude))
+                    if (kotlin.math.hypot(chosen.x - tap.x, chosen.y - tap.y) < distance) {
+                        latestClear()
+                        return@addOnMapClickListener true
+                    }
+                }
+                var hit: Check? = null
+                for (check in latestPins) {
+                    val fix = check.fix ?: continue
+                    val pin = projection.toScreenLocation(LatLng(fix.latitude, fix.longitude))
+                    val delta = kotlin.math.hypot(pin.x - tap.x, pin.y - tap.y)
+                    if (delta < distance) {
+                        hit = check
+                        distance = delta
+                    }
+                }
+                if (hit != null) latestSavedPoint(hit) else latestPick(point.latitude, point.longitude)
                 true
             }
             map = instance
@@ -125,6 +172,7 @@ internal fun OfflineFieldMap(
         }
         lifecycle.addObserver(observer)
         onDispose {
+            if (cameraInitialized) map?.cameraPosition?.let(onSaveCamera)
             alive = false
             lifecycle.removeObserver(observer)
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view.onPause()
@@ -139,9 +187,15 @@ internal fun OfflineFieldMap(
         latestLoaded(false)
         val region = mapRegionFor(archive)
         val point = pinned.firstNotNullOfOrNull { check -> check.fix?.takeIf { region?.bounds?.includes(it.latitude, it.longitude) == true } }
-        if (instance.cameraPosition.zoom < 2 || (archive != null && instance.cameraPosition.zoom < 8)) {
-            val center = if (archive == null) LatLng(14.0, 20.0) else point?.let { LatLng(it.latitude, it.longitude) } ?: LatLng(region?.centerLatitude ?: 31.4, region?.centerLongitude ?: 35.0)
-            instance.moveCamera(CameraUpdateFactory.newLatLngZoom(center, if (archive == null) 1.5 else 9.0))
+        if (!cameraInitialized) {
+            val update = if (initialCamera != null) {
+                CameraUpdateFactory.newCameraPosition(initialCamera)
+            } else {
+                val center = if (archive == null) LatLng(14.0, 20.0) else point?.let { LatLng(it.latitude, it.longitude) } ?: LatLng(region?.centerLatitude ?: 31.4, region?.centerLongitude ?: 35.0)
+                CameraUpdateFactory.newLatLngZoom(center, if (archive == null) 1.5 else 9.0)
+            }
+            instance.moveCamera(update)
+            cameraInitialized = true
         }
         instance.setStyle(Style.Builder().fromJson(offlineStyle(context, layer, archive))) {
             styleReady = true
@@ -156,27 +210,91 @@ internal fun OfflineFieldMap(
             style.setPointLayer(id, result.style.ink.toArgb(), 7f, pinned.filter { it.result == result }.mapNotNull { it.fix })
         }
     }
-    LaunchedEffect(map, styleReady, picked, live) {
+    var previousTarget by remember(view, following, archive, recenterRequest, styleReady) { mutableStateOf<GpsFix?>(null) }
+    val centered = following && previousTarget != null && live != null
+    val freePosition = live.takeUnless { centered }
+    LaunchedEffect(map, styleReady, picked, freePosition) {
         val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
         style.setPointLayer("picked-point", 0xFF234E91.toInt(), 8f, listOfNotNull(picked))
-        style.setPointLayer("live-position", 0xFF246BCE.toInt(), 6f, listOfNotNull(live))
+        val locations = listOfNotNull(freePosition)
+        style.setPointLayer("live-halo", 0x402798FF, 19f, locations, stroke = 0f)
+        style.setPointLayer("live-position", 0xFF007AFF.toInt(), 8f, locations, stroke = 3f)
     }
-    var previousTarget by remember(view, following, archive, recenterRequest) { mutableStateOf<GpsFix?>(null) }
     LaunchedEffect(map, styleReady, following, cameraHint, archive, recenterRequest) {
         val fix = cameraHint?.takeIf { following && styleReady && usableCameraFix(it, SystemClock.elapsedRealtime()) } ?: return@LaunchedEffect
         if (!shouldMoveCamera(previousTarget, fix)) return@LaunchedEffect
         val target = LatLng(fix.latitude, fix.longitude)
         map?.let {
-            if (archive != null && mapRegionFor(archive)?.bounds?.includes(fix.latitude, fix.longitude) != true) return@let
+            if (archive != null && mapRegionFor(archive)?.bounds?.includes(fix.latitude, fix.longitude) != true) {
+                previousTarget = null
+                return@let
+            }
             val zoom = if (archive != null) maxOf(it.cameraPosition.zoom, 15.0) else 4.0
-            val update = CameraUpdateFactory.newLatLngZoom(target, zoom)
-            if (previousTarget == null) it.moveCamera(update) else it.animateCamera(update, 400)
+            val previous = previousTarget
+            val bearing = followBearing(previous, fix, it.cameraPosition.bearing)
+            val position = CameraPosition.Builder(it.cameraPosition).target(target).zoom(zoom).bearing(bearing).build()
+            val update = CameraUpdateFactory.newCameraPosition(position)
+            if (previous == null) {
+                it.moveCamera(update)
+            } else {
+                val duration = (fix.elapsedMs - previous.elapsedMs).coerceIn(250, 1100).toInt()
+                it.easeCamera(update, duration, false)
+            }
             previousTarget = fix
         }
     }
-    Box(modifier) {
+    // Observe without consuming touches. MapLibre can already be animating when a drag begins.
+    Box(
+        modifier.pointerInput(view) {
+            awaitEachGesture {
+                val start = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                while (true) {
+                    val touches = awaitPointerEvent(PointerEventPass.Initial).changes
+                    val finger = touches.firstOrNull { it.id == start.id && it.pressed } ?: break
+                    if (touches.size > 1 || (finger.position - start.position).getDistance() > viewConfiguration.touchSlop) {
+                        latestPan()
+                        break
+                    }
+                }
+            }
+        },
+    ) {
         AndroidView(factory = { view }, modifier = Modifier.fillMaxSize().testTag(if (tilesReady) "map-tiles-ready" else "map-tiles-loading"))
-        LiveMapAttribution(Modifier.align(Alignment.BottomStart).padding(start = Dimens.spaceS, bottom = Dimens.spaceXs))
+        val instance = map
+        if (instance != null && tilesReady && (!moving || centered) && names.isNotEmpty()) {
+            val nearby = remember(names, previousTarget?.latitude?.times(100)?.toInt(), previousTarget?.longitude?.times(100)?.toInt(), centered) {
+                val fix = previousTarget
+                if (!centered || fix == null) {
+                    names
+                } else {
+                    names.filter {
+                        kotlin.math.abs(it.latitude - fix.latitude) < 0.06 && kotlin.math.abs(it.longitude - fix.longitude) < 0.06
+                    }
+                }
+            }
+            val locations = remember(pinned, picked, live) { pinned.mapNotNull { it.fix } + listOfNotNull(picked, live) }
+            Canvas(Modifier.fillMaxSize()) {
+                // Invalidate only this drawing pass while MapLibre animates.
+                cameraFrame
+                val projection = instance.projection
+                val bounds = projection.visibleRegion.latLngBounds
+                val pins = locations.filter {
+                    it.latitude in bounds.latitudeSouth..bounds.latitudeNorth && it.longitude in bounds.longitudeWest..bounds.longitudeEast
+                }.map {
+                    projection.toScreenLocation(LatLng(it.latitude, it.longitude))
+                }
+                drawIntoCanvas {
+                    it.nativeCanvas.drawMapNames(nearby, bounds, layer == MapLayer.DARK, density, pins, projection::toScreenLocation)
+                }
+            }
+        }
+        if (centered) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawCircle(Color(0x402798FF), 19f * density)
+                drawCircle(Color.White, 11f * density)
+                drawCircle(Color(0xFF007AFF), 8f * density)
+            }
+        }
     }
 }
 
@@ -200,7 +318,7 @@ internal fun LiveMapAttribution(modifier: Modifier = Modifier) {
     }
 }
 
-private fun Style.setPointLayer(id: String, color: Int, radius: Float, locations: List<GpsFix>) {
+private fun Style.setPointLayer(id: String, color: Int, radius: Float, locations: List<GpsFix>, stroke: Float = 2f) {
     val data = FeatureCollection.fromFeatures(locations.map { fix -> Feature.fromGeometry(Point.fromLngLat(fix.longitude, fix.latitude)) })
     val existing = getSourceAs<GeoJsonSource>(id)
     if (existing != null) {
@@ -208,5 +326,5 @@ private fun Style.setPointLayer(id: String, color: Int, radius: Float, locations
         return
     }
     addSource(GeoJsonSource(id, data))
-    addLayer(CircleLayer(id, id).withProperties(circleColor(color), circleRadius(radius), circleStrokeColor(0xFFFFFFFF.toInt()), circleStrokeWidth(2f)))
+    addLayer(CircleLayer(id, id).withProperties(circleColor(color), circleRadius(radius), circleStrokeColor(0xFFFFFFFF.toInt()), circleStrokeWidth(stroke)))
 }

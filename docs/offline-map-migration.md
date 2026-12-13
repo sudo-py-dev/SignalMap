@@ -6,7 +6,7 @@ The live map and PNG export will use the same regional OpenStreetMap-derived PMT
 - `dark`: darker palette for low light.
 - `survey`: muted features for clearer survey dots.
 
-These styles use a common Protomaps layer schema. They contain no network URLs, fonts, or sprite requests. Street-name labels need local glyph assets first, including fonts that cover the app's supported languages. Satellite imagery and shaded relief are not part of this dataset.
+The styles use local vector tiles. Android draws street and place names from a bundled OpenStreetMap index using system fonts. Labels prefer the app language and fall back to the local name. They appear after camera motion stops and in map-backed PNGs. Satellite imagery and shaded relief are outside this dataset.
 
 Use the Settings default when opening a live map. A picker on the live map changes only the current view. The PNG options start with its selected layer; the existing grid, RSSI, coordinate-label and result options remain independent. Use a fresh local snapshot fitted to the selected survey pins, and MapLibre's own coordinate-to-pixel conversion for overlays. The live map credits `© OpenStreetMap` at the bottom edge and links to the copyright page. The PNG prints `© OpenStreetMap contributors` and the full copyright URL in a footer below the map and summary. With no local pack or render failure, label the export as dots/grid only. No survey coordinate is sent to a remote tile or snapshot provider.
 

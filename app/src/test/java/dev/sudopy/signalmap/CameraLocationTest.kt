@@ -10,6 +10,22 @@ class CameraLocationTest {
     private val now = 100_000L
     private val fix = GpsFix(32.1, 34.7, 8f, now)
 
+    @Test fun followsDrivingCourseWithoutRotatingAtStops() {
+        val driving = fix.copy(speedMps = 5f, course = 4f, latitude = 32.10004, elapsedMs = now + 1000)
+        assertTrue(shouldMoveCamera(fix, driving))
+        assertEquals(4.0, followBearing(fix, driving, 358.0), 0.01)
+        assertEquals(6.0, followBearing(fix, driving, 6.0), 0.01)
+        assertEquals(90.0, followBearing(fix, driving.copy(speedMps = 0f), 90.0), 0.01)
+        assertEquals(90.0, followBearing(fix, driving.copy(accuracyM = 70f), 90.0), 0.01)
+    }
+
+    @Test fun infersCourseOnlyFromRecentSeparatedFixes() {
+        val east = fix.copy(longitude = 34.7003, elapsedMs = now + 1500)
+        assertEquals(90.0, followBearing(fix, east, 0.0), 0.01)
+        assertEquals(0.0, followBearing(fix, east.copy(elapsedMs = now + 9000), 0.0), 0.01)
+        assertEquals(0.0, followBearing(fix, east.copy(longitude = 34.70001), 0.0), 0.01)
+    }
+
     @Test fun provisionalLocationDoesNotRelaxSurveyPinRequirements() {
         val cached = fix.copy(accuracyM = 80f, elapsedMs = now - 30_000)
         assertTrue(usableCameraFix(cached, now))

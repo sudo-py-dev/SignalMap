@@ -13,6 +13,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -23,7 +26,11 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.AddLocationAlt
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MyLocation
@@ -31,16 +38,20 @@ import androidx.compose.material.icons.outlined.PinDrop
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.core.location.LocationManagerCompat
 import androidx.core.os.LocaleListCompat
@@ -71,18 +82,22 @@ class MainActivity : AppCompatActivity() {
     private var liveFix by mutableStateOf<GpsFix?>(null)
     private var cameraFix by mutableStateOf<GpsFix?>(null)
     private var following by mutableStateOf(true)
-    private var mapLayer by mutableStateOf(MapLayer.STREET)
+    private var removalCandidate by mutableStateOf<Check?>(null)
+    private var layerOverride by mutableStateOf<MapLayer?>(null)
+    private var preferredLayer by mutableStateOf<MapLayer?>(null)
     private var showRecenterOverview by mutableStateOf(false)
     private var recenterRequest by mutableIntStateOf(0)
     private var locationNotice by mutableIntStateOf(0)
     private var pendingRecenterFix by mutableStateOf(false)
     private var packSheet by mutableStateOf(false)
     private var packDownloadingId by mutableStateOf<String?>(null)
+    private var packProgress by mutableIntStateOf(0)
     private var packFailedId by mutableStateOf<String?>(null)
     private var mapArchive by mutableStateOf<java.io.File?>(null)
     private val mapPackDirectory get() = java.io.File(filesDir, "offline-maps")
     private var pickedPoint by mutableStateOf<GpsFix?>(null)
     private var imageLoading by mutableStateOf(false)
+    private var sharing by mutableStateOf(false)
     private var imageRows by mutableStateOf<List<Check>?>(null)
     private var projectPickerOpen by mutableStateOf(false)
     private var pendingCsvProject: Long? = null
@@ -135,11 +150,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        mapLayer = MapLayer.fromId(preferences.getString("map-layer", null))
         val selectedRegion = preferences.getString("offline-map-region", "israel-north")
+        preferredLayer = preferences.getString("map-layer", null)?.let(MapLayer::fromId)
         mapArchive = restoreOfflineRegion(mapPackDirectory, selectedRegion)
         theme = ThemeChoice.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: ThemeChoice.SYSTEM
         settings = savedInstanceState?.getBoolean("settings") ?: false
+        options = savedInstanceState?.getBoolean("check_sheet_open") ?: false
         showSavedChecks = savedInstanceState?.getBoolean("saved_checks_open") ?: false
         projectPickerOpen = savedInstanceState?.getBoolean("project_picker_open") ?: false
         pendingCsvProject = savedInstanceState?.getLong("csv_project", 0L)?.takeUnless { it == 0L }
@@ -167,13 +183,15 @@ class MainActivity : AppCompatActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
+            val defaultLayer = preferredLayer ?: if (dark) MapLayer.DARK else MapLayer.STREET
             SignalMapTheme(dark) {
                 if (settings) {
                     SettingsScreen(
-                        defaultMapLayer = MapLayer.fromId(preferences.getString("map-layer", null)),
+                        defaultMapLayer = preferredLayer,
                         onMapLayer = {
-                            mapLayer = it
-                            preferences.edit().putString("map-layer", it.id).apply()
+                            layerOverride = null
+                            preferredLayer = it
+                            preferences.edit().putString("map-layer", it?.id).apply()
                         },
                         onMapPacks = {
                             settings = false
@@ -184,12 +202,13 @@ class MainActivity : AppCompatActivity() {
                         onBack = { settings = false },
                         onTheme = {
                             theme = it
+                            layerOverride = null
                             preferences.edit().putString("theme", it.name).apply()
                         },
                         onLanguage = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it.tag)) },
                     )
                 } else {
-                    SurveyScreen()
+                    SurveyScreen(layerOverride ?: defaultLayer)
                 }
             }
         }
@@ -263,11 +282,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun downloadMapPack(region: MapRegion) {
         if (packDownloadingId != null) return
+        packProgress = 0
         packDownloadingId = region.id
         packFailedId = null
         lifecycleScope.launch {
             try {
-                val archive = withContext(Dispatchers.IO) { downloadOfflineMapPack(mapPackDirectory, region.download) }
+                val archive = withContext(Dispatchers.IO) {
+                    downloadOfflineMapPack(mapPackDirectory, region.download) { packProgress = it }
+                }
                 activateMapPack(archive)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -282,6 +304,7 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("settings", settings)
+        outState.putBoolean("check_sheet_open", options)
         outState.putBoolean("saved_checks_open", showSavedChecks)
         outState.putBoolean("project_picker_open", projectPickerOpen)
         outState.putLong("survey_project", survey.project.id)
@@ -304,17 +327,48 @@ class MainActivity : AppCompatActivity() {
         permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
 
-    private fun log(result: Result, rssiDbm: Int?, longRange: Boolean) {
+    private fun log(result: Result, rawRssi: Int?, longRange: Boolean) {
         if (survey.busy || !survey.ready || survey.changingProject || survey.surveyStopped) return
         options = false
         status = 0
-        survey.log(result, rssiDbm, longRange, picked = pickedPoint, recent = liveFix)
+        survey.log(result, rawRssi, longRange, picked = pickedPoint, recent = liveFix)
         pickedPoint = null
     }
 
     private fun acknowledgeSavedCheck() {
         if (!mapForeground) return
         window.decorView.signalHaptic(SignalHaptic.Confirm)
+    }
+
+    private fun shareSurvey(format: ShareFormat, layer: MapLayer, preview: Bitmap? = null) {
+        if (sharing) return
+        val project = survey.project.id
+        val archive = mapArchive
+        sharing = true
+        lifecycleScope.launch {
+            try {
+                val send = when (format) {
+                    ShareFormat.CSV -> withContext(Dispatchers.IO) { shareCsv(survey.store, project) }
+
+                    ShareFormat.PNG -> {
+                        val image = preview ?: run {
+                            val rows = withContext(Dispatchers.IO) { survey.store.load(project) }
+                            val map = archive?.let { snapshotSurveyBasemap(this@MainActivity, it, layer, rows) }
+                            withContext(Dispatchers.Default) {
+                                renderSurveyImage(this@MainActivity, rows, ImageLayers(grid = archive == null), map)
+                            }
+                        }
+                        withContext(Dispatchers.IO) { sharePng(image) }
+                    }
+                }
+                if (mapForeground) startActivity(Intent.createChooser(send, null))
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                android.widget.Toast.makeText(this@MainActivity, R.string.share_error, android.widget.Toast.LENGTH_SHORT).show()
+            } finally {
+                sharing = false
+            }
+        }
     }
 
     private fun openImagePreview() {
@@ -333,7 +387,7 @@ class MainActivity : AppCompatActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun SurveyScreen() {
+    private fun SurveyScreen(mapLayer: MapLayer) {
         val view = LocalView.current
         var menu by remember { mutableStateOf(false) }
         val busy = survey.busy
@@ -402,7 +456,7 @@ class MainActivity : AppCompatActivity() {
                 })
             },
             bottomBar = {
-                Column {
+                Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
                     if (mapVisible) {
                         val visibleRegion = mapRegionFor(mapArchive).takeUnless { showRecenterOverview }
                         val suggestion = if (mapPermission && systemLocation) {
@@ -412,6 +466,8 @@ class MainActivity : AppCompatActivity() {
                         }
                         val installed = suggestion?.installedFile(mapPackDirectory)
                         OfflineMapsBar(
+                            progress = packDownloadingId?.let { packProgress },
+                            downloadingRegion = PublishedMapRegions.firstOrNull { it.id == packDownloadingId }?.let { stringResource(it.label) },
                             onOpen = { packSheet = true },
                             shortcutLabel = suggestion?.takeIf { packDownloadingId == null }?.let {
                                 stringResource(
@@ -435,13 +491,17 @@ class MainActivity : AppCompatActivity() {
                         )
                     }
                     GlassPanel(
-                        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM),
+                        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceS),
                         overContent = mapVisible,
                     ) {
-                        Column(Modifier.fillMaxWidth().padding(Dimens.spaceL), verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
+                        Column(Modifier.fillMaxWidth().padding(Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
                             val picked = pickedPoint
                             if (mapVisible && picked != null && !busy && !stopped) {
-                                PickedPointRow(onClear = { pickedPoint = null })
+                                PickedPointRow(onClear = {
+                                    pickedPoint = null
+                                    following = true
+                                    recenterRequest++
+                                })
                             }
                             run {
                                 val notice = survey.status
@@ -449,7 +509,7 @@ class MainActivity : AppCompatActivity() {
                                     busy && notice != null -> stringResource(notice.message)
                                     !ready && notice != null -> stringResource(notice.message)
                                     changingProject -> stringResource(R.string.project_opening)
-                                    imageLoading -> stringResource(R.string.loading)
+                                    imageLoading || sharing -> stringResource(R.string.loading)
                                     stopped -> stringResource(R.string.survey_ended)
                                     status != 0 -> stringResource(status)
                                     notice?.result != null -> stringResource(notice.message, stringResource(notice.result.label))
@@ -461,7 +521,8 @@ class MainActivity : AppCompatActivity() {
                                 }
                                 Text(
                                     line,
-                                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                    Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                                    textAlign = TextAlign.Center,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
@@ -492,6 +553,7 @@ class MainActivity : AppCompatActivity() {
                                 Text(
                                     stringResource(
                                         when {
+                                            survey.deleting -> R.string.removing_check
                                             busy -> R.string.saving
                                             stopped -> R.string.survey_start
                                             else -> R.string.log_check
@@ -505,7 +567,7 @@ class MainActivity : AppCompatActivity() {
             },
         ) { insets ->
             if (mapVisible) {
-                key(survey.project.id) { PinsMap(survey.pins, survey.unpinned, insets) }
+                key(survey.project.id) { PinsMap(survey.pins, survey.unpinned, insets, mapLayer) }
             } else {
                 Box(Modifier.fillMaxSize().padding(insets)) {
                     PointList(rows, missingMap = mapArchive == null)
@@ -517,6 +579,7 @@ class MainActivity : AppCompatActivity() {
                 directory = mapPackDirectory,
                 active = mapArchive.takeUnless { showRecenterOverview },
                 downloadingId = packDownloadingId,
+                progress = packProgress,
                 failedId = packFailedId,
                 onDismiss = { packSheet = false },
                 onSelect = ::activateMapPack,
@@ -538,6 +601,8 @@ class MainActivity : AppCompatActivity() {
                     survey.endSurvey()
                 },
                 onImage = ::openImagePreview,
+                onShare = { shareSurvey(it, mapLayer) },
+                sharing = sharing,
                 onCsv = {
                     if (pendingCsvProject == null) {
                         pendingCsvProject = survey.project.id
@@ -548,8 +613,22 @@ class MainActivity : AppCompatActivity() {
         }
         if (projectPickerOpen) ProjectSheet(survey, onDismiss = { projectPickerOpen = false })
         if (options) CheckSheet()
+        removalCandidate?.let { check ->
+            RemoveCheckDialog(check, onDismiss = { removalCandidate = null }) {
+                removalCandidate = null
+                status = 0
+                survey.removeCheck(check)
+            }
+        }
         imageRows?.let { rowsForImage ->
-            ImageExportSheet(rowsForImage, { imageRows = null }, archive = mapArchive, mapLayer = mapLayer) { bitmap ->
+            ImageExportScreen(
+                rowsForImage,
+                { imageRows = null },
+                archive = mapArchive,
+                mapLayer = mapLayer,
+                sharing = sharing,
+                onShare = { shareSurvey(ShareFormat.PNG, mapLayer, it) },
+            ) { bitmap ->
                 if (survey.pendingImage == null) {
                     survey.pendingImage = bitmap
                     imageRows = null
@@ -601,8 +680,8 @@ class MainActivity : AppCompatActivity() {
     @Composable
     private fun CheckSheet() {
         val view = LocalView.current
-        var longRange by remember { mutableStateOf(false) }
-        var rssi by remember { mutableStateOf("") }
+        var longRange by rememberSaveable { mutableStateOf(false) }
+        var rssi by rememberSaveable { mutableStateOf("") }
         val parsed = parseRssi(rssi)
         val invalid = longRange && rssi.isNotBlank() && parsed == null
         GlassSheet(onDismiss = { options = false }) {
@@ -636,7 +715,10 @@ class MainActivity : AppCompatActivity() {
                 if (longRange) {
                     GlassField(
                         value = rssi,
-                        onValueChange = { rssi = it.take(8) },
+                        onValueChange = {
+                            // Bound saved state without turning oversized input into a valid reading.
+                            rssi = if (it.length <= 64) it else it.take(64) + "…"
+                        },
                         label = { Text(stringResource(R.string.rssi_optional)) },
                         supportingText = { Text(stringResource(if (invalid) R.string.rssi_error else R.string.rssi_help)) },
                         isError = invalid,
@@ -706,7 +788,7 @@ class MainActivity : AppCompatActivity() {
                         ResultBadge(check.result.style)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
                             Text(stringResource(check.result.label), style = MaterialTheme.typography.titleMedium)
-                            check.rssiDbm?.let { Text(stringResource(R.string.rssi_value, it)) }
+                            check.signalLabel(LocalContext.current)?.let { Text(it) }
                             val metadata = MaterialTheme.colorScheme.onSurfaceVariant
                             Text(
                                 DateFormat.getDateTimeInstance().format(Date(check.checkedAtMs)),
@@ -726,6 +808,13 @@ class MainActivity : AppCompatActivity() {
                                 color = metadata,
                             )
                         }
+                        GlassIconButton(
+                            onClick = { removalCandidate = check },
+                            enabled = !survey.busy && !survey.changingProject && !imageLoading,
+                            modifier = Modifier.testTag("remove-${check.id}"),
+                        ) {
+                            Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.remove_check), tint = MaterialTheme.colorScheme.error)
+                        }
                     }
                 }
             }
@@ -734,7 +823,7 @@ class MainActivity : AppCompatActivity() {
                     if (survey.historyError) {
                         GlassTextAction(onClick = survey::loadOlder) { Text(stringResource(R.string.retry_history)) }
                     } else {
-                        LaunchedEffect(rows.lastOrNull()?.id) { survey.loadOlder() }
+                        LaunchedEffect(rows.lastOrNull()?.id, survey.deleting) { survey.loadOlder() }
                         Text(stringResource(R.string.loading))
                     }
                 }
@@ -758,9 +847,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    @Composable private fun PinsMap(pinned: List<Check>, unpinned: Int, insets: PaddingValues) {
+    @Composable private fun PinsMap(pinned: List<Check>, unpinned: Int, insets: PaddingValues, mapLayer: MapLayer) {
         val view = LocalView.current
         val archive = mapArchive.takeUnless { showRecenterOverview }
+        val viewportKey = survey.project.id to archive?.name
         var layerPicker by remember { mutableStateOf(false) }
         var loaded by remember(archive, mapLayer) { mutableStateOf(false) }
         var timedOut by remember(archive, mapLayer) { mutableStateOf(false) }
@@ -774,6 +864,12 @@ class MainActivity : AppCompatActivity() {
         key(archive, retry) {
             OfflineFieldMap(
                 archive, mapLayer, pinned, pickedPoint, liveFix, cameraFix, following, recenterRequest,
+                initialCamera = survey.viewports[viewportKey],
+                onSaveCamera = { survey.viewports[viewportKey] = it },
+                onClearPick = { pickedPoint = null },
+                onSavedPoint = { check ->
+                    if (!survey.busy && !survey.changingProject && !imageLoading) removalCandidate = check
+                },
                 onPan = {
                     following = false
                     pendingRecenterFix = false
@@ -794,33 +890,39 @@ class MainActivity : AppCompatActivity() {
                     loaded = it
                     if (it) timedOut = false
                 },
-                modifier = Modifier.fillMaxSize().padding(insets),
+                modifier = Modifier.fillMaxSize(),
             )
         }
+        val shade = MaterialTheme.colorScheme.background
+        Box(
+            Modifier.fillMaxWidth().height(insets.calculateTopPadding())
+                .background(Brush.verticalGradient(listOf(shade.copy(alpha = 0.88f), Color.Transparent))),
+        )
         Box(Modifier.fillMaxSize().padding(insets)) {
+            LiveMapAttribution(Modifier.align(Alignment.BottomStart).padding(start = Dimens.spaceM))
             MapOverlays(pinned.size, unpinned, loaded, timedOut, onRetry = {
                 timedOut = false
                 retry++
             })
             if (locationNotice != 0) {
-                LaunchedEffect(recenterRequest, pendingRecenterFix) {
-                    if (!pendingRecenterFix) {
-                        delay(5_000)
-                        locationNotice = 0
-                    }
+                LaunchedEffect(recenterRequest, locationNotice) {
+                    delay(if (locationNotice == R.string.osm_location_centering) 1_200L else 2_500L)
+                    locationNotice = 0
                 }
-                GlassPanel(Modifier.align(Alignment.TopCenter).padding(top = Dimens.primaryControl + Dimens.spaceL)) {
+                GlassPanel(Modifier.align(Alignment.TopCenter).padding(top = Dimens.primaryControl + Dimens.spaceL), overContent = true) {
                     Text(stringResource(locationNotice), Modifier.padding(Dimens.spaceM).semantics { liveRegion = LiveRegionMode.Polite })
                 }
             }
-            Box(Modifier.align(Alignment.TopEnd).padding(Dimens.spaceS)) {
-                TextButton(onClick = { layerPicker = true }) { Text(stringResource(mapLayer.label)) }
-                DropdownMenu(layerPicker, onDismissRequest = { layerPicker = false }) {
+            Box(Modifier.align(Alignment.TopEnd).padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXs)) {
+                GlassIconButton(onClick = { layerPicker = true }, overContent = true) {
+                    Icon(Icons.Outlined.Layers, stringResource(mapLayer.label))
+                }
+                GlassMenu(layerPicker, onDismiss = { layerPicker = false }) {
                     MapLayer.entries.forEach { layer ->
-                        DropdownMenuItem(text = { Text(stringResource(layer.label)) }, onClick = {
-                            mapLayer = layer
+                        GlassChoiceItem(stringResource(layer.label), mapLayer == layer) {
+                            layerOverride = layer
                             layerPicker = false
-                        })
+                        }
                     }
                 }
             }
@@ -838,7 +940,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (mapLoaded && (unpinned > 0 || survey.hasOlderPins)) {
-            Box(Modifier.fillMaxSize().padding(Dimens.spaceM), contentAlignment = Alignment.TopStart) {
+            Box(Modifier.fillMaxSize().padding(start = Dimens.spaceM, end = Dimens.toolbarHeight + Dimens.spaceM), contentAlignment = Alignment.TopStart) {
                 GlassPanel(shape = GlassControlShape, overContent = true) {
                     Column(Modifier.padding(Dimens.spaceM)) {
                         if (survey.hasOlderPins) {
@@ -864,34 +966,97 @@ class MainActivity : AppCompatActivity() {
 }
 
 @Composable
+internal fun RemoveCheckDialog(check: Check, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    GlassDialog(
+        onDismiss = onDismiss,
+        title = { Text(stringResource(R.string.remove_check)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
+                Text(stringResource(check.result.label), style = MaterialTheme.typography.titleMedium)
+                Text(DateFormat.getDateTimeInstance().format(Date(check.checkedAtMs)))
+                check.fix?.let { Text(stringResource(R.string.image_coordinates, it.latitude, it.longitude)) }
+                check.signalLabel(LocalContext.current)?.let { Text(it) }
+                Text(stringResource(R.string.remove_check_warning))
+            }
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm-remove")) {
+                    Text(stringResource(R.string.remove_check), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+    )
+}
+
+@Composable
 internal fun OfflineMapsBar(
     onOpen: () -> Unit,
     status: String? = null,
     shortcutLabel: String? = null,
+    progress: Int? = null,
+    downloadingRegion: String? = null,
     onShortcut: () -> Unit = {},
 ) {
-    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS)) {
+    GlassPanel(Modifier.padding(horizontal = Dimens.spaceM), overContent = true) {
+        Column {
             if (shortcutLabel != null) {
-                Button(
+                GlassAction(
                     onClick = onShortcut,
                     modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget).testTag("offline-map-shortcut"),
                 ) { Text(shortcutLabel) }
             }
-            Button(
-                onClick = onOpen,
-                modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget).testTag("offline-maps"),
+            Row(
+                modifier = Modifier.heightIn(min = Dimens.touchTarget).testTag("offline-maps")
+                    .clickable(role = Role.Button, onClick = onOpen).padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
             ) {
-                Icon(Icons.Outlined.Map, contentDescription = null)
-                Spacer(Modifier.width(Dimens.spaceS))
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stringResource(R.string.osm_offline_maps))
+                if (progress == null) {
+                    Icon(Icons.Outlined.Map, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                } else {
+                    DownloadRing(progress)
+                }
+                Column(Modifier.weight(1f, fill = progress != null), horizontalAlignment = Alignment.Start) {
+                    Text(downloadingRegion ?: stringResource(R.string.osm_offline_maps), style = MaterialTheme.typography.labelLarge)
                     if (status != null) {
-                        Text(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            status,
+                            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (progress == null) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
+                if (progress != null && progress > 0) {
+                    val locale = LocalConfiguration.current.locales[0]
+                    val format = remember(locale) { java.text.NumberFormat.getPercentInstance(locale) }
+                    Text(format.format(progress / 100.0), style = MaterialTheme.typography.titleMedium)
+                }
+                Icon(Icons.Default.KeyboardArrowDown, contentDescription = null)
             }
         }
+    }
+}
+
+@Composable
+private fun DownloadRing(percent: Int) {
+    val fraction = animateFloatAsState(percent / 100f, tween(220), label = "Area download")
+    val color = MaterialTheme.colorScheme.tertiary
+    Box(Modifier.size(Dimens.spaceXxl).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+        if (percent == 0) {
+            CircularProgressIndicator(Modifier.fillMaxSize(), color = color, strokeWidth = Dimens.progressStroke)
+        } else {
+            CircularProgressIndicator(
+                progress = { fraction.value },
+                modifier = Modifier.fillMaxSize(),
+                color = color,
+                trackColor = color.copy(alpha = 0.18f),
+                strokeWidth = Dimens.progressStroke,
+            )
+        }
+        Icon(Icons.Outlined.ArrowDownward, null, Modifier.size(Dimens.inlineProgress), tint = color)
     }
 }
 

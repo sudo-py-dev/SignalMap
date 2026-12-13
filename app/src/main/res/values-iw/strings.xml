@@ -11,6 +11,11 @@
     <string name="dark">כהה</string>
     <string name="back">חזרה</string>
     <string name="cancel">ביטול</string>
+    <string name="remove_check">מחיקת בדיקה</string>
+    <string name="remove_check_warning">הבדיקה והנקודה שלה במפה יימחקו מהפרויקט לצמיתות.</string>
+    <string name="removing_check">הבדיקה נמחקת…</string>
+    <string name="removed_check">הבדיקה נמחקה.</string>
+    <string name="remove_check_error">לא ניתן למחוק את הבדיקה. נסו שוב.</string>
     <string name="good">טוב</string>
     <string name="weak">חלש</string>
     <string name="no_contact">אין קשר</string>
@@ -43,6 +48,9 @@
     <string name="project_switch_hint">מעבר למקום אחר מסיים את הסבב הנוכחי. הבדיקות שלו נשארות שמורות.</string>
     <string name="project_new_hint">תנו שם למקום או למסלול שאתם בודקים.</string>
     <string name="export_csv">ייצוא CSV</string>
+    <string name="share_csv">שיתוף CSV</string>
+    <string name="share_png">שיתוף PNG</string>
+    <string name="share_error">לא ניתן לשתף את הקובץ. נסו שוב.</string>
     <string name="loading">טוענים בדיקות שמורות…</string>
     <string name="instruction">בודקים את הקשר ואז מסמנים איך היה.</string>
     <string name="saving">שומרים…</string>
@@ -65,9 +73,10 @@
         <item quantity="other">%1$d בדיקות בלי סיכת GPS</item>
     </plurals>
     <string name="long_range">בדיקה לטווח ארוך</string>
-    <string name="rssi_optional">עוצמת קליטה ב-dBm (לא חובה)</string>
+    <string name="rssi_optional">ערך RSSI גולמי (לא חובה)</string>
+    <string name="raw_rssi_value">RSSI: %1$d</string>
     <string name="rssi_help">אפשר להזין את הקריאה שמופיעה במכשיר הקשר או להשאיר ריק.</string>
-    <string name="rssi_error">אפשר להזין מספר שלם בין ‎−200‎ ל-0 או להשאיר ריק.</string>
+    <string name="rssi_error">יש להזין מספר שלם או להשאיר את השדה ריק.</string>
     <string name="rssi_value">עוצמת קליטה: %1$d dBm</string>
     <string name="image_title">סבב בדיקות SignalMap</string>
     <string name="image_disclaimer">נקודות שנרשמו בלבד. הרקע מיועד להתמצאות ולא להערכת כיסוי.</string>
@@ -79,6 +88,7 @@
     <string name="image_coordinate_layer">הצגת קואורדינטות GPS</string>
     <string name="image_privacy">התמונה עלולה לחשוף היכן נערך הסקר גם בלי תוויות קואורדינטות. בדקו אותה לפני השיתוף.</string>
     <string name="image_save">שמירת PNG</string>
+    <string name="image_layers">שכבות התמונה</string>
     <string name="image_saved">תמונת הסבב נשמרה.</string>
     <string name="image_error">לא הצלחנו לשמור את תמונת הסבב.</string>
     <string name="image_export">ייצוא תמונת סבב</string>
@@ -102,22 +112,23 @@
     <string name="osm_layer_dark">רחובות כהים</string>
     <string name="osm_layer_survey">סקר</string>
     <string name="osm_default_layer">שכבת מפה כברירת מחדל</string>
-    <string name="osm_offline_maps">מפות לא מקוונות</string>
+    <string name="layer_follow_theme">לפי ערכת הנושא של האפליקציה</string>
+    <string name="osm_offline_maps">מפות ללא אינטרנט</string>
     <string name="osm_map_overview_short">מפת עולם</string>
     <string name="osm_region_download_failed">ההורדה נכשלה</string>
     <string name="osm_region_retry">ניסיון חוזר</string>
-    <string name="osm_download_nearby_region">הורדת %1$s</string>
-    <string name="osm_use_nearby_region">שימוש ב%1$s</string>
-    <string name="osm_retry_nearby_region">הורדה מחדש של %1$s</string>
-    <string name="osm_download_area">הורדת אזור מפה</string>
-    <string name="osm_pack_missing">יש להתקין אזור מפה לא מקוונת כדי לראות רחובות ומבנים. הבדיקות השמורות עדיין זמינות.</string>
+    <string name="osm_download_nearby_region">הורדת מפת %1$s</string>
+    <string name="osm_use_nearby_region">מעבר למפת %1$s</string>
+    <string name="osm_retry_nearby_region">הורדה חוזרת של מפת %1$s</string>
+    <string name="osm_download_area">הורדת מפה לפי אזור</string>
+    <string name="osm_pack_missing">כדי לראות רחובות ומבנים, הורידו מפה של האזור. הבדיקות השמורות זמינות גם בלי מפה.</string>
     <string name="osm_catalog_unavailable">אין אזורים זמינים להורדה.</string>
     <string name="osm_pack_failed">לא ניתן להתקין את חבילת המפה. המפות הקיימות והבדיקות השמורות לא השתנו.</string>
     <string name="osm_export_layer">הכללת רקע OpenStreetMap</string>
     <string name="osm_export_fallback">לא ניתן להציג את אזור המפה לבדיקות אלה. התצוגה כוללת נקודות ואת הרשת שנבחרה.</string>
     <string name="osm_world_overview">מפת עולם כללית. הורידו אזור כדי לראות רחובות ומבנים ולייצא תמונות עם מפה.</string>
-    <string name="osm_pack_ready">זמין במצב לא מקוון</string>
-    <string name="osm_pack_loading">מתקין אזור מפה…</string>
+    <string name="osm_pack_ready">שמורה במכשיר</string>
+    <string name="osm_pack_loading">המפה נטענת…</string>
     <string name="osm_region_north">צפון ישראל</string>
     <string name="osm_region_coast">מישור החוף המרכזי</string>
     <string name="osm_region_valleys">מרכז הארץ הפנימי</string>
@@ -125,9 +136,9 @@
     <string name="osm_region_negev">הנגב</string>
     <string name="osm_region_eilat">אילת והערבה הדרומית</string>
     <string name="osm_region_download">הורדה</string>
-    <string name="osm_region_use">שימוש לא מקוון</string>
+    <string name="osm_region_use">מעבר למפה</string>
     <string name="osm_region_downloading">מתבצעת הורדה…</string>
-    <string name="osm_region_active">בשימוש</string>
-    <string name="osm_location_outside_region">המיקום שלך מחוץ לאזור הלא מקוון. מציגים אותו במפת העולם.</string>
+    <string name="osm_region_active">מפה פעילה</string>
+    <string name="osm_location_outside_region">המיקום שלך מחוץ לגבולות המפה שהורדת, ולכן הוא מוצג במפת העולם.</string>
     <string name="osm_location_centering">ממרכזים את המפה במיקום שלך…</string>
 </resources>

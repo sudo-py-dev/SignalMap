@@ -1,0 +1,92 @@
+package dev.sudopy.signalmap
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PointF
+import android.graphics.RectF
+import android.graphics.Typeface
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+
+internal data class MapName(val rank: Int, val latitude: Double, val longitude: Double, val text: String)
+
+internal object MapNames {
+    private var cached: Pair<String, List<MapName>>? = null
+
+    suspend fun load(context: Context): List<MapName> = withContext(Dispatchers.IO) {
+        val language = context.resources.configuration.locales[0].language
+        synchronized(this@MapNames) {
+            cached?.takeIf { it.first == language }?.second ?: run {
+                val column = when (language) {
+                    "iw", "he" -> 5
+                    "ar" -> 6
+                    else -> 4
+                }
+                java.util.zip.GZIPInputStream(context.assets.open("osm/names.bin")).bufferedReader().useLines { lines ->
+                    lines.map { line ->
+                        val fields = line.split('\t')
+                        MapName(fields[0].toInt(), fields[1].toDouble() / 1e6, fields[2].toDouble() / 1e6, fields[column].ifBlank { fields[3] })
+                    }.toList()
+                }.also { cached = language to it }
+            }
+        }
+    }
+}
+
+internal fun Canvas.drawMapNames(
+    names: List<MapName>,
+    bounds: LatLngBounds,
+    dark: Boolean,
+    scale: Float,
+    pins: Collection<PointF>,
+    project: (LatLng) -> PointF,
+) {
+    val span = bounds.longitudeEast - bounds.longitudeWest
+    val maxRank = when {
+        span > 1.5 -> 0
+        span > 0.45 -> 1
+        span > 0.12 -> 2
+        span > 0.055 -> 3
+        span > 0.025 -> 4
+        else -> 5
+    }
+    val occupied = mutableListOf<RectF>()
+    val seen = mutableSetOf<String>()
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        strokeJoin = Paint.Join.ROUND
+        strokeWidth = 3f * scale
+    }
+    for (name in names) {
+        if (name.rank > maxRank || seen.size >= 48) break
+        if (name.latitude !in bounds.latitudeSouth..bounds.latitudeNorth ||
+            name.longitude !in bounds.longitudeWest..bounds.longitudeEast || name.text in seen
+        ) {
+            continue
+        }
+        val point = project(LatLng(name.latitude, name.longitude))
+        val street = name.rank >= 4
+        paint.typeface = if (street) Typeface.DEFAULT else Typeface.DEFAULT_BOLD
+        paint.textSize = (if (street) 12f else 15f) * scale
+        val halfWidth = paint.measureText(name.text) / 2 + 6 * scale
+        val halfHeight = paint.textSize * 0.85f
+        val box = RectF(point.x - halfWidth, point.y - halfHeight, point.x + halfWidth, point.y + halfHeight)
+        if (box.left < 0 || box.top < 0 || box.right > width || box.bottom > height) continue
+        if (occupied.any { RectF.intersects(it, box) }) continue
+        box.inset(-11 * scale, -11 * scale)
+        if (pins.any { box.contains(it.x, it.y) }) continue
+        occupied.add(box)
+        seen.add(name.text)
+        val baseline = point.y - (paint.ascent() + paint.descent()) / 2
+        paint.style = Paint.Style.STROKE
+        paint.color = if (dark) Color.rgb(25, 33, 46) else Color.WHITE
+        drawText(name.text, point.x, baseline, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = if (dark) Color.WHITE else Color.rgb(45, 57, 73)
+        drawText(name.text, point.x, baseline, paint)
+    }
+}

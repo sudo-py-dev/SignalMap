@@ -1,22 +1,131 @@
 package dev.sudopy.signalmap
 
+import android.view.ViewGroup
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.core.view.descendants
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import java.util.concurrent.atomic.AtomicReference
 
 class MapsIntegrationTest {
+    @Test
+    fun historyReturnsToSameCameraWithBackAndToolbar() = verifyMapReturn(pickPoint = true)
+
+    @Test
+    fun historyKeepsManuallyPannedCamera() = verifyMapReturn(pickPoint = false)
+
+    private fun verifyMapReturn(pickPoint: Boolean) {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+            fun label(id: Int): String {
+                var text = ""
+                scenario.onActivity { text = it.getString(id) }
+                return text
+            }
+            fun currentMap(): MapLibreMap {
+                rule.waitUntil(20000) {
+                    rule.onAllNodes(hasTestTag("map-tiles-ready")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+                }
+                val ref = AtomicReference<MapLibreMap>()
+                scenario.onActivity {
+                    (it.window.decorView as ViewGroup).descendants.filterIsInstance<MapView>().first().getMapAsync { map -> ref.set(map) }
+                }
+                rule.waitUntil(5000) { ref.get() != null }
+                return ref.get()
+            }
+            val initial = currentMap()
+            val later = label(R.string.location_later)
+            if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText(later).performClick()
+            if (!pickPoint) {
+                rule.onNodeWithTag("map-tiles-ready").performTouchInput {
+                    swipeLeft(startX = width * 0.7f, endX = width * 0.3f, durationMillis = 700)
+                }
+            }
+            val position = CameraPosition.Builder().target(LatLng(32.79, 35.47)).zoom(16.5).bearing(73.0).tilt(20.0).build()
+            rule.runOnIdle {
+                initial.cancelTransitions()
+                initial.moveCamera(CameraUpdateFactory.newCameraPosition(position))
+            }
+            if (pickPoint) {
+                rule.onNodeWithTag("map-tiles-ready").performTouchInput { click(center) }
+                rule.waitUntil(5000) { rule.onAllNodes(hasTestTag("picked-point")).fetchSemanticsNodes().isNotEmpty() }
+            }
+            rule.runOnIdle { assertEquals(32.79, requireNotNull(initial.cameraPosition.target).latitude, 0.00001) }
+            for (toolbar in listOf(true, false)) {
+                rule.onNodeWithContentDescription(label(R.string.saved_checks)).performClick()
+                val back = rule.onNodeWithContentDescription(label(R.string.return_to_map)).assertExists()
+                if (toolbar) back.performClick() else scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                val restored = currentMap()
+                rule.runOnIdle {
+                    val actual = restored.cameraPosition
+                    assertEquals(position.zoom, actual.zoom, 0.01)
+                    assertEquals(position.bearing, actual.bearing, 0.01)
+                    assertEquals(position.tilt, actual.tilt, 0.01)
+                    assertEquals(32.79, requireNotNull(actual.target).latitude, 0.00001)
+                    assertEquals(35.47, requireNotNull(actual.target).longitude, 0.00001)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun downloadsAndVerifiesCoastPack() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("signalMapDownloadQa") == "true")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assumeTrue(context.packageName.endsWith(".glassqa"))
+        val region = PublishedMapRegions.single { it.id == "israel-coast" }
+        val directory = context.filesDir.resolve("offline-maps")
+        assumeTrue(region.installedFile(directory) == null)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            rule.waitUntil(10000) {
+                rule.onAllNodes(hasTestTag("offline-maps")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
+            rule.onNodeWithTag("offline-maps").performClick()
+            rule.onNodeWithTag("region-action-israel-coast").performScrollTo().performClick()
+            rule.waitUntil(90000) { region.installedFile(directory) != null }
+        }
+    }
+
+    @Test
+    fun rendersLabeledSurvey() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("signalMapVerifyOfflineMap") == "true")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val archive = requireNotNull(PublishedMapRegions.first().installedFile(context.filesDir.resolve("offline-maps")))
+        val checks = Result.entries.mapIndexed { index, result ->
+            Check(index.toLong(), 1, result, 0, mapPoint(32.810 + index * 0.0015, 34.993 + index * 0.002))
+        }
+        val map = runBlocking(Dispatchers.Main) { snapshotSurveyBasemap(context, archive, MapLayer.STREET, checks) }
+        requireNotNull(map)
+        assertTrue(map.points.size == 3)
+        val image = renderSurveyImage(context, checks, ImageLayers(grid = false), map)
+        context.cacheDir.resolve("qa-survey.png").outputStream().use {
+            assertTrue(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+        }
+    }
+
     @get:Rule
     val rule = createEmptyComposeRule()
 

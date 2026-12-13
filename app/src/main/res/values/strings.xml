@@ -15,6 +15,11 @@
     <string name="arabic" translatable="false">العربية</string>
     <string name="back">Back</string>
     <string name="cancel">Cancel</string>
+    <string name="remove_check">Delete check</string>
+    <string name="remove_check_warning">This permanently deletes this check and its map point from the project.</string>
+    <string name="removing_check">Deleting check…</string>
+    <string name="removed_check">Check deleted.</string>
+    <string name="remove_check_error">Couldn’t delete the check. Try again.</string>
     <string name="good">Good</string>
     <string name="weak">Weak</string>
     <string name="no_contact">No contact</string>
@@ -47,6 +52,9 @@
     <string name="project_switch_hint">Switching places ends the current survey. Its checks stay saved.</string>
     <string name="project_new_hint">Name the place or route you’re checking.</string>
     <string name="export_csv">Export CSV</string>
+    <string name="share_csv">Share CSV</string>
+    <string name="share_png">Share PNG</string>
+    <string name="share_error">Couldn’t share the file. Try again.</string>
     <string name="loading">Loading saved checks…</string>
     <string name="instruction">Do a radio check, then log how it went.</string>
     <string name="saving">Saving…</string>
@@ -67,9 +75,10 @@
         <item quantity="other">%1$d checks without GPS pins</item>
     </plurals>
     <string name="long_range">Long-range check</string>
-    <string name="rssi_optional">Radio RSSI in dBm (optional)</string>
+    <string name="rssi_optional">Raw RSSI (optional)</string>
+    <string name="raw_rssi_value">RSSI: %1$d</string>
     <string name="rssi_help">Enter the reading shown on your radio, or leave it blank.</string>
-    <string name="rssi_error">Enter a whole number from −200 to 0, or clear the field.</string>
+    <string name="rssi_error">Enter a whole number or leave the field blank.</string>
     <string name="rssi_value">RSSI: %1$d dBm</string>
     <string name="image_title">SignalMap survey</string>
     <string name="image_disclaimer">Recorded points only. The background is for reference, not a coverage estimate.</string>
@@ -81,6 +90,7 @@
     <string name="image_coordinate_layer">Show GPS coordinates</string>
     <string name="image_privacy">The image may reveal where you surveyed even without coordinate labels. Review it before sharing.</string>
     <string name="image_save">Save PNG</string>
+    <string name="image_layers">Image layers</string>
     <string name="image_saved">Survey image saved.</string>
     <string name="image_error">Couldn’t save the survey image.</string>
     <string name="image_export">Export survey image</string>
@@ -104,6 +114,7 @@
     <string name="osm_layer_dark">Dark streets</string>
     <string name="osm_layer_survey">Survey</string>
     <string name="osm_default_layer">Default map layer</string>
+    <string name="layer_follow_theme">Match app theme</string>
     <string name="osm_offline_maps">Offline maps</string>
     <string name="osm_map_overview_short">World overview</string>
     <string name="osm_region_download_failed">Download failed</string>

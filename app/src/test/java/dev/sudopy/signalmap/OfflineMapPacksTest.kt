@@ -19,10 +19,14 @@ class OfflineMapPacksTest {
 
     @Test fun verifiedPackReplacesExistingBytesOnlyAfterCheck() {
         val pack = fixture.pack()
-        val file = installOfflineMapPack(temporary.root, pack, fixture.inputStream())
+        val progress = mutableListOf<Int>()
+        val file = installOfflineMapPack(temporary.root, pack, fixture.inputStream()) { progress.add(it) }
+        assertEquals(listOf(99, 100), progress)
         assertArrayEquals(fixture, file.readBytes())
         val corrupt = fixture.copyOf().apply { this[lastIndex] = 1 }
-        assertTrue(runCatching { installOfflineMapPack(temporary.root, pack, corrupt.inputStream()) }.isFailure)
+        progress.clear()
+        assertTrue(runCatching { installOfflineMapPack(temporary.root, pack, corrupt.inputStream()) { progress.add(it) } }.isFailure)
+        assertFalse(100 in progress)
         assertArrayEquals(fixture, file.readBytes())
         assertFalse(temporary.root.listFiles().orEmpty().any { it.name.endsWith(".partial") })
     }

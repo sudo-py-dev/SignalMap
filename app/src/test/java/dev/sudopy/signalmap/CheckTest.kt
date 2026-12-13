@@ -50,11 +50,13 @@ class CheckTest {
         assertTrue(points[0].x < points[1].x)
     }
 
-    @Test fun rssiAcceptsSignedDbmAndLeavesBlankUnknown() {
+    @Test fun rawRssiAcceptsSignedIntegersAndLeavesBlankUnknown() {
         assertEquals(-105, parseRssi(" −105 "))
         assertEquals(0, parseRssi("0"))
         assertNull(parseRssi(""))
-        assertNull(parseRssi("-201"))
+        assertEquals(225, parseRssi("٢٢٥"))
+        assertEquals(-201, parseRssi("-201"))
+        assertNull(parseRssi("2147483648"))
         assertNull(parseRssi("-10.5"))
         assertNull(parseRssi("unknown"))
     }
@@ -71,7 +73,11 @@ class CheckTest {
     @Test fun exportDoesNotConfuseRadioOutcomeWithGpsOutcome() {
         val csv = StringBuilder()
         writeCsvRows(sequenceOf(Check(7, 1, Result.NO_CONTACT, 0, base, -105, true), Check(8, 1, Result.GOOD, 0, null), Check(9, 1, Result.WEAK, 0, null, longRange = true)), csv)
-        assertTrue(csv.toString().contains("NO_CONTACT,32.1,34.7,8.0,fixed,long,-105"))
+        assertTrue(csv.toString().contains("NO_CONTACT,32.1,34.7,8.0,fixed,long,-105,"))
+        val raw = StringBuilder()
+        writeCsvRows(sequenceOf(Check(1, 1, Result.GOOD, 0, null, longRange = true, rawRssi = 172)), raw)
+        assertTrue(raw.lines().first().endsWith("rssi_dbm,rssi_raw"))
+        assertTrue(raw.lines()[1].endsWith("long,,172"))
         assertTrue(csv.toString().contains("GOOD,,,,no_fix,short,"))
         assertTrue(csv.toString().contains("WEAK,,,,no_fix,long,"))
     }

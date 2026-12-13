@@ -5,14 +5,18 @@ Log how a radio check went and see where it happened. SignalMap is an Android ap
 ## Log a check
 
 1. Do a radio check. Tap **Log check** and select **Good**, **Weak**, or **No contact**.
-2. For a long-range check, turn on **Long-range check** and optionally enter the RSSI in dBm shown by your radio. SignalMap does not measure the signal itself or connect to the radio.
+2. For a long-range check, turn on **Long-range check** and optionally enter the raw RSSI shown by your radio as a whole number. SignalMap saves it without conversion in `rssi_raw`. Older readings keep their original dBm units in `rssi_dbm`.
 3. With an accurate GPS fix, the app drops a pin. If it cannot get an accurate fix, the check is saved without a pin. No location is guessed. Stay where you performed the check while GPS is finding a fix.
 
 Tap the project name in the toolbar to create or switch projects. Existing checks appear in **General**. Each project has its own map pins, saved checks, and exports. Switching projects closes the current survey.
 
+With precise location enabled, the map follows you and rotates with your direction of travel. Drag the map to pause following and tap the recenter button to resume. Tap an unsaved point again to clear it. To permanently remove a saved check and its pin, tap the pin or use the trash button in **Saved checks**, review the details and confirm. Files you already exported stay unchanged.
+
 The first check starts a survey. **More → End survey** pauses logging for the current project until you tap **Start survey**. **More → Settings** lets you choose System, Light, or Dark appearance and English, Hebrew, Arabic, or the device language. Hebrew and Arabic use right-to-left layout.
 
 ## View and export
+
+Use **More → Share CSV** or **Share PNG** to open Android’s share sheet without saving a file first. The CSV includes available coordinates. The quick PNG uses the default layers with RSSI and coordinate labels off. To customize it, open **Export survey image**, adjust **Image layers**, then tap the share icon in the preview. The map and point positions may reveal your location.
 
 - **Offline map:** Install an OpenStreetMap area and choose Street, Dark streets, or Survey. GPS logging and saved checks still work without an installed area.
 - **CSV:** Use **More → Export CSV** to export the status, timestamp, available GPS details, range mode, and optional RSSI. GPS columns may contain real coordinates. Review the file before sharing it.

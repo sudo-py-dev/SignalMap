@@ -1,10 +1,10 @@
 package dev.sudopy.signalmap
 
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -35,13 +35,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -107,12 +111,10 @@ internal fun ProjectPickerButton(label: String, ready: Boolean, enabled: Boolean
 @Composable
 internal fun GlassRowCard(selected: Boolean = false, content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = GlassPanelShape,
-        color = if (selected) colors.surfaceContainerHigh else colors.surface,
-        contentColor = colors.onSurface,
-        border = BorderStroke(Dimens.border, (if (selected) colors.tertiary else colors.outline).copy(alpha = 0.30f)),
+    GlassPanel(
+        modifier = Modifier.fillMaxWidth().then(
+            if (selected) Modifier.background(colors.primaryContainer, GlassPanelShape) else Modifier,
+        ),
         content = content,
     )
 }
@@ -144,16 +146,28 @@ internal fun GlassAction(
     content: @Composable RowScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val dark = colors.background.luminance() < 0.5f
+    val fill = if (dark) {
+        listOf(Color(0x40FFFFFF), Color(0x1FFFFFFF), Color(0x28FFFFFF))
+    } else {
+        listOf(Color(0xEDFFFFFF), Color(0xA6FFFFFF), Color(0xD2FFFFFF))
+    }
     Button(
         onClick = onClick,
-        modifier = modifier.heightIn(min = Dimens.primaryControl),
+        interactionSource = source,
+        modifier = modifier.heightIn(min = Dimens.primaryControl)
+            .glassPress(source)
+            .shadow(if (enabled) 3.dp else 0.dp, GlassActionShape)
+            .background(Brush.linearGradient(fill), GlassActionShape),
         enabled = enabled,
         shape = GlassActionShape,
+        border = glassRim(),
         colors = ButtonDefaults.buttonColors(
-            containerColor = colors.primary,
-            contentColor = colors.onPrimary,
-            disabledContainerColor = colors.surfaceContainerHigh,
-            disabledContentColor = colors.onSurfaceVariant,
+            containerColor = Color.Transparent,
+            contentColor = colors.onSurface,
+            disabledContainerColor = colors.surface.copy(alpha = 0.55f),
+            disabledContentColor = colors.onSurface.copy(alpha = 0.45f),
         ),
         content = content,
     )
@@ -202,11 +216,11 @@ internal fun GlassField(
         keyboardActions = keyboardActions,
         shape = GlassControlShape,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = colors.surfaceContainer,
-            unfocusedContainerColor = colors.surface,
-            errorContainerColor = colors.surface,
-            focusedBorderColor = colors.onSurfaceVariant,
-            unfocusedBorderColor = colors.outline,
+            focusedContainerColor = colors.surface.copy(alpha = 0.64f),
+            unfocusedContainerColor = colors.surface.copy(alpha = 0.4f),
+            errorContainerColor = colors.surface.copy(alpha = 0.4f),
+            focusedBorderColor = colors.tertiary,
+            unfocusedBorderColor = colors.outline.copy(alpha = 0.45f),
             errorBorderColor = colors.error,
             focusedLabelColor = colors.onSurface,
         ),
@@ -216,19 +230,19 @@ internal fun GlassField(
 @Composable
 internal fun GlassSwitchMark(checked: Boolean) {
     val colors = MaterialTheme.colorScheme
-    val tint = colors.tertiary
+    val tint = Color(0xFF248950)
     val travel = Dimens.switchWidth - Dimens.switchThumb - Dimens.spaceXs - Dimens.spaceXs
     val offset by animateDpAsState(if (checked) travel else 0.dp, label = "switch thumb")
     Box(
         Modifier.size(Dimens.switchWidth, Dimens.switchHeight)
-            .background(if (checked) tint else colors.surfaceContainerHigh, CircleShape)
-            .border(Dimens.border, if (checked) tint else colors.outline, CircleShape)
+            .background(if (checked) tint else colors.onSurface.copy(alpha = 0.24f), CircleShape)
+            .border(glassRim(), CircleShape)
             .padding(horizontal = Dimens.spaceXs),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(
             Modifier.offset(x = offset).size(Dimens.switchThumb)
-                .background(if (checked) colors.surface else colors.onSurfaceVariant, CircleShape),
+                .shadow(2.dp, CircleShape).background(Color.White, CircleShape),
         )
     }
 }

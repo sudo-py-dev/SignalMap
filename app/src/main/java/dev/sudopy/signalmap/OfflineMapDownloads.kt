@@ -16,7 +16,7 @@ private fun URI.isOfficialMapAsset(): Boolean = scheme == "https" && host == "gi
     path.matches(Regex("/sudo-py-dev/SignalMap/releases/download/map-data-[a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+[.]pmtiles"))
 
 /** Caller owns the button, progress state and background dispatcher. No browsing coordinates are used. */
-internal fun downloadOfflineMapPack(directory: File, entry: MapPackDownload): File {
+internal fun downloadOfflineMapPack(directory: File, entry: MapPackDownload, progress: (Int) -> Unit = {}): File {
     var url = entry.publicUrl
     repeat(4) {
         val connection = url.toURL().openConnection() as HttpURLConnection
@@ -29,7 +29,7 @@ internal fun downloadOfflineMapPack(directory: File, entry: MapPackDownload): Fi
                 HttpURLConnection.HTTP_OK -> {
                     val length = connection.contentLengthLong
                     check(length < 0 || length == entry.pack.sizeBytes) { "Unexpected map pack response size" }
-                    return installOfflineMapPack(directory, entry.pack, connection.inputStream)
+                    return installOfflineMapPack(directory, entry.pack, connection.inputStream, progress)
                 }
 
                 HttpURLConnection.HTTP_MOVED_PERM,
