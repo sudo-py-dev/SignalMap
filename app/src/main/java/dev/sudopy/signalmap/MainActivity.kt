@@ -316,7 +316,7 @@ class MainActivity : AppCompatActivity() {
                     liveFixes(applicationContext, LIVE_FIX_INTERVAL_MS).collect { (fix, cached) ->
                         if (!usableCameraFix(fix, SystemClock.elapsedRealtime())) return@collect
                         if (fix.elapsedMs >= (cameraFix?.elapsedMs ?: 0L)) cameraFix = fix
-                        if (!cached && fix.elapsedMs >= (liveFix?.elapsedMs ?: 0L)) liveFix = fix
+                        if ((!cached || liveFix == null) && fix.elapsedMs >= (liveFix?.elapsedMs ?: 0L)) liveFix = fix
                     }
                 } finally {
                     cameraFix = null
