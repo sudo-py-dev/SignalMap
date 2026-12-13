@@ -1,0 +1,57 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="more">עוד</string>
+    <string name="settings">הגדרות</string>
+    <string name="appearance">מראה</string>
+    <string name="theme_title">ערכת נושא</string>
+    <string name="language">שפה</string>
+    <string name="app_language">שפת האפליקציה</string>
+    <string name="system">לפי הגדרות המכשיר</string>
+    <string name="light">בהיר</string>
+    <string name="dark">כהה</string>
+    <string name="back">חזרה</string>
+    <string name="cancel">ביטול</string>
+    <string name="good">טוב</string>
+    <string name="weak">חלש</string>
+    <string name="no_contact">אין קשר</string>
+    <string name="gps_ready">אפשר להשתמש ב-GPS.</string>
+    <string name="precise_off">מיקום מדויק כבוי. עדיין אפשר לשמור בדיקות בלי סיכות.</string>
+    <string name="csv_saved">קובץ ה-CSV נשמר.</string>
+    <string name="csv_error">לא הצלחנו לשמור את קובץ ה-CSV.</string>
+    <string name="open_error">לא הצלחנו לפתוח את הבדיקות השמורות. כדאי לפתוח מחדש את האפליקציה.</string>
+    <string name="gps_wait">מאתרים את המיקום שלך…</string>
+    <string name="saving_without_pin">שומרים את הבדיקה בלי סיכה…</string>
+    <string name="pinned">נוספה סיכה: %1$s</string>
+    <string name="no_fix_saved">נשמר בלי סיכה: %1$s. לא נמצא מיקום מדויק.</string>
+    <string name="save_error">לא הצלחנו לשמור את הבדיקה. כדאי לנסות שוב.</string>
+    <string name="exit_demo">יציאה מההדגמה</string>
+    <string name="view_demo">הדגמה</string>
+    <string name="enable_location">הפעלת מיקום מדויק</string>
+    <string name="end_survey">סיום סבב</string>
+    <string name="survey_ended">הסבב הסתיים. הבדיקות שלך נשמרו.</string>
+    <string name="export_csv">ייצוא CSV</string>
+    <string name="demo_label">הדגמה • נתונים לדוגמה בלבד</string>
+    <string name="demo_body">כך נראות בדיקות קשר שנשמרו. נקודות מההדגמה לא נשמרות ולא מיוצאות.</string>
+    <string name="loading">טוענים בדיקות שמורות…</string>
+    <string name="instruction">בודקים את הקשר ואז מסמנים איך היה.</string>
+    <string name="back_to_survey">חזרה לסבב</string>
+    <string name="saving">שומרים…</string>
+    <string name="log_check">רישום בדיקה</string>
+    <string name="check_question">איך הייתה בדיקת הקשר?</string>
+    <string name="precise_note">כדי להוסיף סיכה למפה, צריך להפעיל מיקום מדויק. אחרת הבדיקה תישמר בלי סיכה.</string>
+    <string name="sample_checks">בדיקות לדוגמה</string>
+    <string name="saved_checks">בדיקות שמורות</string>
+    <string name="map_free">מצב ללא מפה. עדיין אפשר לתעד בדיקות עם GPS.</string>
+    <string name="no_checks">עדיין אין בדיקות.</string>
+    <string name="no_gps_pin">אין סיכת GPS</string>
+    <string name="point_location">%1$.5f, %2$.5f (±%3$.0f מטר)</string>
+    <string name="gps_accuracy">דיוק GPS: ±%1$d מטר</string>
+    <plurals name="survey_checks">
+        <item quantity="one">בדיקה אחת בסבב הזה</item>
+        <item quantity="other">%1$d בדיקות בסבב הזה</item>
+    </plurals>
+    <plurals name="unpinned_checks">
+        <item quantity="one">בדיקה אחת בלי סיכת GPS</item>
+        <item quantity="other">%1$d בדיקות בלי סיכת GPS</item>
+    </plurals>
+</resources>

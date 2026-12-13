@@ -1,1 +1,60 @@
-<resources><string name="app_name">SignalMap</string></resources>
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name" translatable="false">SignalMap</string>
+    <string name="more">More</string>
+    <string name="settings">Settings</string>
+    <string name="appearance">Appearance</string>
+    <string name="theme_title">Theme</string>
+    <string name="language">Language</string>
+    <string name="app_language">App language</string>
+    <string name="system">System default</string>
+    <string name="light">Light</string>
+    <string name="dark">Dark</string>
+    <string name="english" translatable="false">English</string>
+    <string name="hebrew" translatable="false">עברית</string>
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="good">Good</string>
+    <string name="weak">Weak</string>
+    <string name="no_contact">No contact</string>
+    <string name="gps_ready">GPS is ready to use.</string>
+    <string name="precise_off">Precise location is off. Checks can still be saved without pins.</string>
+    <string name="csv_saved">CSV saved.</string>
+    <string name="csv_error">Couldn’t save the CSV.</string>
+    <string name="open_error">Couldn’t open saved checks. Reopen the app to try again.</string>
+    <string name="gps_wait">Getting your GPS location…</string>
+    <string name="saving_without_pin">Saving check without a GPS pin…</string>
+    <string name="pinned">Pinned: %1$s</string>
+    <string name="no_fix_saved">Saved without a pin: %1$s. No accurate GPS fix.</string>
+    <string name="save_error">Couldn’t save the check. Try again.</string>
+    <string name="exit_demo">Exit demo</string>
+    <string name="view_demo">View demo</string>
+    <string name="enable_location">Enable precise location</string>
+    <string name="end_survey">End survey</string>
+    <string name="survey_ended">Survey ended. Your checks are saved.</string>
+    <string name="export_csv">Export CSV</string>
+    <string name="demo_label">Demo • Sample data only</string>
+    <string name="demo_body">See how saved radio checks look. Demo points are never saved or exported.</string>
+    <string name="loading">Loading saved checks…</string>
+    <string name="instruction">Do a radio check, then log how it went.</string>
+    <string name="back_to_survey">Back to survey</string>
+    <string name="saving">Saving…</string>
+    <string name="log_check">Log check</string>
+    <string name="check_question">How was the radio check?</string>
+    <string name="precise_note">Enable precise location to drop a pin. Otherwise, this check is saved without one.</string>
+    <string name="sample_checks">Sample checks</string>
+    <string name="saved_checks">Saved checks</string>
+    <string name="map_free">Map-free mode. GPS checks still work.</string>
+    <string name="no_checks">No checks yet.</string>
+    <string name="no_gps_pin">No GPS pin</string>
+    <string name="point_location">%1$.5f, %2$.5f (±%3$.0f m)</string>
+    <string name="gps_accuracy">GPS accuracy ±%1$d m</string>
+    <plurals name="survey_checks">
+        <item quantity="one">One check this survey</item>
+        <item quantity="other">%1$d checks this survey</item>
+    </plurals>
+    <plurals name="unpinned_checks">
+        <item quantity="one">One check without a GPS pin</item>
+        <item quantity="other">%1$d checks without GPS pins</item>
+    </plurals>
+</resources>

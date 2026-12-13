@@ -2,7 +2,7 @@ package dev.sudopy.signalmap
 
 import java.time.Instant
 
-enum class Result(val label: String) { GOOD("Good"), WEAK("Weak"), NO_CONTACT("No contact") }
+enum class Result(val label: Int) { GOOD(R.string.good), WEAK(R.string.weak), NO_CONTACT(R.string.no_contact) }
 
 data class GpsFix(val latitude: Double, val longitude: Double, val accuracyM: Float, val elapsedMs: Long)
 
