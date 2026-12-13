@@ -17,3 +17,5 @@ For Google tiles, enable Maps SDK for Android in your own billing-enabled Google
 ## Build verification
 
 GitHub Actions runs the JVM tests, Android lint and the debug build. The default artifact is `signalmap-map-free-debug`; it does not need a Maps key. A CI artifact is not proof that device GPS or a keyed Google Map was tested.
+
+The release build uses R8 and resource shrinking. The normal debug build is unchanged. CI compares unsigned release APKs from the same source and configuration with shrinking enabled and disabled, without a Maps key. Neither release APK is signed, uploaded or published by that comparison. A smaller build is only verified after the CI size report and functional testing of the minified variant.

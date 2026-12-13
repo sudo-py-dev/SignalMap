@@ -26,6 +26,14 @@ android {
         manifestPlaceholders["mapsApiKey"] = mapsKey
         buildConfigField("boolean", "HAS_MAPS_KEY", mapsKey.isNotBlank().toString())
     }
+    val shrinkRelease = providers.gradleProperty("signalMapShrinkRelease").map(String::toBoolean).orElse(true)
+    buildTypes {
+        release {
+            isMinifyEnabled = shrinkRelease.get()
+            isShrinkResources = shrinkRelease.get()
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

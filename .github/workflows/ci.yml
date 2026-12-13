@@ -35,3 +35,20 @@ jobs:
           name: signalmap-map-free-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Measure release APK size with and without shrinking
+        shell: bash
+        run: |
+          out=app/build/outputs/apk/release/app-release-unsigned.apk
+          ./gradlew --no-daemon assembleRelease -PsignalMapShrinkRelease=false
+          baseline=$(stat -c %s "$out")
+          rm "$out"
+          ./gradlew --no-daemon assembleRelease -PsignalMapShrinkRelease=true
+          optimized=$(stat -c %s "$out")
+          {
+            echo '### Unsigned release APK size, without a Maps key'
+            echo "- Without shrinking: $baseline bytes"
+            echo "- With R8 and resource shrinking: $optimized bytes"
+            echo "- Difference: $((baseline - optimized)) bytes"
+          } >> "$GITHUB_STEP_SUMMARY"
+          test -s app/build/outputs/mapping/release/mapping.txt
