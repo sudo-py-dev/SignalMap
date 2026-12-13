@@ -49,4 +49,20 @@ class MapControlsTest {
         }
         rule.runOnIdle { assertEquals(2, taps) }
     }
+
+    @Test
+    fun suggestedRegionStartsDirectActionWithOneTap() {
+        var openCount = 0
+        var directCount = 0
+        rule.setContent {
+            SignalMapTheme(dark = true) {
+                OfflineMapsBar(onOpen = { openCount++ }, shortcutLabel = "Download Northern Israel", onShortcut = { directCount++ })
+            }
+        }
+        rule.onNodeWithTag("offline-map-shortcut").performTouchInput { click(center) }
+        rule.runOnIdle {
+            assertEquals(1, directCount)
+            assertEquals(0, openCount)
+        }
+    }
 }

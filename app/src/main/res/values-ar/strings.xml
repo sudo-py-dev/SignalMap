@@ -112,6 +112,9 @@
     <string name="osm_map_overview_short">نظرة عامة على العالم</string>
     <string name="osm_region_download_failed">تعذّر التنزيل</string>
     <string name="osm_region_retry">إعادة المحاولة</string>
+    <string name="osm_download_nearby_region">تنزيل %1$s</string>
+    <string name="osm_use_nearby_region">استخدام %1$s</string>
+    <string name="osm_retry_nearby_region">إعادة تنزيل %1$s</string>
     <string name="osm_download_area">تنزيل منطقة الخريطة</string>
     <string name="osm_pack_missing">ثبّت منطقة خريطة بلا اتصال لعرض الشوارع والمباني. تبقى الفحوص المحفوظة متاحة.</string>
     <string name="osm_catalog_unavailable">لا توجد مناطق متاحة للتنزيل.</string>

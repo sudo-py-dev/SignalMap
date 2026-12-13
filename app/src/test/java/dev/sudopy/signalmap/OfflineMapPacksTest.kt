@@ -74,6 +74,18 @@ class OfflineMapPacksTest {
         assertEquals(coastFile, restoreOfflineRegion(directory, coast.id))
     }
 
+    @Test fun regionSuggestionKeepsCoveringSelectionAndResolvesOverlap() {
+        val now = 55_000L
+        fun at(lat: Double, lon: Double) = GpsFix(lat, lon, 10f, now)
+        val tiberias = at(32.79396, 35.53152)
+        assertEquals("israel-north", suggestedOfflineRegion(tiberias, null, now)?.id)
+        assertNull(suggestedOfflineRegion(tiberias, PublishedMapRegions.first(), now))
+        assertEquals("israel-valleys", suggestedOfflineRegion(at(32.41, 35.3), null, now)?.id)
+        assertNull(suggestedOfflineRegion(at(50.0, 11.0), null, now))
+        assertNull(suggestedOfflineRegion(tiberias, null, now + 30_001))
+        assertNull(suggestedOfflineRegion(null, null, now))
+    }
+
     private fun ByteArray.pack(): OfflineMapPack = OfflineMapPack(
         "israel-north",
         size.toLong(),

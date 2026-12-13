@@ -254,6 +254,31 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun activateMapPack(archive: java.io.File) {
+        showRecenterOverview = false
+        mapArchive = archive
+        packFailedId = null
+        preferences.edit().putString("offline-map-region", mapRegionFor(archive)?.id).apply()
+    }
+
+    private fun downloadMapPack(region: MapRegion) {
+        if (packDownloadingId != null) return
+        packDownloadingId = region.id
+        packFailedId = null
+        lifecycleScope.launch {
+            try {
+                val archive = withContext(Dispatchers.IO) { downloadOfflineMapPack(mapPackDirectory, region.download) }
+                activateMapPack(archive)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                packFailedId = region.id
+            } finally {
+                packDownloadingId = null
+            }
+        }
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("settings", settings)
@@ -380,8 +405,27 @@ class MainActivity : AppCompatActivity() {
                 Column {
                     if (mapVisible) {
                         val visibleRegion = mapRegionFor(mapArchive).takeUnless { showRecenterOverview }
+                        val suggestion = if (mapPermission && systemLocation) {
+                            suggestedOfflineRegion(cameraFix, visibleRegion, SystemClock.elapsedRealtime())
+                        } else {
+                            null
+                        }
+                        val installed = suggestion?.installedFile(mapPackDirectory)
                         OfflineMapsBar(
                             onOpen = { packSheet = true },
+                            shortcutLabel = suggestion?.takeIf { packDownloadingId == null }?.let {
+                                stringResource(
+                                    when {
+                                        installed != null -> R.string.osm_use_nearby_region
+                                        packFailedId == it.id -> R.string.osm_retry_nearby_region
+                                        else -> R.string.osm_download_nearby_region
+                                    },
+                                    stringResource(it.label),
+                                )
+                            },
+                            onShortcut = {
+                                if (installed != null) activateMapPack(installed) else suggestion?.let(::downloadMapPack)
+                            },
                             status = when {
                                 packDownloadingId != null -> stringResource(R.string.osm_region_downloading)
                                 packFailedId != null -> stringResource(R.string.osm_region_download_failed)
@@ -475,29 +519,8 @@ class MainActivity : AppCompatActivity() {
                 downloadingId = packDownloadingId,
                 failedId = packFailedId,
                 onDismiss = { packSheet = false },
-                onSelect = { archive ->
-                    showRecenterOverview = false
-                    mapArchive = archive
-                    preferences.edit().putString("offline-map-region", mapRegionFor(archive)?.id).apply()
-                },
-                onDownload = { region ->
-                    packDownloadingId = region.id
-                    packFailedId = null
-                    lifecycleScope.launch {
-                        try {
-                            val archive = withContext(Dispatchers.IO) { downloadOfflineMapPack(mapPackDirectory, region.download) }
-                            showRecenterOverview = false
-                            mapArchive = archive
-                            preferences.edit().putString("offline-map-region", region.id).apply()
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            packFailedId = region.id
-                        } finally {
-                            packDownloadingId = null
-                        }
-                    }
-                },
+                onSelect = ::activateMapPack,
+                onDownload = ::downloadMapPack,
             )
         }
         if (showLocationIntro) LocationIntro()
@@ -841,9 +864,20 @@ class MainActivity : AppCompatActivity() {
 }
 
 @Composable
-internal fun OfflineMapsBar(onOpen: () -> Unit, status: String? = null) {
+internal fun OfflineMapsBar(
+    onOpen: () -> Unit,
+    status: String? = null,
+    shortcutLabel: String? = null,
+    onShortcut: () -> Unit = {},
+) {
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-        Box(Modifier.padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS), contentAlignment = Alignment.Center) {
+        Column(Modifier.padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS)) {
+            if (shortcutLabel != null) {
+                Button(
+                    onClick = onShortcut,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget).testTag("offline-map-shortcut"),
+                ) { Text(shortcutLabel) }
+            }
             Button(
                 onClick = onOpen,
                 modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget).testTag("offline-maps"),

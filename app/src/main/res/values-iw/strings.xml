@@ -106,6 +106,9 @@
     <string name="osm_map_overview_short">מפת עולם</string>
     <string name="osm_region_download_failed">ההורדה נכשלה</string>
     <string name="osm_region_retry">ניסיון חוזר</string>
+    <string name="osm_download_nearby_region">הורדת %1$s</string>
+    <string name="osm_use_nearby_region">שימוש ב%1$s</string>
+    <string name="osm_retry_nearby_region">הורדה מחדש של %1$s</string>
     <string name="osm_download_area">הורדת אזור מפה</string>
     <string name="osm_pack_missing">יש להתקין אזור מפה לא מקוונת כדי לראות רחובות ומבנים. הבדיקות השמורות עדיין זמינות.</string>
     <string name="osm_catalog_unavailable">אין אזורים זמינים להורדה.</string>
