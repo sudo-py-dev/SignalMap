@@ -1,5 +1,5 @@
-import java.util.Properties
 import org.gradle.api.artifacts.Configuration
+import java.util.Properties
 
 plugins {
     id("com.android.application") version "9.3.1"
@@ -18,12 +18,12 @@ spotless {
     }
 }
 
-
 configurations.configureEach {
     when {
         name.startsWith("unified-test-platform-") -> {
             resolutionStrategy.force("com.google.guava:guava:33.7.2-jre")
         }
+
         name.endsWith("AndroidTestCompileClasspath") || name.endsWith("AndroidTestRuntimeClasspath") -> {
             resolutionStrategy.force("com.google.guava:guava:33.7.2-android")
         }
