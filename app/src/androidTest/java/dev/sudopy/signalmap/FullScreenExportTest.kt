@@ -1,7 +1,10 @@
 package dev.sudopy.signalmap
 
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.PointF
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasContentDescription
@@ -19,6 +22,23 @@ import org.junit.Test
 
 class FullScreenExportTest {
     @get:Rule val rule = createComposeRule()
+
+    @Test fun denseSurveyKeepsBasemapVisibleBetweenNearbyResults() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val rows = List(48) { index ->
+            val result = if (index % 2 == 0) Result.GOOD else Result.WEAK
+            Check(index.toLong(), 1, result, 0, mapPoint(32.79, 35.47))
+        }
+        val mapColor = Color.rgb(224, 233, 218)
+        val background = Bitmap.createBitmap(940, 795, Bitmap.Config.ARGB_8888).apply { eraseColor(mapColor) }
+        val points = rows.associate { it.id to PointF(if (it.result == Result.GOOD) 440f else 476f, 380f) }
+        val image = renderSurveyImage(context, rows, ImageLayers(grid = false), SurveyBasemap(background, points))
+        fun pixel(x: Float, y: Float) = image.getPixel((40f + x * 1000f / 940f).toInt(), (143f + y * 1000f / 940f).toInt())
+
+        assertEquals(Result.GOOD.style.ink.toArgb(), pixel(440f, 372f))
+        assertEquals(Result.WEAK.style.ink.toArgb(), pixel(476f, 372f))
+        assertEquals(mapColor, pixel(458f, 380f))
+    }
 
     @Test fun inspectLayersAndZoomWithoutCroppingSavedImage() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

@@ -66,14 +66,17 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     val bitmap = Bitmap.createBitmap(1080, 1200, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    paint.shader = LinearGradient(0f, 0f, 1080f, 1200f, Color.rgb(236, 243, 251), Color.rgb(208, 222, 238), Shader.TileMode.CLAMP)
-    canvas.drawPaint(paint)
-    paint.shader = null
+    canvas.drawColor(Color.WHITE)
     fun glass(left: Float, top: Float, right: Float, bottom: Float, radius: Float) {
         paint.color = Color.WHITE
         paint.shader = LinearGradient(
-            left, top, right, bottom,
-            Color.argb(245, 255, 255, 255), Color.argb(198, 237, 244, 252), Shader.TileMode.CLAMP,
+            left,
+            top,
+            right,
+            bottom,
+            Color.argb(245, 255, 255, 255),
+            Color.argb(198, 237, 244, 252),
+            Shader.TileMode.CLAMP,
         )
         canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint)
         paint.shader = null
@@ -84,34 +87,51 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
         paint.style = Paint.Style.FILL
     }
     val rtl = context.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
-    fun text(value: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean = false, right: Boolean = rtl) {
+    fun text(
+        value: String,
+        x: Float,
+        y: Float,
+        size: Float,
+        color: Int,
+        bold: Boolean = false,
+        right: Boolean = rtl,
+        maxWidth: Float = if (right) x - 32f else 1048f - x,
+    ) {
         paint.color = color
         paint.textSize = size
         paint.textAlign = if (right) Paint.Align.RIGHT else Paint.Align.LEFT
         paint.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        val available = if (right) x - 32f else 1048f - x
-        if (paint.measureText(value) > available) paint.textSize *= available / paint.measureText(value)
+        val width = paint.measureText(value)
+        if (width > maxWidth) paint.textSize *= maxWidth / width
         canvas.drawText(value, x, y, paint)
     }
     val ink = Color.rgb(23, 37, 52)
     val soft = Color.rgb(65, 82, 104)
+    val surface = Color.rgb(242, 246, 249)
+    val rule = Color.rgb(220, 228, 235)
     val start = if (rtl) 1040f else 40f
     val selected = rows.filter { it.result in layers.statuses }
     val plotted = projectChecks(selected)
-    val headerStart = if (rtl) 1016f else 64f
-    glass(40f, 24f, 1040f, 125f, 28f)
-    text(context.getString(R.string.image_title), headerStart, 69f, 44f, ink, true)
-    text(context.getString(R.string.image_counts, plotted.size, selected.count { it.fix == null }), headerStart, 105f, 25f, soft)
-    val north = if (rtl) 89f else 991f
-    glass(north - 38f, 37f, north + 38f, 113f, 38f)
-    text("N", north - 8f, 69f, 22f, ink, true, false)
+    text(context.getString(R.string.image_title), start, 69f, 44f, ink, true, maxWidth = 900f)
+    text(
+        context.getString(R.string.image_counts, plotted.size, selected.count { it.fix == null }),
+        start,
+        105f,
+        24f,
+        soft,
+        maxWidth = 900f,
+    )
+    val north = if (rtl) 72f else 1008f
+    paint.color = surface
+    canvas.drawCircle(north, 76f, 32f, paint)
+    text("N", north - 7f, 72f, 19f, ink, true, false)
     paint.color = ink
     canvas.drawPath(
         android.graphics.Path().apply {
-            moveTo(north, 75f)
-            lineTo(north + 14f, 105f)
-            lineTo(north, 98f)
-            lineTo(north - 14f, 105f)
+            moveTo(north, 77f)
+            lineTo(north + 11f, 99f)
+            lineTo(north, 94f)
+            lineTo(north - 11f, 99f)
             close()
         },
         paint,
@@ -121,7 +141,7 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     canvas.translate(40f, 143f)
     canvas.scale(1000f / 940f, 1000f / 940f)
     canvas.translate(-70f, -195f)
-    paint.color = Color.rgb(242, 246, 249)
+    paint.color = surface
     canvas.drawRoundRect(70f, 195f, 1010f, 990f, 28f, 28f, paint)
     canvas.clipPath(
         android.graphics.Path().apply {
@@ -132,8 +152,8 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
         canvas.drawBitmap(it.bitmap, null, android.graphics.Rect(70, 195, 1010, 990), Paint(Paint.FILTER_BITMAP_FLAG))
     }
     if (layers.grid) {
-        paint.color = Color.argb(75, 139, 161, 182)
-        paint.strokeWidth = 1.5f
+        paint.color = Color.argb(55, 139, 161, 182)
+        paint.strokeWidth = 1f
         for (line in -5..5) {
             val x = 540f + line * 90f
             val y = 592.5f + line * 90f
@@ -141,11 +161,9 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
             canvas.drawLine(70f, y, 1010f, y, paint)
         }
     }
-    fun marker(result: Result, x: Float, y: Float, radius: Float, elevated: Boolean = false) {
-        if (elevated) paint.setShadowLayer(7f, 0f, 3f, Color.argb(85, 15, 32, 52))
+    fun marker(result: Result, x: Float, y: Float, radius: Float) {
         paint.color = Color.WHITE
-        canvas.drawCircle(x, y, radius + 4f, paint)
-        paint.clearShadowLayer()
+        canvas.drawCircle(x, y, radius + 2f, paint)
         paint.color = result.style.ink.toArgb()
         canvas.drawCircle(x, y, radius, paint)
         paint.textAlign = Paint.Align.CENTER
@@ -163,11 +181,12 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
         glass(left, center - 17f, left + width, center + 17f, 12f)
         text(value, left + 11f, center + 7f, 20f, ink, true, false)
     }
+    val markerRadius = if (plotted.size >= 40) 11f else 17f
     plotted.forEach { point ->
         val mapped = basemap?.points?.get(point.check.id)
         val x = mapped?.x?.plus(70f) ?: (180f + point.x * 720f)
         val y = mapped?.y?.plus(195f) ?: (270f + point.y * 650f)
-        marker(point.check.result, x, y, 19f, elevated = true)
+        marker(point.check.result, x, y, markerRadius)
         val signal = if (layers.rssi) point.check.signalLabel(context) else null
         signal?.let { annotation(it, x, y) }
         if (layers.coordinates) {
@@ -187,7 +206,7 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
         }
     }
     canvas.restore()
-    paint.color = Color.argb(220, 255, 255, 255)
+    paint.color = rule
     paint.style = Paint.Style.STROKE
     paint.strokeWidth = 2f
     canvas.drawRoundRect(40f, 143f, 1040f, 143f + 795f * 1000f / 940f, 30f, 30f, paint)
@@ -200,27 +219,36 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
         val width = 1000f / statuses.size
         val edge = start + direction * index * width
         val otherEdge = edge + direction * width
-        glass(minOf(edge, otherEdge) + 4f, 1006f, maxOf(edge, otherEdge) - 4f, 1086f, 22f)
+        val left = minOf(edge, otherEdge)
+        val right = maxOf(edge, otherEdge)
+        val center = (left + right) / 2f
+        paint.color = surface
+        canvas.drawRoundRect(left + 4f, 1007f, right - 4f, 1090f, 16f, 16f, paint)
         val count = numbers.format(counts[result] ?: 0)
         val label = context.getString(result.label)
         paint.typeface = Typeface.DEFAULT_BOLD
-        paint.textSize = 32f
+        paint.textSize = 30f
         val countWidth = paint.measureText(count)
+        val x = center - direction * (10f + countWidth / 2f)
+        marker(result, x, 1033f, 12f)
+        text(count, x + direction * 22f, 1044f, 30f, ink, true)
         paint.typeface = Typeface.DEFAULT
-        paint.textSize = 28f
-        val labelWidth = paint.measureText(label)
-        val groupWidth = 34f + 15f + labelWidth + 18f + countWidth
-        val x = edge + direction * ((width - groupWidth) / 2 + 17f)
-        marker(result, x, 1046f, 17f)
-        text(label, x + direction * 32f, 1056f, 28f, soft)
-        text(count, x + direction * (50f + labelWidth), 1057f, 32f, ink, true)
+        paint.textSize = 23f
+        val labelWidth = minOf(paint.measureText(label), width - 32f)
+        text(label, center - direction * labelWidth / 2f, 1076f, 23f, soft, maxWidth = width - 32f)
     }
-    if (plotted.any { it.check.fix?.pickedOnMap == true }) {
+    val hasManualPoints = plotted.any { it.check.fix?.pickedOnMap == true }
+    if (hasManualPoints || basemap != null) {
+        paint.color = rule
+        paint.strokeWidth = 2f
+        canvas.drawLine(40f, 1110f, 1040f, 1110f, paint)
+    }
+    if (hasManualPoints) {
         text(context.getString(R.string.image_manual_points_note), start, 1142f, 23f, soft)
     }
     if (basemap != null) {
         // Leave the whole map unobstructed and print the license URL on the export itself.
-        text(OSM_PNG_CREDIT, start, 1176f, 18f, soft)
+        text(OSM_PNG_CREDIT, start, if (hasManualPoints) 1176f else 1142f, 18f, soft)
     }
     return bitmap
 }
