@@ -218,7 +218,6 @@ internal fun OfflineFieldMap(
         val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
         style.setPointLayer("picked-point", 0xFF234E91.toInt(), 8f, listOfNotNull(picked))
         val locations = listOfNotNull(live)
-        style.setPointLayer("live-halo", 0x402798FF, 19f, locations, stroke = 0f)
         style.setPointLayer("live-position", 0xFF007AFF.toInt(), 8f, locations, stroke = 3f)
     }
     LaunchedEffect(map, cameraInitialized, following, cameraHint, archive, recenterRequest) {
@@ -293,6 +292,16 @@ internal fun OfflineFieldMap(
                 drawIntoCanvas {
                     it.nativeCanvas.drawMapNames(nearby, bounds, layer == MapLayer.DARK, density, pins, projection::toScreenLocation)
                 }
+            }
+        }
+        if (live != null && instance != null && styleReady) {
+            Canvas(Modifier.fillMaxSize()) {
+                cameraFrame
+                val projection = instance.projection
+                val point = projection.toScreenLocation(LatLng(live.latitude, live.longitude))
+                val metersPerPixel = projection.getMetersPerPixelAtLatitude(live.latitude)
+                val radius = (live.accuracyM / metersPerPixel).toFloat()
+                drawCircle(Color(0x402798FF), maxOf(19f * density, radius), androidx.compose.ui.geometry.Offset(point.x, point.y))
             }
         }
     }
