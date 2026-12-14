@@ -92,7 +92,6 @@ class MainActivity : AppCompatActivity() {
     private var northUp by mutableStateOf(false)
     private var northResetRequest by mutableIntStateOf(0)
     private var removalCandidate by mutableStateOf<Check?>(null)
-    private var layerOverride by mutableStateOf<MapLayer?>(null)
     private var preferredLayer by mutableStateOf<MapLayer?>(null)
     private var showRecenterOverview by mutableStateOf(false)
     private var recenterRequest by mutableIntStateOf(0)
@@ -211,14 +210,12 @@ class MainActivity : AppCompatActivity() {
             SignalMapTheme(dark) {
                 val rowsForImage = imageRows
                 if (rowsForImage != null) {
-                    SurveyImagePreview(rowsForImage, layerOverride ?: defaultLayer)
+                    SurveyImagePreview(rowsForImage, defaultLayer)
                 } else if (settings) {
                     SettingsScreen(
                         defaultMapLayer = preferredLayer,
                         onMapLayer = {
-                            layerOverride = null
-                            preferredLayer = it
-                            preferences.edit().putString("map-layer", it?.id).apply()
+                            setPreferredMapLayer(it)
                         },
                         onMapPacks = {
                             settings = false
@@ -229,13 +226,12 @@ class MainActivity : AppCompatActivity() {
                         onBack = { settings = false },
                         onTheme = {
                             theme = it
-                            layerOverride = null
                             preferences.edit().putString("theme", it.name).apply()
                         },
                         onLanguage = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it.tag)) },
                     )
                 } else {
-                    SurveyScreen(layerOverride ?: defaultLayer)
+                    SurveyScreen(defaultLayer)
                 }
             }
         }
@@ -366,6 +362,11 @@ class MainActivity : AppCompatActivity() {
         outState.putBoolean("resume_after_pan", resumeAfterPan)
         outState.putBoolean("north_up", northUp)
         survey.session?.let { outState.putLong("session", it) }
+    }
+
+    private fun setPreferredMapLayer(layer: MapLayer?) {
+        preferredLayer = layer
+        preferences.edit().putString("map-layer", layer?.id).apply()
     }
 
     private fun hasPrecise() = hasPreciseLocation(this)
@@ -1053,7 +1054,7 @@ class MainActivity : AppCompatActivity() {
                         HorizontalDivider()
                         MapLayer.entries.forEach { layer ->
                             GlassChoiceItem(stringResource(layer.label), mapLayer == layer) {
-                                layerOverride = layer
+                                setPreferredMapLayer(layer)
                                 layerPicker = false
                             }
                         }
