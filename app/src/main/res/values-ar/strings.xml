@@ -154,4 +154,16 @@
     <string name="osm_location_still_waiting">لا يزال التطبيق ينتظر إشارة تحديد الموقع. جرّب مكانًا مفتوحًا.</string>
     <string name="osm_location_camera_unavailable">تم تحديد موقعك، لكن الخريطة لم تتمركز عليه. حاول مرة أخرى.</string>
     <string name="osm_location_centering">جارٍ توسيط الخريطة على موقعك…</string>
+
+    <string name="language_automatic">تلقائي</string>
+    <string name="language_device_hint">يتبع لغة جهازك.</string>
+    <string name="settings_survey">المسح الميداني</string>
+    <string name="settings_keep_awake">إبقاء الشاشة قيد التشغيل</string>
+    <string name="settings_keep_awake_hint">أثناء فتح مسح ميداني. يستهلك هذا مزيدًا من البطارية.</string>
+    <string name="settings_location_permissions">أذونات الموقع</string>
+    <string name="settings_location_permissions_hint">إدارة الوصول إلى الموقع في إعدادات Android.</string>
+    <string name="settings_export_defaults">إعدادات تصدير PNG الافتراضية</string>
+    <string name="settings_about">حول التطبيق</string>
+    <string name="settings_version">الإصدار</string>
+    <string name="settings_map">الخريطة</string>
 </resources>

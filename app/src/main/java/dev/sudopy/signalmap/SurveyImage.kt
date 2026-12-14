@@ -215,12 +215,13 @@ internal fun ImageExportScreen(
     sharing: Boolean = false,
     saving: Boolean = false,
     saveFailed: Boolean = false,
+    initialLayers: ImageLayers = ImageLayers(grid = archive == null),
     onShare: (Bitmap) -> Unit,
     onExport: (Bitmap) -> Unit,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
-    var layers by remember { mutableStateOf(ImageLayers(grid = archive == null)) }
+    var layers by remember { mutableStateOf(initialLayers) }
     var mapOption by remember { mutableStateOf(archive != null) }
     var requestedMapFailed by remember { mutableStateOf(false) }
     var rendered by remember(rows, context, archive, mapLayer, mapOption) { mutableStateOf<Pair<ImageLayers, Bitmap>?>(null) }

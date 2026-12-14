@@ -150,4 +150,16 @@
     <string name="osm_location_still_waiting">Still waiting for a GPS fix. Try an open area.</string>
     <string name="osm_location_camera_unavailable">GPS found your location, but the map has not centered. Try Recenter again.</string>
     <string name="osm_location_centering">Centering on your location…</string>
+
+    <string name="language_automatic">Automatic</string>
+    <string name="language_device_hint">Follows your device language.</string>
+    <string name="settings_survey">Survey</string>
+    <string name="settings_keep_awake">Keep screen on</string>
+    <string name="settings_keep_awake_hint">While a survey is open. Uses more battery.</string>
+    <string name="settings_location_permissions">Location permissions</string>
+    <string name="settings_location_permissions_hint">Manage location access in Android settings.</string>
+    <string name="settings_export_defaults">PNG export defaults</string>
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_map">Map</string>
 </resources>
