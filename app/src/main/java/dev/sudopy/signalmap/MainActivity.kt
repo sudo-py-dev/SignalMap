@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.AddLocationAlt
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LocationSearching
 import androidx.compose.material.icons.outlined.Map
@@ -102,16 +101,14 @@ class MainActivity : AppCompatActivity() {
     private var pendingRecenterFix by mutableStateOf(false)
     private var acknowledgedRecenterRequest by mutableIntStateOf(0)
     private var packSheet by mutableStateOf(false)
-    private var packDownloadingId by mutableStateOf<String?>(null)
-    private var packProgress by mutableIntStateOf(0)
-    private var packFailedId by mutableStateOf<String?>(null)
+    private val packDownloadingId get() = survey.packDownloadingId
+    private val packProgress get() = survey.packProgress
+    private val packFailedId get() = survey.packFailedId
     private var mapArchive by mutableStateOf<java.io.File?>(null)
     private val mapPackDirectory get() = java.io.File(filesDir, "offline-maps")
     private var pickedPoint by mutableStateOf<GpsFix?>(null)
     private var imageLoading by mutableStateOf(false)
     private var sharing by mutableStateOf(false)
-    private var imageRows by mutableStateOf<List<Check>?>(null)
-    private var imageSaveFailed by mutableStateOf(false)
     private var projectPickerOpen by mutableStateOf(false)
     private var pendingCsvProject: Long? = null
     private val preferences by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
@@ -148,25 +145,10 @@ class MainActivity : AppCompatActivity() {
             return@registerForActivityResult
         }
         if (bitmap == null) {
-            if (imageRows != null) imageSaveFailed = true else showStatus(R.string.image_error)
+            if (survey.imageRows != null) survey.imageSaveFailed = true else showStatus(R.string.image_error)
             return@registerForActivityResult
         }
-        lifecycleScope.launch {
-            val saved = withContext(Dispatchers.IO) {
-                runCatching {
-                    requireNotNull(contentResolver.openOutputStream(uri)).use {
-                        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
-                    }
-                }.isSuccess
-            }
-            survey.pendingImage = null
-            if (saved) {
-                imageRows = null
-                showStatus(R.string.image_saved)
-            } else {
-                imageSaveFailed = true
-            }
-        }
+        survey.saveImage(uri, bitmap)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -190,6 +172,18 @@ class MainActivity : AppCompatActivity() {
             savedInstanceState?.getLong("survey_project", DEFAULT_PROJECT_ID) ?: DEFAULT_PROJECT_ID,
         )
         setContent {
+            LaunchedEffect(survey.imageSaved) {
+                if (survey.imageSaved) {
+                    survey.imageSaved = false
+                    showStatus(R.string.image_saved)
+                }
+            }
+            LaunchedEffect(survey.downloadedPack) {
+                survey.downloadedPack?.let { archive ->
+                    activateMapPack(archive)
+                    survey.downloadedPack = null
+                }
+            }
             LaunchedEffect(survey.savedCheckId) {
                 if (survey.savedCheckId != null) {
                     acknowledgeSavedCheck()
@@ -209,7 +203,7 @@ class MainActivity : AppCompatActivity() {
             }
             val defaultLayer = preferredLayer ?: if (dark) MapLayer.DARK else MapLayer.STREET
             SignalMapTheme(dark) {
-                val rowsForImage = imageRows
+                val rowsForImage = survey.imageRows
                 if (rowsForImage != null) {
                     SurveyImagePreview(rowsForImage, layerOverride ?: defaultLayer)
                 } else if (settings) {
@@ -328,29 +322,12 @@ class MainActivity : AppCompatActivity() {
     private fun activateMapPack(archive: java.io.File) {
         showRecenterOverview = false
         mapArchive = archive
-        packFailedId = null
+        survey.clearMapPackError()
         preferences.edit().putString("offline-map-region", mapRegionFor(archive)?.id).apply()
     }
 
     private fun downloadMapPack(region: MapRegion) {
-        if (packDownloadingId != null) return
-        packProgress = 0
-        packDownloadingId = region.id
-        packFailedId = null
-        lifecycleScope.launch {
-            try {
-                val archive = withContext(Dispatchers.IO) {
-                    downloadOfflineMapPack(mapPackDirectory, region.download) { packProgress = it }
-                }
-                activateMapPack(archive)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                packFailedId = region.id
-            } finally {
-                packDownloadingId = null
-            }
-        }
+        survey.downloadMapPack(mapPackDirectory, region)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -385,7 +362,7 @@ class MainActivity : AppCompatActivity() {
         if (survey.busy || !survey.ready || survey.changingProject || survey.surveyStopped) return
         options = false
         status = 0
-        survey.log(result, rawRssi, longRange, picked = pickedPoint, recent = liveFix)
+        survey.log(result, rawRssi, longRange, picked = pickedPoint)
         pickedPoint = null
     }
 
@@ -427,13 +404,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun openImagePreview() {
         if (imageLoading || survey.pendingImage != null) return
-        imageSaveFailed = false
+        survey.imageSaveFailed = false
         imageLoading = true
         val projectId = survey.project.id
         lifecycleScope.launch {
             try {
                 val loaded = withContext(Dispatchers.IO) { runCatching { survey.store.load(projectId) } }
-                loaded.onSuccess { imageRows = it }.onFailure { showStatus(R.string.image_error) }
+                loaded.onSuccess { survey.imageRows = it }.onFailure { showStatus(R.string.image_error) }
             } finally {
                 imageLoading = false
             }
@@ -536,13 +513,14 @@ class MainActivity : AppCompatActivity() {
                 })
             },
             bottomBar = {
+                val visibleRegion = mapRegionFor(mapArchive).takeUnless { showRecenterOverview }
+                val suggestion = if (mapPermission && systemLocation) {
+                    suggestedOfflineRegion(cameraFix, visibleRegion, SystemClock.elapsedRealtime())
+                } else {
+                    null
+                }
+                val showOfflineAction = mapVisible && (visibleRegion == null || suggestion != null || packDownloadingId != null || packFailedId != null)
                 val offlineMaps: @Composable () -> Unit = {
-                    val visibleRegion = mapRegionFor(mapArchive).takeUnless { showRecenterOverview }
-                    val suggestion = if (mapPermission && systemLocation) {
-                        suggestedOfflineRegion(cameraFix, visibleRegion, SystemClock.elapsedRealtime())
-                    } else {
-                        null
-                    }
                     val installed = suggestion?.installedFile(mapPackDirectory)
                     OfflineMapsBar(
                         progress = packDownloadingId?.let { packProgress },
@@ -644,7 +622,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 }
-                SurveyBottomBar(offlineMaps = offlineMaps.takeIf { mapVisible }, checkDock = checkDock)
+                SurveyBottomBar(offlineMaps = offlineMaps.takeIf { showOfflineAction }, checkDock = checkDock)
             },
         ) { insets ->
             if (mapVisible) {
@@ -707,22 +685,22 @@ class MainActivity : AppCompatActivity() {
     private fun SurveyImagePreview(rows: List<Check>, mapLayer: MapLayer) {
         ImageExportScreen(
             rows,
-            { imageRows = null },
+            { survey.imageRows = null },
             archive = mapArchive,
             mapLayer = mapLayer,
             sharing = sharing,
             saving = survey.pendingImage != null,
-            saveFailed = imageSaveFailed,
+            saveFailed = survey.imageSaveFailed,
             onShare = { shareSurvey(ShareFormat.PNG, mapLayer, it) },
         ) { bitmap ->
             if (survey.pendingImage == null) {
-                imageSaveFailed = false
+                survey.imageSaveFailed = false
                 survey.pendingImage = bitmap
                 try {
                     exportImage.launch("SignalMap-survey.png")
                 } catch (_: ActivityNotFoundException) {
                     survey.pendingImage = null
-                    imageSaveFailed = true
+                    survey.imageSaveFailed = true
                 }
             }
         }
@@ -1033,12 +1011,6 @@ class MainActivity : AppCompatActivity() {
                 horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
             ) {
                 if (compactMap) recenter()
-                GlassIconButton(onClick = {
-                    northUp = true
-                    northResetRequest++
-                }, overContent = true) {
-                    Icon(Icons.Outlined.Explore, stringResource(R.string.map_reset_north))
-                }
                 Box {
                     GlassIconButton(onClick = { layerPicker = true }, overContent = true) {
                         Icon(Icons.Outlined.Layers, stringResource(mapLayer.label))
@@ -1050,6 +1022,14 @@ class MainActivity : AppCompatActivity() {
                             layerPicker = false
                             followMe()
                         }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.map_reset_north)) },
+                            onClick = {
+                                northUp = true
+                                northResetRequest++
+                                layerPicker = false
+                            },
+                        )
                         HorizontalDivider()
                         MapLayer.entries.forEach { layer ->
                             GlassChoiceItem(stringResource(layer.label), mapLayer == layer) {
@@ -1077,7 +1057,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (mapLoaded && (unpinned > 0 || survey.hasOlderPins)) {
-            val buttonCount = if (compactMap) 3 else 2
+            val buttonCount = if (compactMap) 2 else 1
             val endPadding = Dimens.touchTarget * buttonCount + Dimens.spaceL + Dimens.spaceS * (buttonCount - 1)
             Box(Modifier.fillMaxSize().padding(start = Dimens.spaceM, end = endPadding), contentAlignment = Alignment.TopStart) {
                 GlassPanel(shape = GlassControlShape, overContent = true) {
@@ -1156,13 +1136,12 @@ internal fun OfflineMapsBar(
     onShortcut: () -> Unit = {},
 ) {
     GlassPanel(Modifier.padding(horizontal = Dimens.spaceM), overContent = true) {
-        Column {
-            if (shortcutLabel != null) {
-                GlassAction(
-                    onClick = onShortcut,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget).testTag("offline-map-shortcut"),
-                ) { Text(shortcutLabel) }
-            }
+        if (shortcutLabel != null) {
+            GlassAction(
+                onClick = onShortcut,
+                modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget).testTag("offline-map-shortcut"),
+            ) { Text(shortcutLabel) }
+        } else {
             Row(
                 modifier = Modifier.heightIn(min = Dimens.touchTarget).testTag("offline-maps")
                     .clickable(role = Role.Button, onClick = onOpen).padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXs),

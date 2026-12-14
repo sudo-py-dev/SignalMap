@@ -8,7 +8,8 @@ import kotlin.math.sqrt
 
 private const val MAX_CAMERA_AGE_MS = 30_000L
 private const val MAX_CAMERA_ACCURACY_METERS = 250f
-private const val MIN_CAMERA_MOVEMENT_METERS = 8.0
+private const val MIN_WALKING_CAMERA_MOVEMENT_METERS = 3.0
+private const val MAX_WALKING_CAMERA_MOVEMENT_METERS = 20.0
 private const val EARTH_RADIUS_METERS = 6_371_000.0
 
 /** A provisional viewport, never evidence that a radio check took place at this position. */
@@ -21,7 +22,14 @@ internal fun shouldMoveCamera(previous: GpsFix?, next: GpsFix): Boolean {
     if (previous == null) return true
     if (next.elapsedMs <= previous.elapsedMs) return false
     if (previous.accuracyM > 30f && next.accuracyM <= 30f) return true
-    val threshold = if (next.drivingCourse() != null) 1.0 else MIN_CAMERA_MOVEMENT_METERS
+    val threshold = if (next.drivingCourse() != null) {
+        1.0
+    } else {
+        (maxOf(previous.accuracyM, next.accuracyM) / 2.0).coerceIn(
+            MIN_WALKING_CAMERA_MOVEMENT_METERS,
+            MAX_WALKING_CAMERA_MOVEMENT_METERS,
+        )
+    }
     return distanceMeters(previous, next) >= threshold
 }
 

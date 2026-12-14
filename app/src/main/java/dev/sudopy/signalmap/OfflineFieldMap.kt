@@ -250,8 +250,8 @@ internal fun OfflineFieldMap(
             roadMatch = RoadMatch(fix.elapsedMs)
         }
     }
-    val matchedRoad = roadMatch.candidate?.takeIf { roadMatch.confirmed && roadMatch.timestamp == evaluatedFix?.elapsedMs }
-    val markerBearing = automaticBearing ?: matchedRoad?.heading ?: travelTracker.heading.takeIf { drivingView }
+    val matchedRoad = roadMatch.candidate?.takeIf { roadMatch.confirmed && roadMatch.timestamp == live?.elapsedMs }
+    val markerBearing = automaticBearing ?: matchedRoad?.heading
     val centered = following && previousTarget != null && live != null
     LaunchedEffect(map, styleReady, picked) {
         val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
@@ -351,10 +351,9 @@ internal fun OfflineFieldMap(
             }
         }
         if (live != null && instance != null && styleReady) {
-            val markerFix = evaluatedFix ?: live
             LiveMapMarker(
                 instance,
-                markerFix,
+                live,
                 markerBearing,
                 drivingView,
                 road = matchedRoad,

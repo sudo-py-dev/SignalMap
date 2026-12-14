@@ -9,7 +9,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
@@ -68,7 +67,7 @@ class ToolbarPolishTest {
     }
 
     @Test
-    fun moreDisablesUnavailableActionsAndClosesBeforeOpeningSettings() {
+    fun moreHidesUnavailableActionsAndClosesBeforeOpeningSettings() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val events = mutableListOf<String>()
         rule.setContent {
@@ -98,9 +97,9 @@ class ToolbarPolishTest {
                 }
             }
         }
-        rule.onNodeWithText(context.getString(R.string.end_survey)).assertIsNotEnabled()
-        rule.onNodeWithText(context.getString(R.string.share_png)).assertIsNotEnabled()
-        rule.onNodeWithText(context.getString(R.string.share_csv)).assertIsNotEnabled()
+        rule.onNodeWithText(context.getString(R.string.end_survey)).assertDoesNotExist()
+        rule.onNodeWithText(context.getString(R.string.share_png)).assertDoesNotExist()
+        rule.onNodeWithText(context.getString(R.string.share_csv)).assertDoesNotExist()
         rule.onNodeWithText(context.getString(R.string.settings)).performClick()
         rule.onNodeWithText("Sheet closed").assertExists()
         rule.runOnIdle { assertEquals(listOf("close", "settings"), events) }

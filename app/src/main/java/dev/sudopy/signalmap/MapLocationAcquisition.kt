@@ -11,7 +11,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 private const val FUSED_HEAD_START_MS = 3_000L
 private const val MAX_FUSED_SILENCE_MS = 6_000L
 private const val MAP_FIX_TIMEOUT_MS = 12_000L
+private const val MAP_FIRST_FIX_TIMEOUT_MS = 45_000L
 private const val MAP_RETRY_DELAY_MS = 1_500L
+private const val MAX_TRACKING_ACCURACY_M = 30f
 
 private sealed interface PrimaryLocationEvent {
     data class Sample(val value: LocationSample) : PrimaryLocationEvent
@@ -47,7 +49,9 @@ internal fun acceptedMapLocation(
                     is PrimaryLocationEvent.Sample -> {
                         val sample = event.value
                         if (usableCameraFix(sample.fix, now())) {
-                            if (!sample.cached) deadline = now() + silenceMs
+                            if (!sample.cached && sample.fix.accuracyM <= MAX_TRACKING_ACCURACY_M) {
+                                deadline = now() + silenceMs
+                            }
                             emit(sample)
                         }
                     }
@@ -67,6 +71,7 @@ internal fun recoveringMapLocation(
     now: () -> Long,
     timeoutMs: Long = MAP_FIX_TIMEOUT_MS,
     retryMs: Long = MAP_RETRY_DELAY_MS,
+    firstFixTimeoutMs: Long = MAP_FIRST_FIX_TIMEOUT_MS,
 ): Flow<LocationSample?> = flow {
     var lastLiveTimestamp = 0L
     while (true) {
@@ -80,7 +85,7 @@ internal fun recoveringMapLocation(
                 }
             }
             try {
-                var deadline = now() + timeoutMs
+                var deadline = now() + firstFixTimeoutMs
                 while (true) {
                     val remaining = deadline - now()
                     if (remaining <= 0L) break
@@ -88,7 +93,7 @@ internal fun recoveringMapLocation(
                     if (!usableCameraFix(sample.fix, now()) || sample.fix.elapsedMs <= lastLiveTimestamp) continue
                     if (!sample.cached) {
                         lastLiveTimestamp = sample.fix.elapsedMs
-                        deadline = now() + timeoutMs
+                        if (sample.fix.accuracyM <= MAX_TRACKING_ACCURACY_M) deadline = now() + timeoutMs
                     }
                     emit(sample)
                 }

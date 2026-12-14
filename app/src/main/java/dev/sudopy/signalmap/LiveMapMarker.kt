@@ -37,6 +37,8 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 private val PositionBlue = Color(0xFF007AFF)
+private val MarkerOutline = Color(0xFF102943)
+private val CarPaint = Color(0xFF52D9D1)
 
 @Composable
 internal fun LiveMapMarker(
@@ -82,10 +84,10 @@ internal fun LiveMapMarker(
         val point = projection.toScreenLocation(position)
         val radius = ((fix.accuracyM + (road?.distance ?: 0.0)) / projection.getMetersPerPixelAtLatitude(position.latitude)).toFloat()
         val anchor = Offset(point.x, point.y)
-        drawCircle(Color(0x402798FF), maxOf(19.dp.toPx(), radius), anchor)
+        drawCircle(PositionBlue.copy(alpha = 0.16f), radius, anchor)
         val screenHeading = if (heading == null) 0f else animatedHeading.value + gyroTurn.value - map.cameraPosition.bearing.toFloat()
         when {
-            drivingView -> rotate(screenHeading, anchor) { drawCar(anchor) }
+            drivingView && heading != null -> rotate(screenHeading, anchor) { drawCar(anchor) }
 
             heading != null -> rotate(screenHeading, anchor) { drawHeadingArrow(anchor) }
 
@@ -99,28 +101,29 @@ internal fun LiveMapMarker(
 
 private fun DrawScope.drawHeadingArrow(anchor: Offset) {
     val arrow = Path().apply {
-        moveTo(anchor.x, anchor.y - 15.dp.toPx())
-        lineTo(anchor.x + 10.dp.toPx(), anchor.y + 10.dp.toPx())
-        lineTo(anchor.x, anchor.y + 5.dp.toPx())
-        lineTo(anchor.x - 10.dp.toPx(), anchor.y + 10.dp.toPx())
+        moveTo(anchor.x, anchor.y - 17.dp.toPx())
+        lineTo(anchor.x + 10.dp.toPx(), anchor.y + 8.dp.toPx())
+        lineTo(anchor.x, anchor.y + 4.dp.toPx())
+        lineTo(anchor.x - 10.dp.toPx(), anchor.y + 8.dp.toPx())
         close()
     }
+    drawPath(arrow, MarkerOutline, style = Stroke(5.dp.toPx()))
     drawPath(arrow, Color.White, style = Stroke(3.dp.toPx()))
     drawPath(arrow, PositionBlue)
 }
 
 private fun DrawScope.drawCar(anchor: Offset) {
-    val corner = CornerRadius(6.dp.toPx())
-    val body = Size(20.dp.toPx(), 34.dp.toPx())
+    val corner = CornerRadius(8.dp.toPx())
+    val body = Size(24.dp.toPx(), 36.dp.toPx())
     val top = anchor - Offset(body.width / 2, body.height / 2)
-    drawRoundRect(PositionBlue, top, body, corner)
-    drawRoundRect(Color.White, top, body, corner, style = Stroke(2.dp.toPx()))
-    val glass = Color(0xFF164B83)
-    drawRoundRect(glass, anchor + Offset(-7.dp.toPx(), -8.dp.toPx()), Size(14.dp.toPx(), 6.dp.toPx()), CornerRadius(2.dp.toPx()))
-    drawRoundRect(glass, anchor + Offset(-6.dp.toPx(), 6.dp.toPx()), Size(12.dp.toPx(), 5.dp.toPx()), CornerRadius(2.dp.toPx()))
+    drawRoundRect(MarkerOutline, top + Offset(0f, 2.dp.toPx()), body, corner, style = Stroke(6.dp.toPx()))
+    drawRoundRect(CarPaint, top, body, corner)
+    drawRoundRect(Color.White, top, body, corner, style = Stroke(2.5.dp.toPx()))
+    drawRoundRect(MarkerOutline, anchor + Offset(-8.dp.toPx(), -9.dp.toPx()), Size(16.dp.toPx(), 7.dp.toPx()), CornerRadius(3.dp.toPx()))
+    drawRoundRect(MarkerOutline, anchor + Offset(-7.dp.toPx(), 5.dp.toPx()), Size(14.dp.toPx(), 5.dp.toPx()), CornerRadius(2.dp.toPx()))
     for (side in listOf(-1, 1)) {
-        drawCircle(Color.White, 1.5.dp.toPx(), anchor + Offset(side * 5.dp.toPx(), -13.dp.toPx()))
-        drawCircle(Color(0xFFFFBBC2), 1.5.dp.toPx(), anchor + Offset(side * 5.dp.toPx(), 13.dp.toPx()))
+        drawCircle(Color.White, 2.dp.toPx(), anchor + Offset(side * 6.dp.toPx(), -14.dp.toPx()))
+        drawCircle(Color(0xFFAA263F), 1.5.dp.toPx(), anchor + Offset(side * 6.dp.toPx(), 13.dp.toPx()))
     }
 }
 
