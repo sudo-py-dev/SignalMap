@@ -80,33 +80,56 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     }
     val ink = Color.rgb(23, 37, 52)
     val soft = Color.rgb(65, 82, 104)
-    val start = if (rtl) 1010f else 70f
-    text(context.getString(R.string.image_title), start, 100f, 46f, ink, true)
-    text(context.getString(R.string.image_disclaimer), start, 152f, 25f, soft)
-    paint.color = Color.rgb(232, 240, 250)
-    canvas.drawRoundRect(70f, 195f, 1010f, 990f, 28f, 28f, paint)
+    val start = if (rtl) 1040f else 40f
+    val selected = rows.filter { it.result in layers.statuses }
+    val plotted = projectChecks(selected)
+    text(context.getString(R.string.image_title), start, 69f, 46f, ink, true)
+    text(context.getString(R.string.image_counts, plotted.size, selected.count { it.fix == null }), start, 113f, 26f, soft)
+    val north = 1080f - start + if (rtl) 42f else -42f
+    paint.color = Color.rgb(241, 244, 248)
+    canvas.drawCircle(north, 78f, 42f, paint)
+    text("N", north - 8f, 69f, 22f, ink, true, false)
+    paint.color = ink
+    canvas.drawPath(
+        android.graphics.Path().apply {
+            moveTo(north, 75f)
+            lineTo(north + 14f, 105f)
+            lineTo(north, 98f)
+            lineTo(north - 14f, 105f)
+            close()
+        },
+        paint,
+    )
+    // Scale the snapshot, projected pins and annotations in one coordinate space.
     canvas.save()
+    canvas.translate(40f, 143f)
+    canvas.scale(1000f / 940f, 1000f / 940f)
+    canvas.translate(-70f, -195f)
+    paint.color = Color.rgb(242, 246, 249)
+    canvas.drawRoundRect(70f, 195f, 1010f, 990f, 28f, 28f, paint)
     canvas.clipPath(
         android.graphics.Path().apply {
             addRoundRect(70f, 195f, 1010f, 990f, 28f, 28f, android.graphics.Path.Direction.CW)
         },
     )
     basemap?.let {
-        canvas.drawBitmap(it.bitmap, null, android.graphics.Rect(70, 195, 1010, 990), null)
+        canvas.drawBitmap(it.bitmap, null, android.graphics.Rect(70, 195, 1010, 990), Paint(Paint.FILTER_BITMAP_FLAG))
     }
     if (layers.grid) {
-        paint.color = Color.argb(125, 151, 174, 195)
-        paint.strokeWidth = 2f
-        for (line in 0..8) {
-            val x = 110f + line * 107.5f
-            val y = 230f + line * 90f
-            canvas.drawLine(x, 230f, x, 950f, paint)
-            canvas.drawLine(110f, y, 970f, y, paint)
+        paint.color = Color.argb(75, 139, 161, 182)
+        paint.strokeWidth = 1.5f
+        for (line in -5..5) {
+            val x = 540f + line * 90f
+            val y = 592.5f + line * 90f
+            canvas.drawLine(x, 195f, x, 990f, paint)
+            canvas.drawLine(70f, y, 1010f, y, paint)
         }
     }
-    fun marker(result: Result, x: Float, y: Float, radius: Float) {
+    fun marker(result: Result, x: Float, y: Float, radius: Float, elevated: Boolean = false) {
+        if (elevated) paint.setShadowLayer(7f, 0f, 3f, Color.argb(85, 15, 32, 52))
         paint.color = Color.WHITE
         canvas.drawCircle(x, y, radius + 4f, paint)
+        paint.clearShadowLayer()
         paint.color = result.style.ink.toArgb()
         canvas.drawCircle(x, y, radius, paint)
         paint.textAlign = Paint.Align.CENTER
@@ -125,12 +148,11 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
         canvas.drawRoundRect(left, center - 17f, left + width, center + 17f, 10f, 10f, paint)
         text(value, left + 11f, center + 7f, 20f, ink, true, false)
     }
-    val plotted = projectChecks(rows.filter { it.result in layers.statuses })
     plotted.forEach { point ->
         val mapped = basemap?.points?.get(point.check.id)
         val x = mapped?.x?.plus(70f) ?: (180f + point.x * 720f)
         val y = mapped?.y?.plus(195f) ?: (270f + point.y * 650f)
-        marker(point.check.result, x, y, 19f)
+        marker(point.check.result, x, y, 19f, elevated = true)
         val signal = if (layers.rssi) point.check.signalLabel(context) else null
         signal?.let { annotation(it, x, y) }
         if (layers.coordinates) {
@@ -151,15 +173,36 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     }
     canvas.restore()
     val direction = if (rtl) -1 else 1
-    Result.entries.filter { it in layers.statuses }.forEachIndexed { index, result ->
-        val x = start + direction * (18f + index * 308f)
-        marker(result, x, 1057f, 18f)
-        text(context.getString(result.label), x + direction * 34f, 1067f, 29f, ink, true)
+    val counts = plotted.groupingBy { it.check.result }.eachCount()
+    val numbers = java.text.NumberFormat.getIntegerInstance(context.resources.configuration.locales[0])
+    val statuses = Result.entries.filter { it in layers.statuses }
+    statuses.forEachIndexed { index, result ->
+        val width = 1000f / statuses.size
+        val edge = start + direction * index * width
+        if (index > 0) {
+            paint.color = Color.rgb(222, 228, 235)
+            canvas.drawRect(edge - 1f, 1026f, edge + 1f, 1066f, paint)
+        }
+        val count = numbers.format(counts[result] ?: 0)
+        val label = context.getString(result.label)
+        paint.typeface = Typeface.DEFAULT_BOLD
+        paint.textSize = 32f
+        val countWidth = paint.measureText(count)
+        paint.typeface = Typeface.DEFAULT
+        paint.textSize = 28f
+        val labelWidth = paint.measureText(label)
+        val groupWidth = 34f + 15f + labelWidth + 18f + countWidth
+        val x = edge + direction * ((width - groupWidth) / 2 + 17f)
+        marker(result, x, 1046f, 17f)
+        text(label, x + direction * 32f, 1056f, 28f, soft)
+        text(count, x + direction * (50f + labelWidth), 1057f, 32f, ink, true)
     }
-    text(context.getString(R.string.image_counts, plotted.size, rows.count { it.result in layers.statuses && it.fix == null }), start, 1128f, 25f, soft)
+    paint.color = Color.rgb(222, 228, 235)
+    canvas.drawRect(40f, 1100f, 1040f, 1102f, paint)
+    text(context.getString(R.string.image_disclaimer), start, 1142f, 23f, soft)
     if (basemap != null) {
         // Leave the whole map unobstructed and print the license URL on the export itself.
-        text(OSM_PNG_CREDIT, start, 1176f, 20f, ink)
+        text(OSM_PNG_CREDIT, start, 1176f, 20f, soft)
     }
     return bitmap
 }

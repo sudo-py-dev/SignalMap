@@ -1,6 +1,7 @@
 package dev.sudopy.signalmap
 
 import android.view.ViewGroup
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -121,6 +122,13 @@ class MapsIntegrationTest {
         requireNotNull(map)
         assertTrue(map.points.size == 3)
         val image = renderSurveyImage(context, checks, ImageLayers(grid = false), map)
+        // The white glyph can cover the center, so sample the colored ring above it.
+        checks.forEach { check ->
+            val point = map.points.getValue(check.id)
+            val x = (40f + point.x * 1000f / 940f).toInt()
+            val y = (143f + point.y * 1000f / 940f).toInt()
+            assertEquals(check.result.style.ink.toArgb(), image.getPixel(x, y - 16))
+        }
         context.cacheDir.resolve("qa-survey.png").outputStream().use {
             assertTrue(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
         }
