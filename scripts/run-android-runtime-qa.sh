@@ -27,6 +27,9 @@ case "${1:?Expected interfaces, offline, or png}" in
         reset_app
         run_test csv 4 "$prefix.CsvPickerTest,$prefix.CheckStoreTest#importsIntoSelectedProjectWithoutDuplicatingExistingChecks,$prefix.CheckStoreTest#rollsBackTheWholeImportWhenOneInsertFails,$prefix.CheckStoreTest#importRejectsMissingProjectAndRollsBackCancellation"
         reset_app
+        run_test map-layer-reload 1 "$prefix.MapsIntegrationTest#liveMapRemainsReadyAfterChangingLayers"
+        copy_png search-map-layer-reload
+        reset_app
         run_test search-radio 3 "$prefix.MapsIntegrationTest#mapSearchCentersOnBundledPlace,$prefix.CheckStoreTest#v5ProjectsUpgradeAndFourRadioValuesSurviveReopenAndCsv,$prefix.CheckSheetTest#optionalRadioFieldsValidateAndSurviveRecreation"
         for screen in home results log-check radio-details; do copy_png "search-$screen"; done
         reset_app
@@ -56,6 +59,8 @@ case "${1:?Expected interfaces, offline, or png}" in
         printf '%s  %s\n' ec78799346ba95f61086ff6facccc07e506727259e39e8972192823b7643fb13 "$archive" | sha256sum -c
         adb shell run-as "$pkg" mkdir -p files/offline-maps
         adb shell -T "run-as $pkg sh -c 'cat > files/offline-maps/israel-coast.pmtiles'" < "$archive"
+        run_test offline-layer-reload 1 "$prefix.MapsIntegrationTest#liveMapRemainsReadyAfterChangingLayers"
+        copy_png search-map-layer-reload
         run_test png 1 "$prefix.SurveyPngQaTest"
         copy_png survey-street
         copy_png survey-dark
