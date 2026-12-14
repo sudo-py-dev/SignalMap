@@ -2,13 +2,17 @@ package dev.sudopy.signalmap
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.PointF
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.android.MapLibre
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.Style
+import org.maplibre.android.snapshotter.MapSnapshot
 import org.maplibre.android.snapshotter.MapSnapshotter
 import java.io.File
 import kotlin.coroutines.resume
@@ -27,8 +31,8 @@ internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, laye
     val pad = maxOf(maxOf(north - south, east - west) * 0.15, 0.002)
     val names = MapNames.load(context)
     val box = LatLngBounds.from(north + pad, east + pad, south - pad, west - pad)
-    return withTimeoutOrNull(10_000) {
-        suspendCancellableCoroutine { continuation ->
+    val snapshot = withTimeoutOrNull(10_000) {
+        suspendCancellableCoroutine<MapSnapshot?> { continuation ->
             MapLibre.getInstance(context.applicationContext)
             val options = MapSnapshotter.Options(940, 795)
                 .withStyleBuilder(Style.Builder().fromJson(offlineStyle(context, layer, archive)))
@@ -39,13 +43,29 @@ internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, laye
             val snapshotter = MapSnapshotter(context, options)
             continuation.invokeOnCancellation { android.os.Handler(android.os.Looper.getMainLooper()).post { snapshotter.cancel() } }
             snapshotter.start({ snapshot ->
-                if (continuation.isActive) {
-                    val points = located.associate { (id, point) -> id to snapshot.pixelForLatLng(point) }
-                    val bitmap = snapshot.bitmap.copy(Bitmap.Config.ARGB_8888, true)
-                    android.graphics.Canvas(bitmap).drawMapNames(names, box, layer == MapLayer.DARK, 1.8f, points.values, snapshot::pixelForLatLng)
-                    continuation.resume(SurveyBasemap(bitmap, points))
-                }
+                if (continuation.isActive) continuation.resume(snapshot)
             }, { if (continuation.isActive) continuation.resume(null) })
         }
+    } ?: return null
+    val points = located.associate { (id, point) -> id to snapshot.pixelForLatLng(point) }
+    val topLeft = snapshot.latLngForPixel(PointF(0f, 0f))
+    val bottomRight = snapshot.latLngForPixel(PointF(snapshot.bitmap.width.toFloat(), snapshot.bitmap.height.toFloat()))
+    val visible = LatLngBounds.from(topLeft.latitude, bottomRight.longitude, bottomRight.latitude, topLeft.longitude)
+    // Restrict labels to installed coverage, not to the smaller rectangle used to fit the pins.
+    val covered = LatLngBounds.from(
+        minOf(visible.latitudeNorth, bounds.north),
+        minOf(visible.longitudeEast, bounds.east),
+        maxOf(visible.latitudeSouth, bounds.south),
+        maxOf(visible.longitudeWest, bounds.west),
+    )
+    val anchors = names.asSequence().takeWhile { it.rank <= maxSurveyLabelRank(visible.longitudeEast - visible.longitudeWest) }
+        .filter { it.latitude in covered.latitudeSouth..covered.latitudeNorth && it.longitude in covered.longitudeWest..covered.longitudeEast }
+        .map { it to snapshot.pixelForLatLng(LatLng(it.latitude, it.longitude)) }
+        .toList()
+    val bitmap = withContext(Dispatchers.Default) {
+        val image = snapshot.bitmap.copy(Bitmap.Config.ARGB_8888, true)
+        Canvas(image).drawSurveyMapNames(anchors, layer, points.values)
+        image
     }
+    return SurveyBasemap(bitmap, points)
 }
