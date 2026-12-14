@@ -7,6 +7,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -320,6 +322,9 @@ class MapsIntegrationTest {
                 }
                 rule.onNodeWithTag("map-tiles-ready").performTouchInput { click(center) }
                 rule.waitUntil(5_000L) { rule.onAllNodes(hasTestTag("picked-point")).fetchSemanticsNodes().isNotEmpty() }
+                val pickedNotice = rule.onNodeWithTag("picked-point").fetchSemanticsNode().boundsInRoot
+                assertTrue(rule.onAllNodes(hasAnyAncestor(hasTestTag("picked-point")) and hasClickAction()).fetchSemanticsNodes().isEmpty())
+                rule.onNodeWithTag("follow-me").assertIsDisplayed()
                 rule.onNodeWithTag("log-check").performClick()
                 rule.onNodeWithTag("radio-extra-details").performClick()
                 rule.onNodeWithTag("radio-station").performTextInput("Golan")
@@ -335,6 +340,9 @@ class MapsIntegrationTest {
                 assertTrue(saved.fix?.pickedOnMap == true)
                 val notice = context.getString(R.string.radio_point_saved)
                 rule.waitUntil(5_000L) { rule.onAllNodes(hasText(notice)).fetchSemanticsNodes().isNotEmpty() }
+                val saveNotice = rule.onNodeWithTag("map-save-notice").fetchSemanticsNode().boundsInRoot
+                assertEquals(pickedNotice.left, saveNotice.left, 1f)
+                assertEquals(pickedNotice.top, saveNotice.top, 1f)
                 rule.waitUntil(5_000L) { rule.onAllNodes(hasTestTag("picked-point")).fetchSemanticsNodes().isEmpty() }
             }
         } finally {

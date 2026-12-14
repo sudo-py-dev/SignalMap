@@ -40,8 +40,6 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
         private set
     internal var hasOlderPins by mutableStateOf(false)
         private set
-    internal var unpinned by mutableIntStateOf(0)
-        private set
     internal var session by mutableStateOf<Long?>(null)
         private set
     internal var sessionCount by mutableIntStateOf(0)
@@ -187,7 +185,6 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
     private fun loadSurvey(projectId: Long, activeSession: Long?) = InitialSurvey(
         store.history(null, HISTORY_PAGE, projectId),
         store.latestPins(MAP_LIMIT + 1, projectId),
-        store.unpinnedCount(projectId),
         activeSession?.let { store.surveyCount(it, projectId) } ?: 0,
     )
 
@@ -201,7 +198,6 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
         historyError = false
         pins = loaded.pins.take(MAP_LIMIT)
         hasOlderPins = loaded.pins.size > MAP_LIMIT
-        unpinned = loaded.unpinned
         sessionCount = loaded.sessionCount
     }
 
@@ -267,9 +263,7 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
                 historyRows.add(0, saved)
                 session = surveyId
                 sessionCount++
-                if (fix == null) {
-                    unpinned++
-                } else {
+                if (fix != null) {
                     hasOlderPins = hasOlderPins || pins.size == MAP_LIMIT
                     pins = (listOf(saved) + pins).take(MAP_LIMIT)
                 }
@@ -328,7 +322,6 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
     private data class InitialSurvey(
         val history: List<Check> = emptyList(),
         val pins: List<Check> = emptyList(),
-        val unpinned: Int = 0,
         val sessionCount: Int = 0,
     )
 

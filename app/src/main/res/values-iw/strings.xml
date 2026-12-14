@@ -20,14 +20,13 @@
     <string name="medium">בינוני</string>
     <string name="weak">גרוע</string>
     <string name="no_contact">אין קשר</string>
-    <string name="gps_ready">אפשר להשתמש ב-GPS.</string>
     <string name="precise_off">מיקום מדויק כבוי. עדיין אפשר לשמור בדיקות בלי סיכות.</string>
     <string name="csv_saved">קובץ ה-CSV נשמר.</string>
     <string name="csv_error">לא הצלחנו לשמור את קובץ ה-CSV.</string>
     <string name="open_error">לא הצלחנו לפתוח את הבדיקות השמורות. כדאי לפתוח מחדש את האפליקציה.</string>
     <string name="retry_history">לנסות שוב לטעון בדיקות ישנות יותר</string>
     <string name="map_recent_pins">מוצגים %1$d הסמנים האחרונים</string>
-    <string name="gps_wait">מאתרים את המיקום שלך…</string>
+    <string name="gps_wait">ממתינים ל־GPS…</string>
     <string name="saving_without_pin">שומרים את הבדיקה בלי סיכה…</string>
     <string name="pinned">נוספה סיכה: %1$s</string>
     <string name="no_fix_saved">נשמר בלי סיכה: %1$s. לא נמצא מיקום מדויק.</string>
@@ -70,11 +69,6 @@
         <item quantity="two">שתי בדיקות בסבב הזה</item>
         <item quantity="other">%1$d בדיקות בסבב הזה</item>
     </plurals>
-    <plurals name="unpinned_checks">
-        <item quantity="one">בדיקה אחת בלי סיכת GPS</item>
-        <item quantity="two">שתי בדיקות בלי סיכת GPS</item>
-        <item quantity="other">%1$d בדיקות בלי סיכת GPS</item>
-    </plurals>
     <string name="radio_details">פרטים נוספים</string>
     <string name="radio_details_done">סיום</string>
     <string name="radio_station_optional">שם התחנה (לא חובה)</string>
@@ -113,8 +107,7 @@
     <string name="map_recenter">לעקוב אחרי המיקום שלי</string>
     <string name="map_stop_following">להפסיק לעקוב אחרי המיקום שלי</string>
     <string name="map_tap_hint">בדיקות נשמרות איפה שאתם נמצאים. נגיעה במפה בוחרת נקודה אחרת.</string>
-    <string name="map_point_picked">בודקים בנקודה שבחרתם</string>
-    <string name="map_use_my_location">המיקום שלי</string>
+    <string name="map_point_picked">משתמשים בנקודה שנבחרה במפה</string>
     <string name="map_point_saved">נבחר על המפה</string>
     <string name="point_location_picked">%1$.5f, %2$.5f (נבחר על המפה)</string>
     <string name="location_intro">מיקום מדויק מציג את הנקודה הכחולה שלך ומאפשר להוסיף בדיקות קשר למפה. אפשר לדלג, לצפות בבדיקות שמורות ולרשום בדיקה בלי סיכה.</string>
@@ -159,8 +152,8 @@
     <string name="osm_region_downloading">מתבצעת הורדה…</string>
     <string name="osm_region_download_percent">מתבצעת הורדה · %1$s</string>
     <string name="osm_region_active">מפה פעילה</string>
-    <string name="osm_location_outside_region">המיקום שלך מחוץ לגבולות המפה שהורדת, ולכן הוא מוצג במפת העולם.</string>
-    <string name="osm_location_still_waiting">עדיין ממתינים לאיכון GPS. כדאי לנסות במקום פתוח.</string>
-    <string name="osm_location_camera_unavailable">המיקום נמצא, אבל המפה לא התמקדה בו. נסו למרכז שוב.</string>
+    <string name="osm_location_outside_region">מחוץ לאזור המפה שהורדה.</string>
+    <string name="osm_location_still_waiting">עדיין אין איכון GPS. נסו במקום פתוח.</string>
+    <string name="osm_location_camera_unavailable">לא ניתן היה למרכז את המפה. נסו שוב.</string>
     <string name="osm_location_centering">ממרכזים את המפה במיקום שלך…</string>
 </resources>

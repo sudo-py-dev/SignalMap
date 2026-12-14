@@ -45,7 +45,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
@@ -113,7 +112,8 @@ class MainActivity : AppCompatActivity() {
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         mapPermission = hasPrecise()
-        showStatus(if (mapPermission) R.string.gps_ready else R.string.precise_off)
+        if (!mapPermission) showStatus(R.string.precise_off)
+        else if (status == R.string.precise_off) status = 0
     }
     private val export = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         val projectId = pendingCsvProject
@@ -442,11 +442,20 @@ class MainActivity : AppCompatActivity() {
         BackHandler(enabled = showSavedChecks) { showSavedChecks = false }
         var mapSearchOpen by rememberSaveable { mutableStateOf(false) }
         val mapVisible = !showSavedChecks
+        val checkNotice = survey.status?.message?.takeIf {
+            it == R.string.open_error || it == R.string.save_error || it == R.string.remove_check_error
+        } ?: status.takeIf { it != 0 }
         val searchingMap = mapVisible && mapSearchOpen
         BackHandler(enabled = searchingMap) { mapSearchOpen = false }
         LaunchedEffect(survey.project.id) {
             status = 0
             pickedPoint = null
+        }
+        LaunchedEffect(status) {
+            if (status == R.string.csv_saved || status == R.string.image_saved || status == R.string.precise_off) {
+                delay(4_000L)
+                status = 0
+            }
         }
         LaunchedEffect(liveFix, pendingRecenterFix, following, mapArchive) {
             val fix = pendingCameraFix(following, liveFix, SystemClock.elapsedRealtime())
@@ -499,7 +508,11 @@ class MainActivity : AppCompatActivity() {
         }
         Scaffold(
             containerColor = Color.Transparent,
-            snackbarHost = { SnackbarHost(saveNotice) },
+            snackbarHost = {
+                if (!mapVisible) {
+                    MapSaveNotice(saveNotice, Modifier.padding(horizontal = Dimens.spaceXl, vertical = Dimens.spaceS))
+                }
+            },
             topBar = {
                 GlassToolbar(title = {
                     ProjectPickerButton(
@@ -586,30 +599,8 @@ class MainActivity : AppCompatActivity() {
                         ),
                         verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
                     ) {
-                        val picked = pickedPoint
-                        if (mapVisible && picked != null && !busy && !stopped) {
-                            GlassPanel(Modifier.fillMaxWidth(), overContent = true) {
-                                Box(Modifier.padding(horizontal = Dimens.spaceM)) {
-                                    PickedPointRow(onClear = {
-                                        pickedPoint = null
-                                        following = true
-                                        recenterRequest++
-                                    })
-                                }
-                            }
-                        }
-                        val error = survey.status?.message?.takeIf {
-                            it == R.string.open_error || it == R.string.save_error || it == R.string.remove_check_error
-                        } ?: status.takeIf { it != 0 }
-                        if (error != null) {
-                            GlassPanel(Modifier.align(Alignment.CenterHorizontally), overContent = mapVisible) {
-                                Text(
-                                    stringResource(error),
-                                    Modifier.padding(Dimens.spaceM).semantics { liveRegion = LiveRegionMode.Polite },
-                                    textAlign = TextAlign.Center,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
+                        if (!mapVisible && checkNotice != null && saveNotice.currentSnackbarData == null) {
+                            MapStatusNotice(stringResource(checkNotice))
                         }
                         val checkAction: @Composable () -> Unit = {
                             if (ready && !busy && !changingProject && !stopped) {
@@ -692,7 +683,7 @@ class MainActivity : AppCompatActivity() {
             },
         ) { insets ->
             if (mapVisible) {
-                key(survey.project.id) { PinsMap(survey.pins, survey.unpinned, insets, mapLayer) }
+                key(survey.project.id) { PinsMap(survey.pins, insets, mapLayer, checkNotice, saveNotice) }
             } else {
                 Box(Modifier.fillMaxSize().padding(insets)) {
                     PointList(rows, missingMap = mapArchive == null)
@@ -869,23 +860,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    @Composable private fun PickedPointRow(onClear: () -> Unit) {
-        Row(
-            Modifier.fillMaxWidth().testTag("picked-point"),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.PinDrop, null, tint = MaterialTheme.colorScheme.primary)
-            Text(
-                stringResource(R.string.map_point_picked),
-                Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.titleSmall,
-            )
-            GlassTextAction(onClick = onClear) { Text(stringResource(R.string.map_use_my_location)) }
-        }
-    }
-
-    @Composable private fun PinsMap(pinned: List<Check>, unpinned: Int, insets: PaddingValues, mapLayer: MapLayer) {
+    @Composable private fun PinsMap(
+        pinned: List<Check>,
+        insets: PaddingValues,
+        mapLayer: MapLayer,
+        checkNotice: Int?,
+        saveNotice: SnackbarHostState,
+    ) {
         val view = LocalView.current
         val archive = mapArchive.takeUnless { showRecenterOverview }
         val viewportKey = survey.project.id to archive?.name
@@ -938,37 +919,57 @@ class MainActivity : AppCompatActivity() {
             Modifier.fillMaxWidth().height(insets.calculateTopPadding())
                 .background(Brush.verticalGradient(listOf(shade.copy(alpha = 0.88f), Color.Transparent))),
         )
+        var showGpsWait by remember(recenterRequest, locationNotice) { mutableStateOf(false) }
+        LaunchedEffect(recenterRequest, locationNotice, acknowledgedRecenterRequest) {
+            when {
+                locationNotice == R.string.gps_wait -> {
+                    delay(1_200L)
+                    showGpsWait = true
+                    delay(13_800L)
+                    locationNotice = R.string.osm_location_still_waiting
+                }
+                locationNotice == 0 || locationNotice == R.string.osm_location_still_waiting ||
+                    locationNotice == R.string.osm_location_camera_unavailable -> Unit
+                acknowledgedRecenterRequest == recenterRequest -> {
+                    if (locationNotice == R.string.osm_location_outside_region) delay(4_000L)
+                    locationNotice = 0
+                }
+                else -> {
+                    delay(8_000L)
+                    locationNotice = R.string.osm_location_camera_unavailable
+                }
+            }
+        }
+        val visibleLocationNotice = locationNotice.takeUnless {
+            it == 0 || it == R.string.osm_location_centering || (it == R.string.gps_wait && !showGpsWait)
+        }
         BoxWithConstraints(Modifier.fillMaxSize().padding(insets)) {
             val compactMap = maxHeight < Dimens.touchTarget * 3
             LiveMapAttribution(Modifier.align(Alignment.BottomStart).padding(start = Dimens.spaceM))
-            MapOverlays(pinned.size, unpinned, loaded, timedOut, compactMap, onRetry = {
-                timedOut = false
-                retry++
-            })
-            if (locationNotice != 0) {
-                LaunchedEffect(recenterRequest, locationNotice, acknowledgedRecenterRequest) {
-                    when {
-                        locationNotice == R.string.gps_wait -> {
-                            delay(15_000L)
-                            locationNotice = R.string.osm_location_still_waiting
-                        }
-
-                        locationNotice == R.string.osm_location_still_waiting ||
-                            locationNotice == R.string.osm_location_camera_unavailable -> Unit
-
-                        acknowledgedRecenterRequest == recenterRequest -> {
-                            delay(1_500L)
-                            locationNotice = 0
-                        }
-
-                        else -> {
-                            delay(8_000L)
-                            locationNotice = R.string.osm_location_camera_unavailable
+            val topControls = if (compactMap) 2 else 1
+            val noticeEndPadding = Dimens.spaceXl + (Dimens.touchTarget + Dimens.spaceS) * topControls
+            Box(
+                Modifier.align(Alignment.TopStart).fillMaxWidth()
+                    .padding(start = Dimens.spaceXl, top = Dimens.spaceXs, end = noticeEndPadding),
+            ) {
+                when {
+                    saveNotice.currentSnackbarData != null -> MapSaveNotice(saveNotice)
+                    !loaded && timedOut -> MapRecovery(
+                        onRetry = {
+                            timedOut = false
+                            retry++
+                        },
+                        onHistory = { showSavedChecks = true },
+                    )
+                    pickedPoint != null && !survey.busy && !survey.surveyStopped -> {
+                        MapStatusNotice(stringResource(R.string.map_point_picked), Modifier.testTag("picked-point")) {
+                            Icon(Icons.Outlined.PinDrop, null, Modifier.size(Dimens.selectionIcon))
                         }
                     }
-                }
-                GlassPanel(Modifier.align(Alignment.TopCenter).padding(top = Dimens.primaryControl + Dimens.spaceL), overContent = true) {
-                    Text(stringResource(locationNotice), Modifier.padding(Dimens.spaceM).semantics { liveRegion = LiveRegionMode.Polite })
+                    checkNotice != null -> MapStatusNotice(stringResource(checkNotice))
+                    !loaded -> MapLoadingNotice()
+                    visibleLocationNotice != null -> MapStatusNotice(stringResource(visibleLocationNotice))
+                    survey.hasOlderPins -> MapStatusNotice(stringResource(R.string.map_recent_pins, pinned.size))
                 }
             }
             val recenter: @Composable () -> Unit = {
@@ -1018,39 +1019,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    @Composable private fun MapOverlays(pinnedCount: Int, unpinned: Int, mapLoaded: Boolean, loadingTimedOut: Boolean, compactMap: Boolean, onRetry: () -> Unit) {
-        if (!mapLoaded) {
-            Box(Modifier.fillMaxSize().padding(Dimens.spaceL), contentAlignment = Alignment.TopCenter) {
-                if (loadingTimedOut) {
-                    MapRecovery(onRetry = onRetry, onHistory = { showSavedChecks = true })
-                } else {
-                    MapLoadingNotice()
-                }
-            }
-        }
-        if (mapLoaded && (unpinned > 0 || survey.hasOlderPins)) {
-            val buttonCount = if (compactMap) 2 else 1
-            val endPadding = Dimens.touchTarget * buttonCount + Dimens.spaceXl + Dimens.spaceS * (buttonCount - 1)
-            Box(Modifier.fillMaxSize().padding(start = Dimens.spaceM, end = endPadding), contentAlignment = Alignment.TopStart) {
-                GlassPanel(shape = GlassControlShape, overContent = true) {
-                    Column(Modifier.padding(Dimens.spaceM)) {
-                        if (survey.hasOlderPins) {
-                            Text(
-                                stringResource(R.string.map_recent_pins, pinnedCount),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        if (unpinned > 0) {
-                            Text(
-                                pluralStringResource(R.plurals.unpinned_checks, unpinned, unpinned),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable

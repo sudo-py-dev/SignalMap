@@ -20,14 +20,13 @@
     <string name="medium">متوسط</string>
     <string name="weak">سيئ</string>
     <string name="no_contact">لا اتصال</string>
-    <string name="gps_ready">نظام تحديد المواقع جاهز.</string>
     <string name="precise_off">الموقع الدقيق غير مفعّل. يمكنك حفظ الاختبارات من دون علامات.</string>
     <string name="csv_saved">تم حفظ ملف CSV.</string>
     <string name="csv_error">تعذّر حفظ ملف CSV.</string>
     <string name="open_error">تعذّر فتح الاختبارات المحفوظة. أعد فتح التطبيق للمحاولة مرة أخرى.</string>
     <string name="retry_history">إعادة محاولة تحميل الاختبارات الأقدم</string>
     <string name="map_recent_pins">تُعرض أحدث %1$d علامة</string>
-    <string name="gps_wait">جارٍ تحديد موقعك…</string>
+    <string name="gps_wait">في انتظار إشارة GPS…</string>
     <string name="saving_without_pin">جارٍ حفظ الاختبار من دون علامة…</string>
     <string name="pinned">أُضيفت علامة: %1$s</string>
     <string name="no_fix_saved">حُفظ من دون علامة: %1$s. تعذّر تحديد الموقع بدقة.</string>
@@ -73,14 +72,6 @@
         <item quantity="many">%1$d اختبارًا في هذا المسح</item>
         <item quantity="other">%1$d اختبار في هذا المسح</item>
     </plurals>
-    <plurals name="unpinned_checks">
-        <item quantity="zero">لا اختبارات بلا علامات موقع</item>
-        <item quantity="one">اختبار واحد بلا علامة موقع</item>
-        <item quantity="two">اختباران بلا علامات موقع</item>
-        <item quantity="few">%1$d اختبارات بلا علامات موقع</item>
-        <item quantity="many">%1$d اختبارًا بلا علامات موقع</item>
-        <item quantity="other">%1$d اختبار بلا علامات موقع</item>
-    </plurals>
     <string name="radio_details">تفاصيل إضافية</string>
     <string name="radio_details_done">تم</string>
     <string name="radio_station_optional">اسم المحطة (اختياري)</string>
@@ -119,8 +110,7 @@
     <string name="map_recenter">تتبّع موقعي</string>
     <string name="map_stop_following">إيقاف تتبّع موقعي</string>
     <string name="map_tap_hint">تُحفظ الاختبارات في موقعك. المس الخريطة لاختيار مكان آخر.</string>
-    <string name="map_point_picked">الاختبار في المكان الذي اخترته</string>
-    <string name="map_use_my_location">استخدم موقعي</string>
+    <string name="map_point_picked">استخدام النقطة المحددة على الخريطة</string>
     <string name="map_point_saved">تم اختياره على الخريطة</string>
     <string name="point_location_picked">%1$.5f، %2$.5f (تم اختياره على الخريطة)</string>
     <string name="location_intro">يُظهر الموقع الدقيق نقطة موقعك الزرقاء ويتيح لـ SignalMap وضع نتائج الاختبارات على الخريطة. يمكنك عرض الاختبارات وتسجيلها من دون علامة إذا تخطّيت هذه الخطوة.</string>
@@ -165,8 +155,8 @@
     <string name="osm_region_downloading">جارٍ التنزيل…</string>
     <string name="osm_region_download_percent">جارٍ التنزيل · %1$s</string>
     <string name="osm_region_active">قيد الاستخدام</string>
-    <string name="osm_location_outside_region">موقعك خارج المنطقة غير المتصلة. نعرض موقعك على خريطة العالم.</string>
-    <string name="osm_location_still_waiting">لا يزال التطبيق ينتظر إشارة تحديد الموقع. جرّب مكانًا مفتوحًا.</string>
-    <string name="osm_location_camera_unavailable">تم تحديد موقعك، لكن الخريطة لم تتمركز عليه. حاول مرة أخرى.</string>
+    <string name="osm_location_outside_region">خارج نطاق الخريطة المحمّلة.</string>
+    <string name="osm_location_still_waiting">لم يُحدّد الموقع بعد. جرّب مكانًا مفتوحًا.</string>
+    <string name="osm_location_camera_unavailable">تعذّر توسيط الخريطة. حاول مرة أخرى.</string>
     <string name="osm_location_centering">جارٍ توسيط الخريطة على موقعك…</string>
 </resources>
