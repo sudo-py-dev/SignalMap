@@ -573,7 +573,12 @@ class MainActivity : AppCompatActivity() {
                 }
                 val checkDock: @Composable () -> Unit = {
                     Column(
-                        Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS),
+                        Modifier.fillMaxWidth().padding(
+                            start = Dimens.spaceXl,
+                            top = Dimens.spaceS,
+                            end = Dimens.spaceXl,
+                            bottom = Dimens.spaceL,
+                        ),
                         verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
                     ) {
                         val picked = pickedPoint
@@ -958,12 +963,12 @@ class MainActivity : AppCompatActivity() {
                 )
             }
             Row(
-                Modifier.align(Alignment.TopEnd).padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXs),
+                Modifier.align(Alignment.TopEnd).padding(end = Dimens.spaceXl, top = Dimens.spaceXs, bottom = Dimens.spaceXs),
                 horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
             ) {
                 if (compactMap) recenter()
                 Box {
-                    GlassIconButton(onClick = { layerPicker = true }, overContent = true) {
+                    GlassIconButton(onClick = { layerPicker = true }, overContent = true, modifier = Modifier.testTag("map-layer")) {
                         Icon(Icons.Outlined.Layers, stringResource(mapLayer.label))
                     }
                     GlassMenu(layerPicker, onDismiss = { layerPicker = false }) {
@@ -992,7 +997,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             if (!compactMap) {
-                Box(Modifier.align(Alignment.BottomEnd).padding(Dimens.spaceL)) { recenter() }
+                Box(Modifier.align(Alignment.BottomEnd).padding(end = Dimens.spaceXl, bottom = Dimens.spaceL)) { recenter() }
             }
         }
     }
@@ -1009,7 +1014,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (mapLoaded && (unpinned > 0 || survey.hasOlderPins)) {
             val buttonCount = if (compactMap) 2 else 1
-            val endPadding = Dimens.touchTarget * buttonCount + Dimens.spaceL + Dimens.spaceS * (buttonCount - 1)
+            val endPadding = Dimens.touchTarget * buttonCount + Dimens.spaceXl + Dimens.spaceS * (buttonCount - 1)
             Box(Modifier.fillMaxSize().padding(start = Dimens.spaceM, end = endPadding), contentAlignment = Alignment.TopStart) {
                 GlassPanel(shape = GlassControlShape, overContent = true) {
                     Column(Modifier.padding(Dimens.spaceM)) {

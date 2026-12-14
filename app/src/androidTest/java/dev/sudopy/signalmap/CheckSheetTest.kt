@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso.pressBack
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -86,7 +87,14 @@ class CheckSheetTest {
         val later = rule.onNodeWithText(rule.activity.getString(R.string.location_later))
         if (later.fetchSemanticsNodeOrNullForTest() != null) later.performClick()
         rule.waitUntil(10_000L) { rule.onAllNodes(hasTestTag("log-check") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithTag("log-check").assertIsDisplayed().performClick()
+        val add = rule.onNodeWithTag("log-check").assertIsDisplayed()
+        val search = rule.onNodeWithContentDescription(rule.activity.getString(R.string.search_map)).assertIsDisplayed()
+        val addBounds = add.fetchSemanticsNode().boundsInRoot
+        val searchBounds = search.fetchSemanticsNode().boundsInRoot
+        val mapLayer = rule.onNodeWithTag("map-layer").fetchSemanticsNode()
+        assertEquals(addBounds.center.y, searchBounds.center.y, 0.5f)
+        assertEquals(addBounds.right, mapLayer.boundsInRoot.right, 0.5f)
+        add.performClick()
         rule.onNodeWithTag("log-check-dialog").assertIsDisplayed()
         rule.onNodeWithTag("NO_CONTACT").performScrollTo().assertIsDisplayed().assertIsEnabled()
         pressBack()
