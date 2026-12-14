@@ -17,6 +17,7 @@
     <string name="removed_check">تم حذف الفحص.</string>
     <string name="remove_check_error">تعذّر حذف الفحص. حاول مرة أخرى.</string>
     <string name="good">جيد</string>
+    <string name="medium">متوسط</string>
     <string name="weak">ضعيف</string>
     <string name="no_contact">لا اتصال</string>
     <string name="gps_ready">نظام تحديد المواقع جاهز.</string>

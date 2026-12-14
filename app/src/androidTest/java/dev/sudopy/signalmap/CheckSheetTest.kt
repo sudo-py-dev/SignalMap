@@ -44,6 +44,7 @@ class CheckSheetTest {
         rule.onNodeWithTag("log-check").assertIsDisplayed().performClick()
         rule.onNodeWithTag("optional-rssi").assertDoesNotExist()
         rule.onNodeWithTag("GOOD").assertIsEnabled()
+        rule.onNodeWithTag("MEDIUM").performScrollTo().assertIsDisplayed().assertIsEnabled()
         rule.onNodeWithTag("long-range").performClick()
         rule.onNodeWithTag("optional-rssi").performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("GOOD").assertIsEnabled()

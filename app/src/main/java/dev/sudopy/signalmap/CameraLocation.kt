@@ -39,6 +39,14 @@ private fun GpsFix.drivingCourse(): Double? = course?.toDouble()?.takeIf {
     it in 0.0..360.0 && accuracyM <= 30f && (speedMps ?: 0f) >= 2.5f
 }
 
+internal const val DRIVING_MARKER_MAX_AGE_MS = 10_000L
+private const val AUTOMATIC_DRIVING_SPEED_MPS = 5f
+
+internal fun GpsFix.automaticDrivingHeading(nowMs: Long): Double? {
+    if (!usableCameraFix(this, nowMs) || nowMs - elapsedMs >= DRIVING_MARKER_MAX_AGE_MS) return null
+    return drivingCourse()?.takeIf { (speedMps ?: 0f) >= AUTOMATIC_DRIVING_SPEED_MPS }
+}
+
 internal fun travelHeading(previous: GpsFix?, next: GpsFix): Double? {
     if (next.accuracyM > 30f || next.speedMps?.let { it < 2.5f } == true) return null
     next.drivingCourse()?.let { return it }

@@ -21,6 +21,7 @@
     <string name="removed_check">Check deleted.</string>
     <string name="remove_check_error">Couldn’t delete the check. Try again.</string>
     <string name="good">Good</string>
+    <string name="medium">Medium</string>
     <string name="weak">Weak</string>
     <string name="no_contact">No contact</string>
     <string name="gps_ready">GPS is ready to use.</string>

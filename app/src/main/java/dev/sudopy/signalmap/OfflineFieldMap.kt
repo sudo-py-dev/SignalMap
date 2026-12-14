@@ -219,11 +219,19 @@ internal fun OfflineFieldMap(
     var previousTarget by remember(view, following, archive, recenterRequest, drivingView) { mutableStateOf<GpsFix?>(null) }
     var travelTracker by remember(view, following, drivingView) { mutableStateOf(TravelHeadingTracker()) }
     var arrowBearing by remember(view, drivingView) { mutableStateOf<Double?>(null) }
+    var automaticBearing by remember(live) { mutableStateOf(live?.automaticDrivingHeading(SystemClock.elapsedRealtime())) }
+    LaunchedEffect(live) {
+        if (live != null && automaticBearing != null) {
+            delay((live.elapsedMs + DRIVING_MARKER_MAX_AGE_MS - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+            automaticBearing = null
+        }
+    }
+    val markerBearing = arrowBearing?.takeIf { drivingView && following } ?: automaticBearing
     val centered = following && previousTarget != null && live != null
-    LaunchedEffect(map, styleReady, picked, live, drivingView, following, arrowBearing) {
+    LaunchedEffect(map, styleReady, picked, live, markerBearing != null) {
         val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
         style.setPointLayer("picked-point", 0xFF234E91.toInt(), 8f, listOfNotNull(picked))
-        val locations = listOfNotNull(live).filterNot { drivingView && following && arrowBearing != null }
+        val locations = if (markerBearing == null) listOfNotNull(live) else emptyList()
         style.setPointLayer("live-position", 0xFF007AFF.toInt(), 8f, locations, stroke = 3f)
     }
     LaunchedEffect(map, cameraInitialized, following, cameraHint, archive, recenterRequest, drivingView) {
@@ -316,7 +324,7 @@ internal fun OfflineFieldMap(
                 val radius = (live.accuracyM / metersPerPixel).toFloat()
                 val anchor = androidx.compose.ui.geometry.Offset(point.x, point.y)
                 drawCircle(Color(0x402798FF), maxOf(19f * density, radius), anchor)
-                arrowBearing?.takeIf { drivingView && following }?.let { heading ->
+                markerBearing?.let { heading ->
                     rotate((heading - instance.cameraPosition.bearing).toFloat(), anchor) {
                         val arrow = Path().apply {
                             moveTo(anchor.x, anchor.y - 15.dp.toPx())

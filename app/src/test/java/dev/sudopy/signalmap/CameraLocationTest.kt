@@ -10,6 +10,15 @@ class CameraLocationTest {
     private val now = 100_000L
     private val fix = GpsFix(32.1, 34.7, 8f, now)
 
+    @Test fun automaticDrivingArrowRequiresFreshAndReliableDrivingCourse() {
+        val driving = fix.copy(speedMps = 12f, course = 90f)
+        assertEquals(90.0, driving.automaticDrivingHeading(now)!!, 0.01)
+        assertNull(driving.copy(speedMps = 2f).automaticDrivingHeading(now))
+        assertNull(driving.copy(course = null).automaticDrivingHeading(now))
+        assertNull(driving.copy(accuracyM = 40f).automaticDrivingHeading(now))
+        assertNull(driving.automaticDrivingHeading(now + DRIVING_MARKER_MAX_AGE_MS))
+    }
+
     @Test fun drivingViewTiltsOnlyWithARegionAndGetsHeadingFromReliableTravel() {
         assertEquals(45.0, drivingViewTilt(enabled = true, hasDetailedMap = true), 0.01)
         assertEquals(0.0, drivingViewTilt(enabled = true, hasDetailedMap = false), 0.01)
