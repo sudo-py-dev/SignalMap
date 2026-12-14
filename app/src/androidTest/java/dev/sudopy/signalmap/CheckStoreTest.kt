@@ -1,9 +1,11 @@
 package dev.sudopy.signalmap
 
+import android.database.sqlite.SQLiteConstraintException
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -11,6 +13,69 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class CheckStoreTest {
+    @Test fun importsIntoSelectedProjectWithoutDuplicatingExistingChecks() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "checks-import-test-${UUID.randomUUID()}.db"
+        try {
+            CheckStore(context, name).use { store ->
+                val target = store.createProject("Imported survey")
+                val pinned = Check(0, 1, Result.GOOD, 123, mapPoint(32.1, 34.7))
+                val unpinned = Check(0, 1, Result.WEAK, 456, null)
+                val original = store.save(pinned)
+                store.save(pinned, target.id)
+                val rows = listOf(pinned, unpinned, pinned)
+                assertEquals(2, store.mergeCsvChecks(rows, target.id))
+                assertEquals(0, store.mergeCsvChecks(rows, target.id))
+                val imported = store.load(target.id)
+                assertEquals(rows, imported.map { it.copy(id = 0) })
+                assertEquals(listOf(imported.last(), imported.first()), store.latestPins(10, target.id))
+                assertEquals(listOf(original), store.load())
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun rollsBackTheWholeImportWhenOneInsertFails() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "checks-import-rollback-${UUID.randomUUID()}.db"
+        try {
+            CheckStore(context, name).use { store ->
+                val original = store.save(Check(0, 1, Result.GOOD, 123, null))
+                store.writableDatabase.execSQL(
+                    "CREATE TRIGGER fail_weak BEFORE INSERT ON checks WHEN NEW.result = 'WEAK' " +
+                        "BEGIN SELECT RAISE(ABORT, 'test failure'); END",
+                )
+                val rows = listOf(Check(0, 2, Result.GOOD, 456, null), Check(0, 2, Result.WEAK, 789, null))
+                assertThrows(SQLiteConstraintException::class.java) { store.mergeCsvChecks(rows, DEFAULT_PROJECT_ID) }
+                assertEquals(listOf(original), store.load())
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun importRejectsMissingProjectAndRollsBackCancellation() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "checks-import-cancel-${UUID.randomUUID()}.db"
+        try {
+            CheckStore(context, name).use { store ->
+                val rows = listOf(Check(0, 1, Result.GOOD, 123, null), Check(0, 2, Result.WEAK, 456, null))
+                assertThrows(IllegalArgumentException::class.java) { store.mergeCsvChecks(rows, Long.MAX_VALUE) }
+                assertTrue(store.load(Long.MAX_VALUE).isEmpty())
+                var checks = 0
+                assertThrows(java.util.concurrent.CancellationException::class.java) {
+                    store.mergeCsvChecks(rows, DEFAULT_PROJECT_ID) {
+                        if (++checks == 2) throw java.util.concurrent.CancellationException()
+                    }
+                }
+                assertTrue(store.load().isEmpty())
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test
     fun migratesOlderChecksAndKeepsProjectQueriesSeparate() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

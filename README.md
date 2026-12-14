@@ -20,6 +20,7 @@ Use **More → Share CSV** or **Share PNG** to open Android’s share sheet with
 
 - **Offline map:** Install an OpenStreetMap area and choose Street, Dark streets, or Survey. GPS logging and saved checks still work without an installed area.
 - **CSV:** Use **More → Export CSV** to export the status, timestamp, available GPS details, range mode, and optional RSSI. GPS columns may contain real coordinates. Review the file before sharing it.
+- **Import CSV:** Use **More → Import CSV** to add checks from another SignalMap export to the selected project. Importing the same file again skips checks already present. Imports support current and older SignalMap CSV exports; files containing SNR, frequency, or station values from experimental builds are rejected rather than losing those fields.
 - **PNG:** Use **More → Export survey image** to preview a plot of recorded GPS points. Choose which statuses to show and whether to include the grid, RSSI labels, or coordinate labels. RSSI and coordinate labels are off by default. Relative positions still appear. The PNG can use the installed OpenStreetMap layer with attribution. Otherwise it uses the dots and selected grid. No coverage is inferred. Checks without GPS are counted separately, not placed on the plot.
 
 Checks are stored on the device. SignalMap does not upload the survey database. Android's file picker lets you choose where to save an export, including any cloud destination you select.
