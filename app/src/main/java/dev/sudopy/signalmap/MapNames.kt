@@ -12,7 +12,13 @@ import kotlinx.coroutines.withContext
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 
-internal data class MapName(val rank: Int, val latitude: Double, val longitude: Double, val text: String)
+internal data class MapName(
+    val rank: Int,
+    val latitude: Double,
+    val longitude: Double,
+    val text: String,
+    val aliases: String,
+)
 
 internal object MapNames {
     private var cached: Pair<String, List<MapName>>? = null
@@ -29,12 +35,39 @@ internal object MapNames {
                 java.util.zip.GZIPInputStream(context.assets.open("osm/names.bin")).bufferedReader().useLines { lines ->
                     lines.map { line ->
                         val fields = line.split('\t')
-                        MapName(fields[0].toInt(), fields[1].toDouble() / 1e6, fields[2].toDouble() / 1e6, fields[column].ifBlank { fields[3] })
+                        MapName(
+                            fields[0].toInt(),
+                            fields[1].toDouble() / 1e6,
+                            fields[2].toDouble() / 1e6,
+                            fields[column].ifBlank { fields[3] },
+                            fields.drop(3).joinToString("\t"),
+                        )
                     }.toList()
                 }.also { cached = language to it }
             }
         }
     }
+}
+
+internal data class MapSearchResult(val name: MapName, val region: MapRegion?)
+
+internal fun searchMapNames(names: List<MapName>, query: String, installed: List<MapRegion>): List<MapSearchResult> {
+    val term = query.trim()
+    if (term.length < 2) return emptyList()
+
+    val prefix = mutableListOf<MapSearchResult>()
+    val partial = mutableListOf<MapSearchResult>()
+    val seen = mutableSetOf<Pair<String, MapRegion?>>()
+    for (name in names) {
+        if (!name.aliases.contains(term, ignoreCase = true)) continue
+        val region = installed.firstOrNull { it.bounds.includes(name.latitude, name.longitude) }
+        if (region == null && name.rank != 0) continue
+        val matchesPrefix = name.aliases.splitToSequence('\t').any { it.startsWith(term, ignoreCase = true) }
+        val matches = if (matchesPrefix) prefix else partial
+        if (matches.size < 8 && seen.add(name.text to region)) matches.add(MapSearchResult(name, region))
+        if (prefix.size == 8) break
+    }
+    return (prefix + partial).take(8)
 }
 
 internal fun Canvas.drawMapNames(

@@ -167,4 +167,7 @@
     <string name="settings_about">About</string>
     <string name="settings_version">Version</string>
     <string name="settings_map">Map</string>
+
+    <string name="search_map">Search map</string>
+    <string name="no_matching_places">No matching places.</string>
 </resources>
