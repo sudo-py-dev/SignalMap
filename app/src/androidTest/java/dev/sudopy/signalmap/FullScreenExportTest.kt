@@ -39,6 +39,10 @@ class FullScreenExportTest {
         val preview = rule.onNodeWithContentDescription(label)
         val bounds = preview.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         assertTrue(bounds.width >= context.resources.displayMetrics.widthPixels * 0.9f)
+        for (labelId in listOf(R.string.image_layers, R.string.image_save)) {
+            val button = rule.onNodeWithText(context.getString(labelId)).assertIsDisplayed().fetchSemanticsNode()
+            assertTrue("The entire export button must be visible", button.boundsInRoot.height >= button.size.height - 1)
+        }
         rule.onNodeWithText(context.getString(R.string.image_layers)).assertIsDisplayed().performClick()
         rule.onNodeWithText(context.getString(R.string.medium)).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText(context.getString(R.string.image_grid)).performScrollTo().performClick()

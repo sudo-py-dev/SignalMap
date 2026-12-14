@@ -209,7 +209,10 @@ class MainActivity : AppCompatActivity() {
             }
             val defaultLayer = preferredLayer ?: if (dark) MapLayer.DARK else MapLayer.STREET
             SignalMapTheme(dark) {
-                if (settings) {
+                val rowsForImage = imageRows
+                if (rowsForImage != null) {
+                    SurveyImagePreview(rowsForImage, layerOverride ?: defaultLayer)
+                } else if (settings) {
                     SettingsScreen(
                         defaultMapLayer = preferredLayer,
                         onMapLayer = {
@@ -698,26 +701,28 @@ class MainActivity : AppCompatActivity() {
                 survey.removeCheck(check)
             }
         }
-        imageRows?.let { rowsForImage ->
-            ImageExportScreen(
-                rowsForImage,
-                { imageRows = null },
-                archive = mapArchive,
-                mapLayer = mapLayer,
-                sharing = sharing,
-                saving = survey.pendingImage != null,
-                saveFailed = imageSaveFailed,
-                onShare = { shareSurvey(ShareFormat.PNG, mapLayer, it) },
-            ) { bitmap ->
-                if (survey.pendingImage == null) {
-                    imageSaveFailed = false
-                    survey.pendingImage = bitmap
-                    try {
-                        exportImage.launch("SignalMap-survey.png")
-                    } catch (_: ActivityNotFoundException) {
-                        survey.pendingImage = null
-                        imageSaveFailed = true
-                    }
+    }
+
+    @Composable
+    private fun SurveyImagePreview(rows: List<Check>, mapLayer: MapLayer) {
+        ImageExportScreen(
+            rows,
+            { imageRows = null },
+            archive = mapArchive,
+            mapLayer = mapLayer,
+            sharing = sharing,
+            saving = survey.pendingImage != null,
+            saveFailed = imageSaveFailed,
+            onShare = { shareSurvey(ShareFormat.PNG, mapLayer, it) },
+        ) { bitmap ->
+            if (survey.pendingImage == null) {
+                imageSaveFailed = false
+                survey.pendingImage = bitmap
+                try {
+                    exportImage.launch("SignalMap-survey.png")
+                } catch (_: ActivityNotFoundException) {
+                    survey.pendingImage = null
+                    imageSaveFailed = true
                 }
             }
         }
