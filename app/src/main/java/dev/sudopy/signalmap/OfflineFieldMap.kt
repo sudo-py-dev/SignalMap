@@ -126,12 +126,6 @@ internal fun OfflineFieldMap(
     DisposableEffect(view, lifecycle) {
         var alive = true
         view.onCreate(null)
-        view.addOnDidFinishRenderingMapListener { fullyRendered ->
-            if (alive && styleReady && fullyRendered && !tilesReady) {
-                tilesReady = true
-                latestLoaded(true)
-            }
-        }
         view.getMapAsync { instance ->
             if (!alive) return@getMapAsync
             instance.uiSettings.isLogoEnabled = false
@@ -188,8 +182,8 @@ internal fun OfflineFieldMap(
             view.onDestroy()
         }
     }
-    LaunchedEffect(map, archive, layer) {
-        val instance = map ?: return@LaunchedEffect
+    DisposableEffect(view, map, archive, layer) {
+        val instance = map ?: return@DisposableEffect onDispose {}
         tilesReady = false
         styleReady = false
         latestLoaded(false)
@@ -205,11 +199,23 @@ internal fun OfflineFieldMap(
             instance.moveCamera(update)
             cameraInitialized = true
         }
-        instance.setStyle(Style.Builder().fromJson(offlineStyle(context, layer, archive))) {
-            styleReady = true
+        // Bind renderer callbacks to this style load, not to the lifetime of the MapView.
+        // A layer change keeps the view but replaces its Compose readiness state.
+        var active = true
+        val rendered = MapView.OnDidFinishRenderingFrameListener { fullyRendered, _, _ ->
+            if (active && styleReady && fullyRendered && !tilesReady) {
+                tilesReady = true
+                latestLoaded(true)
+            }
         }
-        delay(8_000)
-        if (!tilesReady) latestLoaded(false)
+        view.addOnDidFinishRenderingFrameListener(rendered)
+        instance.setStyle(Style.Builder().fromJson(offlineStyle(context, layer, archive))) {
+            if (active) styleReady = true
+        }
+        onDispose {
+            active = false
+            view.removeOnDidFinishRenderingFrameListener(rendered)
+        }
     }
     LaunchedEffect(map, styleReady, pinned) {
         val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect

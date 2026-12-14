@@ -131,6 +131,39 @@ class MapsIntegrationTest {
     }
 
     @Test
+    fun liveMapRemainsReadyAfterChangingLayers() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val preferences = context.getSharedPreferences("appearance", 0)
+        val priorLayer = preferences.getString("map-layer", null)
+        assertTrue(preferences.edit().putString("map-layer", MapLayer.STREET.id).commit())
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                fun waitForRenderedMap() {
+                    rule.waitUntil(12_000L) {
+                        rule.onAllNodes(hasTestTag("map-tiles-ready")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+                    }
+                    rule.onNodeWithText(context.getString(R.string.map_unavailable)).assertDoesNotExist()
+                }
+                waitForRenderedMap()
+                val later = context.getString(R.string.location_later)
+                if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText(later).performClick()
+                var current = MapLayer.STREET
+                for (next in listOf(MapLayer.DARK, MapLayer.SURVEY, MapLayer.STREET)) {
+                    rule.onNodeWithContentDescription(context.getString(current.label)).performClick()
+                    rule.onNodeWithText(context.getString(next.label)).performClick()
+                    rule.onNodeWithContentDescription(context.getString(next.label)).assertIsDisplayed()
+                    // The view stays mounted. Each new style must independently reach ready.
+                    waitForRenderedMap()
+                    current = next
+                }
+                captureSearchScreen("map-layer-reload")
+            }
+        } finally {
+            assertTrue(preferences.edit().putString("map-layer", priorLayer).commit())
+        }
+    }
+
+    @Test
     fun liveLayerAndDrivingViewPersistAfterClosingAndLaunchingAgain() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val preferences = context.getSharedPreferences("appearance", 0)
