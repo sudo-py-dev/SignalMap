@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -73,6 +74,7 @@ class MainActivity : AppCompatActivity() {
     private var showSavedChecks by mutableStateOf(false)
     private var status by mutableIntStateOf(0)
     private var settings by mutableStateOf(false)
+    private var surveyPreferences by mutableStateOf(SurveyPreferences())
     private var mapForeground by mutableStateOf(false)
     private var mapPermission by mutableStateOf(false)
     private var systemLocation by mutableStateOf(false)
@@ -150,6 +152,11 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val selectedRegion = preferences.getString("offline-map-region", "israel-north")
         preferredLayer = preferences.getString("map-layer", null)?.let(MapLayer::fromId)
+        surveyPreferences = SurveyPreferences(
+            keepScreenOn = preferences.getBoolean("keep_screen_on", false),
+            exportGrid = preferences.getBoolean("export_grid", false).takeIf { preferences.contains("export_grid") },
+            exportRssi = preferences.getBoolean("export_rssi", false),
+        )
         mapArchive = restoreOfflineRegion(mapPackDirectory, selectedRegion)
         theme = ThemeChoice.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: ThemeChoice.SYSTEM
         settings = savedInstanceState?.getBoolean("settings") ?: false
@@ -203,6 +210,12 @@ class MainActivity : AppCompatActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
+            if (surveyPreferences.keepScreenOn && mapForeground && survey.session != null && !survey.surveyStopped && !showSavedChecks && !settings && survey.imageRows == null) {
+                DisposableEffect(Unit) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+                }
+            }
             val defaultLayer = preferredLayer ?: if (dark) MapLayer.DARK else MapLayer.STREET
             SignalMapTheme(dark) {
                 val rowsForImage = survey.imageRows
@@ -226,6 +239,10 @@ class MainActivity : AppCompatActivity() {
                             preferences.edit().putString("theme", it.name).apply()
                         },
                         onLanguage = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it.tag)) },
+                        surveyPreferences = surveyPreferences,
+                        hasOfflineMap = mapArchive != null,
+                        onSurveyPreferences = ::saveSurveyPreferences,
+                        onOpenLocationPermissions = ::openAppPermissions,
                     )
                 } else {
                     SurveyScreen(defaultLayer)
@@ -254,6 +271,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun locationIsOn(): Boolean = LocationManagerCompat.isLocationEnabled(getSystemService(LocationManager::class.java))
 
+    private fun saveSurveyPreferences(value: SurveyPreferences) {
+        surveyPreferences = value
+        preferences.edit().apply {
+            putBoolean("keep_screen_on", value.keepScreenOn)
+            if (value.exportGrid == null) remove("export_grid") else putBoolean("export_grid", value.exportGrid)
+            putBoolean("export_rssi", value.exportRssi)
+        }.apply()
+    }
+
+    private fun openAppPermissions() {
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+    }
+
     private fun enableLocation() {
         if (!locationIsOn()) {
             startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
@@ -261,7 +291,7 @@ class MainActivity : AppCompatActivity() {
             if (locationPrefs.getBoolean("requested", false) &&
                 !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
             ) {
-                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                openAppPermissions()
             } else {
                 askForLocation()
             }
@@ -390,7 +420,7 @@ class MainActivity : AppCompatActivity() {
                             val rows = withContext(Dispatchers.IO) { survey.store.load(project) }
                             val map = archive?.let { snapshotSurveyBasemap(this@MainActivity, it, layer, rows) }
                             withContext(Dispatchers.Default) {
-                                renderSurveyImage(this@MainActivity, rows, ImageLayers(grid = archive == null), map)
+                                renderSurveyImage(this@MainActivity, rows, surveyPreferences.imageLayers(archive != null), map)
                             }
                         }
                         withContext(Dispatchers.IO) { sharePng(image) }
@@ -700,6 +730,7 @@ class MainActivity : AppCompatActivity() {
             sharing = sharing,
             saving = survey.pendingImage != null,
             saveFailed = survey.imageSaveFailed,
+            initialLayers = surveyPreferences.imageLayers(mapArchive != null),
             onShare = { shareSurvey(ShareFormat.PNG, mapLayer, it) },
         ) { bitmap ->
             if (survey.pendingImage == null) {
