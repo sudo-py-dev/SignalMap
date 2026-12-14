@@ -87,6 +87,7 @@ class MainActivity : AppCompatActivity() {
     private var preferredLayer by mutableStateOf<MapLayer?>(null)
     private var showRecenterOverview by mutableStateOf(false)
     private var recenterRequest by mutableIntStateOf(0)
+    private var locationRetry by mutableIntStateOf(0)
     private var locationNotice by mutableIntStateOf(0)
     private var pendingRecenterFix by mutableStateOf(false)
     private var acknowledgedRecenterRequest by mutableIntStateOf(0)
@@ -251,7 +252,9 @@ class MainActivity : AppCompatActivity() {
 
     /** Returns the map to following the user's live location, like a driving app's recenter button. */
     private fun followMe() {
-        if (!locationIsOn() || !hasPrecise()) {
+        systemLocation = locationIsOn()
+        mapPermission = hasPrecise()
+        if (!systemLocation || !mapPermission) {
             locationNotice = 0
             showLocationIntro = true
             return
@@ -261,6 +264,7 @@ class MainActivity : AppCompatActivity() {
         recenterRequest++
         val fix = cameraFix?.takeIf { usableCameraFix(it, SystemClock.elapsedRealtime()) }
         pendingRecenterFix = fix == null
+        if (fix == null) locationRetry++
         finishRecenter(fix)
     }
 
@@ -411,7 +415,7 @@ class MainActivity : AppCompatActivity() {
                 finishRecenter(fix)
             }
         }
-        LaunchedEffect(mapVisible, mapForeground, mapPermission, systemLocation) {
+        LaunchedEffect(mapVisible, mapForeground, mapPermission, systemLocation, locationRetry) {
             cameraFix = null
             liveFix = null
             if (mapVisible && mapForeground && mapPermission && systemLocation) {

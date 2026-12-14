@@ -323,15 +323,14 @@ private fun Location.toFix() = GpsFix(
     course = bearing.takeIf { hasBearing() && (!hasBearingAccuracy() || bearingAccuracyDegrees <= 30f) },
 )
 
-/**
- * Live readings for following the user on the map: the fused provider (GPS plus Wi-Fi and cell) where the
- * phone has one, so the map finds the user indoors too; plain GPS otherwise. Checks still only use a
- * reading that passes [usableFix].
- */
+/** Map location can fall back to direct GPS; survey pins still use their own strict GPS check. */
 internal fun liveFixes(context: Context, intervalMs: Long): Flow<LocationSample> {
     val manager = context.getSystemService(LocationManager::class.java)
     val fused = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && manager.isProviderEnabled(LocationManager.FUSED_PROVIDER)
-    return gpsFixes(context, intervalMs, if (fused) LocationManager.FUSED_PROVIDER else LocationManager.GPS_PROVIDER)
+    val gps = { gpsFixes(context, intervalMs) }
+    if (!fused) return acceptedMapLocation(gps(), null, SystemClock::elapsedRealtime)
+    val fallback = gps.takeIf { manager.isProviderEnabled(LocationManager.GPS_PROVIDER) }
+    return acceptedMapLocation(gpsFixes(context, intervalMs, LocationManager.FUSED_PROVIDER), fallback, SystemClock::elapsedRealtime)
 }
 
 /**
