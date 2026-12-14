@@ -40,7 +40,7 @@ class MapLocationAcquisitionTest {
     @Test fun staleAndCoarseFusedReadingsDoNotPreventDirectGps() = runBlocking {
         val primary = flow {
             emit(fused.copy(fix = fused.fix.copy(elapsedMs = now - 30_001L)))
-            emit(fused.copy(fix = fused.fix.copy(accuracyM = 135f)))
+            emit(fused.copy(fix = fused.fix.copy(accuracyM = 251f)))
             awaitCancellation()
         }
         val result = withTimeout(2_000L) {
