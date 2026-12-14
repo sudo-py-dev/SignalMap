@@ -1,5 +1,6 @@
 package dev.sudopy.signalmap
 
+import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.ViewGroup
 import androidx.compose.ui.graphics.toArgb
@@ -37,6 +38,7 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
+import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicReference
 
@@ -52,6 +54,7 @@ class MapsIntegrationTest {
             }
             val search = context.getString(R.string.search_map)
             val place = runBlocking { MapNames.load(context) }.first { it.rank == 0 && it.aliases.contains("Eilat") }
+            captureSearchScreen("home")
             rule.onNodeWithContentDescription(search).performClick()
             val input = rule.onNodeWithTag("map-search-input").assertIsFocused()
             rule.onNodeWithTag("log-check").assertIsDisplayed()
@@ -63,6 +66,7 @@ class MapsIntegrationTest {
             rule.waitUntil(10_000) { rule.onAllNodes(result).fetchSemanticsNodes().isNotEmpty() }
             val firstMatch = rule.onAllNodes(result)[0]
             assertTrue(firstMatch.fetchSemanticsNode().boundsInRoot.bottom <= input.fetchSemanticsNode().boundsInRoot.top)
+            captureSearchScreen("results")
             firstMatch.performClick()
             input.assertDoesNotExist()
             rule.waitUntil(20_000) {
@@ -85,6 +89,44 @@ class MapsIntegrationTest {
                 assertEquals(place.latitude, target.latitude, 0.00001)
                 assertEquals(place.longitude, target.longitude, 0.00001)
             }
+            rule.onNodeWithTag("log-check").performClick()
+            rule.onNodeWithTag("home-log-check-dialog").assertIsDisplayed()
+            captureSearchScreen("log-check")
+            rule.onNodeWithTag("radio-extra-details").performClick()
+            rule.onNodeWithTag("radio-station").performScrollTo().performTextReplacement("Test, Station")
+            rule.onNodeWithTag("optional-rssi").performScrollTo().performTextReplacement("-108")
+            rule.onNodeWithTag("radio-snr").performScrollTo().performTextReplacement("-3.25")
+            rule.onNodeWithTag("radio-frequency").performScrollTo().performTextReplacement("433.92")
+            captureSearchScreen("radio-details")
+            rule.onNodeWithTag("radio-details-done").performClick()
+            rule.onNodeWithTag("NO_CONTACT").performScrollTo().performClick()
+            rule.onNodeWithTag("home-log-check-dialog").assertDoesNotExist()
+            val store = CheckStore.shared(context)
+            rule.waitUntil(20_000) { store.load().any { it.station == "Test, Station" } }
+            val saved = store.load().single { it.station == "Test, Station" }
+            assertEquals(-108, saved.rawRssi)
+            assertEquals(-3.25, saved.snrDb)
+            assertEquals(433.92, saved.frequencyMhz)
+            scenario.recreate()
+            val csv = StringBuilder().also { store.writeCsv(it) }
+            val imported = readCheckCsv(csv.toString().reader())
+            assertTrue(imported.any { it.copy(id = saved.id) == saved })
+        }
+    }
+
+    private fun captureSearchScreen(name: String) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        rule.waitForIdle()
+        instrumentation.waitForIdleSync()
+        // Window and IME compositor animations outlive Compose idleness.
+        SystemClock.sleep(550)
+        val image = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        try {
+            File(instrumentation.targetContext.cacheDir, "search-$name.png").outputStream().use {
+                check(image.compress(Bitmap.CompressFormat.PNG, 100, it))
+            }
+        } finally {
+            image.recycle()
         }
     }
 
