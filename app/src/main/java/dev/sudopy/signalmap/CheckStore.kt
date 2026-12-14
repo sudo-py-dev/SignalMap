@@ -82,11 +82,14 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
             put("frequency_mhz", check.frequencyMhz)
             put("station_name", check.station)
             // The legacy column is NOT NULL, so use -1 for checks without a range choice.
-            put("long_range", when (check.longRange) {
-                true -> 1
-                false -> 0
-                null -> -1
-            })
+            put(
+                "long_range",
+                when (check.longRange) {
+                    true -> 1
+                    false -> 0
+                    null -> -1
+                },
+            )
             check.fix?.let {
                 put("lat", it.latitude)
                 put("lon", it.longitude)
@@ -112,15 +115,19 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
         }
     }
 
-    fun mergeCsvChecks(checks: List<Check>, projectId: Long): Int {
+    fun mergeCsvChecks(checks: List<Check>, projectId: Long, checkActive: () -> Unit = {}): Int {
         if (checks.isEmpty()) return 0
         val missing = checks.groupingBy { it }.eachCount().toMutableMap()
         val alreadyPresent = mutableMapOf<Check, Int>()
         val db = writableDatabase
         db.beginTransaction()
         try {
+            db.rawQuery("SELECT 1 FROM projects WHERE id = ?", arrayOf(projectId.toString())).use { cursor ->
+                require(cursor.moveToFirst()) { "CSV destination project no longer exists" }
+            }
             select("WHERE project_id = ?", arrayOf(projectId.toString())).use { cursor ->
                 while (missing.isNotEmpty() && cursor.moveToNext()) {
+                    checkActive()
                     val existing = cursor.readCheck().copy(id = 0)
                     missing.computeIfPresent(existing) { _, count ->
                         alreadyPresent[existing] = alreadyPresent.getOrDefault(existing, 0) + 1
@@ -131,6 +138,7 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
             var imported = 0
             // Walk the original order so the history matches the source export.
             checks.forEach { check ->
+                checkActive()
                 val matched = alreadyPresent.getOrDefault(check, 0)
                 if (matched > 0) {
                     alreadyPresent[check] = matched - 1
@@ -139,6 +147,7 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
                     imported++
                 }
             }
+            checkActive()
             db.setTransactionSuccessful()
             return imported
         } finally {

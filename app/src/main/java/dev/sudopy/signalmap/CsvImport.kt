@@ -7,26 +7,36 @@ private const val MAX_CSV_RECORD_LENGTH = 1024
 private const val MAX_CSV_CHARACTERS = 16 * 1024 * 1024
 private const val MAX_CSV_CHECKS = 100_000
 
-internal fun readCheckCsv(input: Reader): List<Check> {
-    val reader = input.buffered()
+internal fun readCheckCsv(input: Reader, checkActive: () -> Unit = {}): List<Check> {
+    val reader = java.io.PushbackReader(input.buffered())
     var characters = 0
 
     // SignalMap exports one record per line. Station names cannot contain line breaks.
     fun record(): String? {
+        checkActive()
         val line = StringBuilder()
         while (true) {
             val value = reader.read()
             if (value == -1) return line.toString().takeIf(String::isNotEmpty)
             require(++characters <= MAX_CSV_CHARACTERS)
-            if (value == '\n'.code) return line.toString().removeSuffix("\r")
+            if (value == '\n'.code) return line.toString()
+            if (value == '\r'.code) {
+                val next = reader.read()
+                if (next == '\n'.code) {
+                    require(++characters <= MAX_CSV_CHARACTERS)
+                } else if (next != -1) {
+                    reader.unread(next)
+                }
+                return line.toString()
+            }
             require(line.length < MAX_CSV_RECORD_LENGTH)
             line.append(value.toChar())
         }
     }
 
     val columns = splitCsvRecord(requireNotNull(record()).removePrefix("\uFEFF"))
-    // Older exports ended at RSSI dBm, raw RSSI, or frequency.
-    require(columns.size in setOf(9, 10, 12, 13) && columns == CHECK_CSV_HEADER.split(',').take(columns.size))
+    // Older exports ended at GPS status, RSSI dBm, raw RSSI, or frequency.
+    require(columns.size in setOf(7, 9, 10, 12, 13) && columns == CHECK_CSV_HEADER.split(',').take(columns.size))
     return buildList {
         while (true) {
             val line = record() ?: break
@@ -94,10 +104,10 @@ private fun csvCheck(fields: List<String>): Check {
 
         else -> throw IllegalArgumentException("Unknown location source")
     }
-    val longRange = when (fields[7]) {
+    val longRange = when (fields.getOrNull(7)) {
         "long" -> true
         "short" -> false
-        "" -> null
+        null, "" -> null
         else -> throw IllegalArgumentException("Unknown range mode")
     }
     val station = fields.getOrNull(12)?.takeIf(String::isNotEmpty)?.let { value ->
@@ -110,7 +120,7 @@ private fun csvCheck(fields: List<String>): Check {
         result = Result.valueOf(fields[2]),
         checkedAtMs = Instant.parse(fields[1]).toEpochMilli(),
         fix = fix,
-        rssiDbm = fields[8].takeIf(String::isNotEmpty)?.toInt(),
+        rssiDbm = fields.getOrNull(8)?.takeIf(String::isNotEmpty)?.toInt(),
         longRange = longRange,
         rawRssi = fields.getOrNull(9)?.takeIf(String::isNotEmpty)?.toInt(),
         snrDb = fields.getOrNull(10)?.takeIf(String::isNotEmpty)?.let { it.toDouble() + 0.0 },

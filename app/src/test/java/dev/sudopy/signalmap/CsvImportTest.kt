@@ -29,6 +29,28 @@ class CsvImportTest {
         )
     }
 
+    @Test fun readsOriginalSevenColumnExportAndCarriageReturnRecords() {
+        val header = CHECK_CSV_HEADER.split(',').take(7).joinToString(",")
+        val csv = "\uFEFF$header\r1,1970-01-01T00:00:00Z,GOOD,0.0,-180.0,5.0,fixed\r\r2,1970-01-01T00:00:01Z,WEAK,,,,no_fix"
+        assertEquals(
+            listOf(
+                Check(0, 1, Result.GOOD, 0, GpsFix(0.0, -180.0, 5f, 0), longRange = null),
+                Check(0, 2, Result.WEAK, 1000, null, longRange = null),
+            ),
+            readCheckCsv(csv.reader()),
+        )
+    }
+
+    @Test fun headerOnlyReturnsNoRowsAndReadingCanBeCancelled() {
+        assertEquals(emptyList<Check>(), readCheckCsv("$CHECK_CSV_HEADER\r\n\r\n".reader()))
+        var records = 0
+        assertThrows(java.util.concurrent.CancellationException::class.java) {
+            readCheckCsv("$CHECK_CSV_HEADER\n1,1970-01-01T00:00:00Z,GOOD,,,,no_fix,short,,,,,".reader()) {
+                if (++records == 2) throw java.util.concurrent.CancellationException()
+            }
+        }
+    }
+
     @Test fun rejectsInvalidRecordsEvenAfterValidOnes() {
         val valid = "1,1970-01-01T00:00:00Z,GOOD,,,,no_fix,short,,,,,"
         val badRecords = listOf(

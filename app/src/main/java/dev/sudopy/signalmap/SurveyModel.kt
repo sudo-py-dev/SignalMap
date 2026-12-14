@@ -24,6 +24,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.map
@@ -127,6 +128,8 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
                 }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
+                if (pendingCsvImport != null) csvImportOutcome = R.string.csv_import_failed
+                pendingCsvImport = null
                 status = Notice(R.string.open_error)
             }
         }
@@ -229,7 +232,11 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
 
     internal fun importCsv(uri: Uri, projectId: Long) {
         if (!ready) {
-            if (status?.message != R.string.open_error) pendingCsvImport = uri to projectId
+            if (status?.message == R.string.open_error) {
+                csvImportOutcome = R.string.csv_import_failed
+            } else {
+                pendingCsvImport = uri to projectId
+            }
             return
         }
         if (changingProject || busy || project.id != projectId) {
@@ -249,8 +256,10 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
                     require(uri.scheme == ContentResolver.SCHEME_CONTENT)
                     val resolver = getApplication<Application>().contentResolver
                     val stream = requireNotNull(resolver.openInputStream(uri))
-                    val rows = InputStreamReader(stream, Charsets.UTF_8.newDecoder()).use(::readCheckCsv)
-                    val count = store.mergeCsvChecks(rows, projectId)
+                    val importContext = coroutineContext
+                    val checkActive = { importContext.ensureActive() }
+                    val rows = InputStreamReader(stream, Charsets.UTF_8.newDecoder()).use { readCheckCsv(it, checkActive) }
+                    val count = store.mergeCsvChecks(rows, projectId, checkActive)
                     count to loadSurvey(projectId, activeSession)
                 }
                 applySurvey(selected, imported.second, activeSession, surveyStopped)

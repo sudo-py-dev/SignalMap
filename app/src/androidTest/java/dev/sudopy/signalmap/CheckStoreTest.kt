@@ -56,6 +56,27 @@ class CheckStoreTest {
         }
     }
 
+    @Test fun importRejectsMissingProjectAndRollsBackCancellation() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "checks-import-cancel-${UUID.randomUUID()}.db"
+        try {
+            CheckStore(context, name).use { store ->
+                val rows = listOf(Check(0, 1, Result.GOOD, 123, null), Check(0, 2, Result.WEAK, 456, null))
+                assertThrows(IllegalArgumentException::class.java) { store.mergeCsvChecks(rows, Long.MAX_VALUE) }
+                assertTrue(store.load(Long.MAX_VALUE).isEmpty())
+                var checks = 0
+                assertThrows(java.util.concurrent.CancellationException::class.java) {
+                    store.mergeCsvChecks(rows, DEFAULT_PROJECT_ID) {
+                        if (++checks == 2) throw java.util.concurrent.CancellationException()
+                    }
+                }
+                assertTrue(store.load().isEmpty())
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test
     fun migratesOlderChecksAndKeepsProjectQueriesSeparate() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
