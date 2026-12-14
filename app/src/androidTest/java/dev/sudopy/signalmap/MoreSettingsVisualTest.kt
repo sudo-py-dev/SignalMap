@@ -2,7 +2,6 @@ package dev.sudopy.signalmap
 
 import android.app.LocaleManager
 import android.graphics.Bitmap
-import android.os.LocaleList
 import android.os.SystemClock
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -27,7 +26,6 @@ class MoreSettingsVisualTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val locales = instrumentation.targetContext.getSystemService(LocaleManager::class.java)
         val prior = locales.applicationLocales
-        locales.applicationLocales = LocaleList.forLanguageTags("he")
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 fun label(id: Int): String {
@@ -36,16 +34,24 @@ class MoreSettingsVisualTest {
                     return text
                 }
                 rule.waitUntil(15_000) { rule.onAllNodes(hasTestTag("log-check")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
-                check(label(R.string.settings) == "הגדרות") { "Visual test must use Hebrew app resources" }
-                scenario.onActivity { activity -> check(activity.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL) }
                 val later = label(R.string.location_later)
                 if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText(later).performClick()
+                rule.onNodeWithContentDescription(label(R.string.more)).performClick()
+                rule.onNodeWithText(label(R.string.settings)).performClick()
+                rule.onNodeWithText(label(R.string.app_language)).performClick()
+                rule.onNodeWithText(label(R.string.hebrew)).performClick()
+                rule.waitUntil(15_000) {
+                    rule.onAllNodes(hasText("הגדרות")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+                }
+                check(label(R.string.settings) == "הגדרות") { "Visual test must use Hebrew app resources" }
+                scenario.onActivity { activity -> check(activity.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL) }
+                rule.onNodeWithContentDescription(label(R.string.back)).performClick()
                 rule.onNodeWithContentDescription(label(R.string.more)).performClick()
                 rule.onNodeWithText(label(R.string.settings)).assertIsDisplayed()
                 capture("more-he")
                 rule.onNodeWithText(label(R.string.settings)).performClick()
                 rule.onNode(hasText(label(R.string.dark)) and isSelectable()).performClick().assertIsSelected()
-                rule.onNodeWithText(label(R.string.language_automatic)).assertIsDisplayed()
+                rule.onNodeWithText(label(R.string.hebrew)).assertIsDisplayed()
                 capture("settings-he-dark")
             }
         } finally {
