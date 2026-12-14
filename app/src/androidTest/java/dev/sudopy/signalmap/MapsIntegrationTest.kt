@@ -118,6 +118,8 @@ class MapsIntegrationTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         rule.waitForIdle()
         instrumentation.waitForIdleSync()
+        // Window and IME compositor animations outlive Compose idleness.
+        SystemClock.sleep(550)
         val image = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
         try {
             File(instrumentation.targetContext.cacheDir, "search-$name.png").outputStream().use {
