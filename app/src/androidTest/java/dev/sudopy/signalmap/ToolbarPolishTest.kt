@@ -1,7 +1,5 @@
 package dev.sudopy.signalmap
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +12,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -67,41 +66,38 @@ class ToolbarPolishTest {
     }
 
     @Test
-    fun moreHidesUnavailableActionsAndClosesBeforeOpeningSettings() {
+    fun moreDropdownOpensInRtlAndHidesUnavailableActions() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val events = mutableListOf<String>()
+        var settingsOpens = 0
+        val settings = context.getString(R.string.settings)
         rule.setContent {
-            SignalMapTheme(dark = true) {
-                var showing by remember { mutableStateOf(true) }
-                Column {
-                    if (showing) {
-                        MoreSheet(
-                            locationNeeded = true,
-                            surveyCanEnd = false,
-                            imageAvailable = false,
-                            csvAvailable = false,
-                            onDismiss = {
-                                events += "close"
-                                showing = false
-                            },
-                            onSettings = { events += "settings" },
-                            onLocation = {},
-                            onEndSurvey = {},
-                            onImage = {},
-                            onCsv = {},
-                            onShare = {},
-                        )
-                    } else {
-                        Text("Sheet closed")
-                    }
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                SignalMapTheme(dark = true) {
+                    MoreMenu(
+                        enabled = true,
+                        overContent = true,
+                        locationNeeded = true,
+                        surveyCanEnd = false,
+                        imageAvailable = false,
+                        csvAvailable = false,
+                        onSettings = { settingsOpens++ },
+                        onLocation = {},
+                        onEndSurvey = {},
+                        onImage = {},
+                        onCsv = {},
+                        onShare = {},
+                    )
                 }
             }
         }
+        rule.onNodeWithText(settings).assertDoesNotExist()
+        rule.onNodeWithContentDescription(context.getString(R.string.more)).performClick()
+        rule.onNodeWithText(context.getString(R.string.enable_location)).assertExists()
         rule.onNodeWithText(context.getString(R.string.end_survey)).assertDoesNotExist()
         rule.onNodeWithText(context.getString(R.string.share_png)).assertDoesNotExist()
         rule.onNodeWithText(context.getString(R.string.share_csv)).assertDoesNotExist()
-        rule.onNodeWithText(context.getString(R.string.settings)).performClick()
-        rule.onNodeWithText("Sheet closed").assertExists()
-        rule.runOnIdle { assertEquals(listOf("close", "settings"), events) }
+        rule.onNodeWithText(settings).performClick()
+        rule.onNodeWithText(settings).assertDoesNotExist()
+        rule.runOnIdle { assertEquals(1, settingsOpens) }
     }
 }
