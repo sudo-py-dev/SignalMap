@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
@@ -101,7 +102,16 @@ class OfflineRuntimeQaTest {
             assertFalse(scenario.state.isAtLeast(Lifecycle.State.STARTED))
         }
         ActivityScenario.launch(MainActivity::class.java).use {
-            openPacks(context)
+            val more = context.getString(R.string.more)
+            rule.waitUntil(20_000L) {
+                rule.onAllNodes(hasContentDescription(more)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
+            val later = context.getString(R.string.location_later)
+            if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText(later).performClick()
+            // Once a region is active, the home download shortcut is normally hidden.
+            rule.onNodeWithContentDescription(more).performClick()
+            rule.onNodeWithText(context.getString(R.string.settings)).performClick()
+            rule.onNodeWithText(context.getString(R.string.osm_download_area)).performScrollTo().performClick()
             coastAction().assert(hasText(context.getString(R.string.osm_region_active)))
         }
     }
