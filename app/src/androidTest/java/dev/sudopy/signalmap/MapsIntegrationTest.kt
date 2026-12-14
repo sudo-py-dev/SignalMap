@@ -2,10 +2,12 @@ package dev.sudopy.signalmap
 
 import android.view.ViewGroup
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -32,6 +34,46 @@ import org.maplibre.android.maps.MapView
 import java.util.concurrent.atomic.AtomicReference
 
 class MapsIntegrationTest {
+    @Test
+    fun liveLayerAndDrivingViewPersistAfterClosingAndLaunchingAgain() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val preferences = context.getSharedPreferences("appearance", 0)
+        val priorLayer = preferences.getString("map-layer", null)
+        val hadDriving = preferences.contains("driving-view")
+        val priorDriving = preferences.getBoolean("driving-view", false)
+        preferences.edit().putString("map-layer", MapLayer.STREET.id).putBoolean("driving-view", false).commit()
+        fun label(scenario: ActivityScenario<MainActivity>, id: Int): String {
+            var label = ""
+            scenario.onActivity { label = it.getString(id) }
+            return label
+        }
+        fun dismissLocationIntro(scenario: ActivityScenario<MainActivity>) {
+            val later = label(scenario, R.string.location_later)
+            if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText(later).performClick()
+        }
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                dismissLocationIntro(scenario)
+                rule.onNodeWithContentDescription(label(scenario, MapLayer.STREET.label)).performClick()
+                rule.onNodeWithText(label(scenario, MapLayer.SURVEY.label)).performClick()
+                rule.onNodeWithContentDescription(label(scenario, MapLayer.SURVEY.label)).performClick()
+                rule.onNodeWithText(label(scenario, R.string.map_driving_view)).performClick()
+            }
+            assertEquals(MapLayer.SURVEY.id, preferences.getString("map-layer", null))
+            assertTrue(preferences.getBoolean("driving-view", false))
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                dismissLocationIntro(scenario)
+                rule.onNodeWithContentDescription(label(scenario, MapLayer.SURVEY.label)).performClick()
+                rule.onNodeWithText(label(scenario, MapLayer.SURVEY.label)).assert(isSelected())
+                rule.onNodeWithText(label(scenario, R.string.map_driving_view)).assert(isSelected())
+            }
+        } finally {
+            preferences.edit().putString("map-layer", priorLayer).apply {
+                if (hadDriving) putBoolean("driving-view", priorDriving) else remove("driving-view")
+            }.commit()
+        }
+    }
+
     @Test
     fun historyReturnsToSameCameraWithBackAndToolbar() = verifyMapReturn(pickPoint = true)
 
