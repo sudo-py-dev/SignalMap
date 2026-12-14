@@ -9,6 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -82,17 +84,25 @@ class MapControlsTest {
     }
 
     @Test
-    fun ordinaryTouchTapInvokesRecenterEveryTime() {
-        var taps = 0
+    fun locationButtonTogglesFollowingAndUpdatesItsAccessibleAction() {
+        val following = mutableStateOf(false)
+        lateinit var followLabel: String
+        lateinit var stopLabel: String
         rule.setContent {
+            followLabel = stringResource(R.string.map_recenter)
+            stopLabel = stringResource(R.string.map_stop_following)
             SignalMapTheme(dark = true) {
-                RecenterMapButton(onTap = { taps++ })
+                RecenterMapButton(
+                    following = following.value,
+                    onFollow = { following.value = true },
+                    onUnfollow = { following.value = false },
+                )
             }
         }
-        repeat(2) {
-            rule.onNodeWithTag("follow-me").performTouchInput { click(center) }
-        }
-        rule.runOnIdle { assertEquals(2, taps) }
+        val button = rule.onNodeWithTag("follow-me")
+        button.assertContentDescriptionEquals(followLabel).performTouchInput { click(center) }
+        button.assertContentDescriptionEquals(stopLabel).performTouchInput { click(center) }
+        button.assertContentDescriptionEquals(followLabel)
     }
 
     @Test

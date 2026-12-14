@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.AddLocationAlt
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.LocationSearching
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MyLocation
@@ -268,6 +269,12 @@ class MainActivity : AppCompatActivity() {
         pendingRecenterFix = fix == null
         if (fix == null) locationRetry++
         finishRecenter(fix)
+    }
+
+    private fun stopFollowing() {
+        following = false
+        pendingRecenterFix = false
+        locationNotice = 0
     }
 
     private fun finishRecenter(fix: GpsFix?) {
@@ -877,19 +884,13 @@ class MainActivity : AppCompatActivity() {
                 onSavedPoint = { check ->
                     if (!survey.busy && !survey.changingProject && !imageLoading) removalCandidate = check
                 },
-                onPan = {
-                    following = false
-                    pendingRecenterFix = false
-                    locationNotice = 0
-                },
+                onPan = ::stopFollowing,
                 onPick = { latitude, longitude ->
                     if (!survey.busy && !survey.surveyStopped && survey.ready) {
                         mapPoint(latitude, longitude)?.let {
                             view.signalHaptic()
                             pickedPoint = it
-                            following = false
-                            pendingRecenterFix = false
-                            locationNotice = 0
+                            stopFollowing()
                         }
                     }
                 },
@@ -995,7 +996,11 @@ class MainActivity : AppCompatActivity() {
             }
         }
         Box(Modifier.fillMaxSize().padding(Dimens.spaceL), contentAlignment = Alignment.BottomEnd) {
-            RecenterMapButton(onTap = ::followMe)
+            RecenterMapButton(
+                following = following && mapPermission && systemLocation && (cameraFix != null || pendingRecenterFix),
+                onFollow = ::followMe,
+                onUnfollow = ::stopFollowing,
+            )
         }
     }
 }
@@ -1096,8 +1101,12 @@ private fun DownloadRing(percent: Int) {
 }
 
 @Composable
-internal fun RecenterMapButton(onTap: () -> Unit) {
-    GlassIconButton(onClick = onTap, modifier = Modifier.testTag("follow-me"), overContent = true) {
-        Icon(Icons.Outlined.MyLocation, stringResource(R.string.map_recenter))
+internal fun RecenterMapButton(following: Boolean, onFollow: () -> Unit, onUnfollow: () -> Unit) {
+    GlassIconButton(onClick = if (following) onUnfollow else onFollow, modifier = Modifier.testTag("follow-me"), overContent = true) {
+        Icon(
+            if (following) Icons.Outlined.MyLocation else Icons.Outlined.LocationSearching,
+            stringResource(if (following) R.string.map_stop_following else R.string.map_recenter),
+            tint = if (following) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+        )
     }
 }

@@ -86,10 +86,14 @@ class DrivingMapTest {
                         onRecentered = { confirmed.set(it) },
                     )
                     Box(Modifier.align(Alignment.BottomEnd).padding(20.dp)) {
-                        RecenterMapButton(onTap = {
-                            following.value = true
-                            request.value++
-                        })
+                        RecenterMapButton(
+                            following = following.value,
+                            onFollow = {
+                                following.value = true
+                                request.value++
+                            },
+                            onUnfollow = { following.value = false },
+                        )
                     }
                 }
             }

@@ -97,6 +97,7 @@
     <string name="image_export">Export survey image</string>
     <string name="map_driving_view">Driving view</string>
     <string name="map_recenter">Follow my location</string>
+    <string name="map_stop_following">Stop following my location</string>
     <string name="map_tap_hint">Checks save where you are. Tap the map to pick another spot.</string>
     <string name="map_point_picked">Checking at the spot you picked</string>
     <string name="map_use_my_location">Use my location</string>

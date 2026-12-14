@@ -95,6 +95,7 @@
     <string name="image_export">ייצוא תמונת סבב</string>
     <string name="map_driving_view">תצוגת נהיגה</string>
     <string name="map_recenter">לעקוב אחרי המיקום שלי</string>
+    <string name="map_stop_following">להפסיק לעקוב אחרי המיקום שלי</string>
     <string name="map_tap_hint">בדיקות נשמרות איפה שאתם נמצאים. נגיעה במפה בוחרת נקודה אחרת.</string>
     <string name="map_point_picked">בודקים בנקודה שבחרתם</string>
     <string name="map_use_my_location">המיקום שלי</string>
