@@ -34,7 +34,6 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LocationSearching
 import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.PinDrop
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -421,7 +420,6 @@ class MainActivity : AppCompatActivity() {
     @Composable
     private fun SurveyScreen(mapLayer: MapLayer) {
         val view = LocalView.current
-        var menu by remember { mutableStateOf(false) }
         val busy = survey.busy
         val ready = survey.ready
         val changingProject = survey.changingProject
@@ -507,9 +505,29 @@ class MainActivity : AppCompatActivity() {
                             stringResource(if (showSavedChecks) R.string.return_to_map else R.string.saved_checks),
                         )
                     }
-                    GlassIconButton(onClick = { menu = true }, enabled = !busy && !changingProject, overContent = mapVisible) {
-                        Icon(Icons.Outlined.MoreVert, stringResource(R.string.more))
-                    }
+                    MoreMenu(
+                        enabled = !busy && !changingProject,
+                        overContent = mapVisible,
+                        locationNeeded = !mapPermission || !systemLocation,
+                        surveyCanEnd = ready && survey.session != null,
+                        imageAvailable = survey.pins.isNotEmpty() && !imageLoading,
+                        csvAvailable = rows.isNotEmpty() && pendingCsvProject == null,
+                        onSettings = { settings = true },
+                        onLocation = { showLocationIntro = true },
+                        onEndSurvey = {
+                            status = 0
+                            survey.endSurvey()
+                        },
+                        onImage = ::openImagePreview,
+                        onShare = { shareSurvey(it, mapLayer) },
+                        sharing = sharing,
+                        onCsv = {
+                            if (pendingCsvProject == null) {
+                                pendingCsvProject = survey.project.id
+                                export.launch("SignalMap-checks.csv")
+                            }
+                        },
+                    )
                 })
             },
             bottomBar = {
@@ -646,30 +664,6 @@ class MainActivity : AppCompatActivity() {
             )
         }
         if (showLocationIntro) LocationIntro()
-        if (menu) {
-            MoreSheet(
-                locationNeeded = !mapPermission || !systemLocation,
-                surveyCanEnd = ready && survey.session != null,
-                imageAvailable = survey.pins.isNotEmpty() && !imageLoading,
-                csvAvailable = rows.isNotEmpty() && pendingCsvProject == null,
-                onDismiss = { menu = false },
-                onSettings = { settings = true },
-                onLocation = { showLocationIntro = true },
-                onEndSurvey = {
-                    status = 0
-                    survey.endSurvey()
-                },
-                onImage = ::openImagePreview,
-                onShare = { shareSurvey(it, mapLayer) },
-                sharing = sharing,
-                onCsv = {
-                    if (pendingCsvProject == null) {
-                        pendingCsvProject = survey.project.id
-                        export.launch("SignalMap-checks.csv")
-                    }
-                },
-            )
-        }
         if (projectPickerOpen) ProjectSheet(survey, onDismiss = { projectPickerOpen = false })
         if (options) CheckSheet()
         removalCandidate?.let { check ->
