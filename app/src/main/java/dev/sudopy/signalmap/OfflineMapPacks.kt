@@ -29,7 +29,6 @@ internal fun installOfflineMapPack(
     progress: (Int) -> Unit = {},
 ): File {
     check(directory.isDirectory || directory.mkdirs()) { "Cannot open local map storage" }
-    val target = File(directory, "${pack.id}.pmtiles")
     val pending = File.createTempFile("map-pack-", ".partial", directory)
     try {
         val digest = MessageDigest.getInstance("SHA-256")
@@ -62,13 +61,38 @@ internal fun installOfflineMapPack(
         }
         val actual = digest.digest().joinToString("") { "%02x".format(it) }
         check(actual == pack.sha256) { "Map pack checksum does not match" }
-        checkActive()
-        Files.move(pending.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        val target = publishOfflineMapPack(directory, pending, pack, checkActive)
         progress(100)
         return target
     } finally {
         pending.delete()
     }
+}
+
+internal fun hasValidOfflineMapBytes(file: File, pack: OfflineMapPack, checkActive: () -> Unit): Boolean {
+    if (file.length() != pack.sizeBytes) return false
+    val digest = MessageDigest.getInstance("SHA-256")
+    file.inputStream().use { input ->
+        val header = ByteArray(8)
+        DataInputStream(input).readFully(header)
+        if (!isPmTilesV3(header)) return false
+        digest.update(header)
+        val buffer = ByteArray(128 * 1024)
+        while (true) {
+            checkActive()
+            val count = input.read(buffer)
+            if (count == -1) break
+            digest.update(buffer, 0, count)
+        }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) } == pack.sha256
+}
+
+internal fun publishOfflineMapPack(directory: File, pending: File, pack: OfflineMapPack, checkActive: () -> Unit): File {
+    val target = File(directory, "${pack.id}.pmtiles")
+    checkActive()
+    Files.move(pending.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    return target
 }
 
 private fun isPmTilesV3(header: ByteArray): Boolean = header.copyOfRange(0, 7).contentEquals("PMTiles".encodeToByteArray()) && header[7] == 3.toByte()
