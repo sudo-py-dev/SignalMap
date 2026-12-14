@@ -82,6 +82,15 @@
     <string name="raw_rssi_value">RSSI: %1$d</string>
     <string name="rssi_help">Copy the reading from your radio, e.g. %1$s. Leave blank if unavailable.</string>
     <string name="rssi_error">Use a whole number like %1$s, or clear the field.</string>
+    <string name="radio_more">More measurements</string>
+    <string name="radio_less">Hide extra fields</string>
+    <string name="radio_snr_optional">SNR (dB, optional)</string>
+    <string name="radio_snr_help">Signal-to-noise ratio shown on your radio.</string>
+    <string name="radio_snr_error">Enter a number in dB or leave blank.</string>
+    <string name="radio_frequency_optional">Frequency (MHz, optional)</string>
+    <string name="radio_frequency_error">Enter a positive frequency in MHz or leave blank.</string>
+    <string name="radio_snr_value">SNR %1$s dB</string>
+    <string name="radio_frequency_value">%1$s MHz</string>
     <string name="rssi_value">RSSI: %1$d dBm</string>
     <string name="image_title">SignalMap survey</string>
     <string name="image_manual_points_note">Points placed manually on the map may be less accurate.</string>

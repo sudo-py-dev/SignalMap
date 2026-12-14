@@ -61,6 +61,14 @@ class CheckSheetTest {
         waitForSurvey()
         rule.onNodeWithTag("optional-rssi").assertTextContains("١٧٢")
         rule.onNodeWithTag("GOOD").assertIsEnabled()
+        rule.onNodeWithTag("radio-snr").assertDoesNotExist()
+        rule.onNodeWithTag("more-radio-measurements").performScrollTo().performClick()
+        rule.onNodeWithTag("radio-snr").performScrollTo().performTextInput("−٧٫٢٥")
+        val frequency = rule.onNodeWithTag("radio-frequency").performScrollTo()
+        frequency.performTextReplacement("0")
+        rule.onNodeWithTag("GOOD").assertIsNotEnabled()
+        frequency.performTextReplacement("450,125")
+        rule.onNodeWithTag("GOOD").assertIsEnabled()
     }
 
     @Test fun logCheckShowsLastOutcomeAndBackReturnsToSurvey() {

@@ -80,6 +80,15 @@
     <string name="raw_rssi_value">RSSI: %1$d</string>
     <string name="rssi_help">יש להעתיק את הקריאה ממכשיר הקשר, למשל %1$s. אם אין קריאה, אפשר להשאיר את השדה ריק.</string>
     <string name="rssi_error">יש להזין מספר שלם, למשל %1$s, או לנקות את השדה.</string>
+    <string name="radio_more">מדידות נוספות</string>
+    <string name="radio_less">הסתרת שדות נוספים</string>
+    <string name="radio_snr_optional">SNR (dB, לא חובה)</string>
+    <string name="radio_snr_help">יחס האות לרעש שמוצג במכשיר הקשר.</string>
+    <string name="radio_snr_error">יש להזין ערך ב־dB או להשאיר ריק.</string>
+    <string name="radio_frequency_optional">תדר (MHz, לא חובה)</string>
+    <string name="radio_frequency_error">יש להזין תדר חיובי ב־MHz או להשאיר ריק.</string>
+    <string name="radio_snr_value">יחס אות לרעש %1$s dB</string>
+    <string name="radio_frequency_value">%1$s MHz</string>
     <string name="rssi_value">עוצמת קליטה: %1$d dBm</string>
     <string name="image_title">סבב בדיקות SignalMap</string>
     <string name="image_manual_points_note">הנקודות סומנו ידנית על המפה ועשויות להיות פחות מדויקות.</string>

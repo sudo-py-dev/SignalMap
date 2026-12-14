@@ -232,7 +232,7 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
     /**
      * Saves a check at [picked] when chosen on the map, otherwise uses the direct GPS provider.
      */
-    internal fun log(result: Result, rawRssi: Int?, longRange: Boolean, picked: GpsFix? = null) {
+    internal fun log(result: Result, radio: RadioMeasurements?, picked: GpsFix? = null) {
         if (busy || !ready || changingProject || surveyStopped) return
         busy = true
         val at = System.currentTimeMillis()
@@ -252,7 +252,16 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
             try {
                 val fix = picked ?: if (precise) findUsableLocation(context, tap) else null
                 val saved = withContext(Dispatchers.IO) {
-                    store.save(Check(0, surveyId, result, at, fix, longRange = longRange, rawRssi = rawRssi), projectId)
+                    store.save(
+                        Check(
+                            0, surveyId, result, at, fix,
+                            longRange = radio != null,
+                            rawRssi = radio?.rssi,
+                            snrDb = radio?.snrDb,
+                            frequencyMhz = radio?.frequencyMhz,
+                        ),
+                        projectId,
+                    )
                 }
                 historyRows.add(0, saved)
                 session = surveyId

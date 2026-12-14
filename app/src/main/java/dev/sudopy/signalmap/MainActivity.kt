@@ -364,11 +364,11 @@ class MainActivity : AppCompatActivity() {
         permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
 
-    private fun log(result: Result, rawRssi: Int?, longRange: Boolean) {
+    private fun log(result: Result, radio: RadioMeasurements?) {
         if (survey.busy || !survey.ready || survey.changingProject || survey.surveyStopped) return
         options = false
         status = 0
-        survey.log(result, rawRssi, longRange, picked = pickedPoint)
+        survey.log(result, radio, picked = pickedPoint)
         pickedPoint = null
     }
 
@@ -807,7 +807,7 @@ class MainActivity : AppCompatActivity() {
                         ResultBadge(check.result.style)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
                             Text(stringResource(check.result.label), style = MaterialTheme.typography.titleMedium)
-                            check.signalLabel(LocalContext.current)?.let { Text(it) }
+                            check.measurementLabels(LocalContext.current).forEach { Text(it) }
                             val metadata = MaterialTheme.colorScheme.onSurfaceVariant
                             Text(
                                 DateFormat.getDateTimeInstance().format(Date(check.checkedAtMs)),
@@ -1064,7 +1064,7 @@ internal fun RemoveCheckDialog(check: Check, onDismiss: () -> Unit, onConfirm: (
                 Text(stringResource(check.result.label), style = MaterialTheme.typography.titleMedium)
                 Text(DateFormat.getDateTimeInstance().format(Date(check.checkedAtMs)))
                 check.fix?.let { Text(stringResource(R.string.image_coordinates, it.latitude, it.longitude)) }
-                check.signalLabel(LocalContext.current)?.let { Text(it) }
+                check.measurementLabels(LocalContext.current).forEach { Text(it) }
                 Text(stringResource(R.string.remove_check_warning))
             }
         },

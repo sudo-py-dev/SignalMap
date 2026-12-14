@@ -86,6 +86,15 @@
     <string name="raw_rssi_value">RSSI: %1$d</string>
     <string name="rssi_help">انسخ القراءة من جهاز اللاسلكي، مثل %1$s. اترك الحقل فارغًا إذا لم تظهر قراءة.</string>
     <string name="rssi_error">أدخل عددًا صحيحًا مثل %1$s أو امسح الحقل.</string>
+    <string name="radio_more">قياسات إضافية</string>
+    <string name="radio_less">إخفاء الحقول الإضافية</string>
+    <string name="radio_snr_optional">SNR (dB، اختياري)</string>
+    <string name="radio_snr_help">نسبة الإشارة إلى الضوضاء المعروضة على جهاز اللاسلكي.</string>
+    <string name="radio_snr_error">أدخل قيمة بوحدة dB أو اترك الحقل فارغًا.</string>
+    <string name="radio_frequency_optional">التردد (MHz، اختياري)</string>
+    <string name="radio_frequency_error">أدخل ترددًا موجبًا بوحدة MHz أو اترك الحقل فارغًا.</string>
+    <string name="radio_snr_value">نسبة الإشارة إلى الضوضاء %1$s dB</string>
+    <string name="radio_frequency_value">%1$s MHz</string>
     <string name="rssi_value">قوة الإشارة: %1$d dBm</string>
     <string name="image_title">مسح SignalMap</string>
     <string name="image_manual_points_note">قد تكون النقاط المحددة يدويًا على الخريطة أقل دقة.</string>

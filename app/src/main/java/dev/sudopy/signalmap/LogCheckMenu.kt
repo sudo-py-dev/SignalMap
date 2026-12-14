@@ -3,10 +3,13 @@ package dev.sudopy.signalmap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.SettingsInputAntenna
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Remove
@@ -27,6 +30,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.text.BidiFormatter
@@ -38,12 +42,22 @@ internal fun LogCheckMenu(
     preciseLocation: Boolean,
     onDismiss: () -> Unit,
     onEnableLocation: () -> Unit,
-    onLog: (Result, Int?, Boolean) -> Unit,
+    onLog: (Result, RadioMeasurements?) -> Unit,
 ) {
     var longRange by rememberSaveable { mutableStateOf(false) }
     var rssi by rememberSaveable { mutableStateOf("") }
-    val parsed = parseRssi(rssi)
-    val invalid = longRange && rssi.isNotBlank() && parsed == null
+    var more by rememberSaveable { mutableStateOf(false) }
+    var snr by rememberSaveable { mutableStateOf("") }
+    var frequency by rememberSaveable { mutableStateOf("") }
+    val readings = RadioMeasurements(
+        parseRssi(rssi),
+        parseRadioDecimal(snr),
+        parseRadioDecimal(frequency)?.takeIf { it > 0 },
+    )
+    val invalidRssi = rssi.isNotBlank() && readings.rssi == null
+    val invalidSnr = snr.isNotBlank() && readings.snrDb == null
+    val invalidFrequency = frequency.isNotBlank() && readings.frequencyMhz == null
+    val invalid = longRange && (invalidRssi || invalidSnr || invalidFrequency)
     val colors = MaterialTheme.colorScheme
     val view = LocalView.current
 
@@ -54,7 +68,7 @@ internal fun LogCheckMenu(
                     icon = result.logIcon,
                     modifier = Modifier.testTag(result.name).clickable(enabled = !invalid, role = Role.Button) {
                         view.signalHaptic()
-                        onLog(result, parsed.takeIf { longRange }, longRange)
+                        onLog(result, readings.takeIf { longRange })
                     },
                 ) {
                     Text(
@@ -80,25 +94,55 @@ internal fun LogCheckMenu(
                 GlassSwitchMark(longRange)
             }
             if (longRange) {
-                val example = BidiFormatter.getInstance(LocalLayoutDirection.current == LayoutDirection.Rtl)
-                    .unicodeWrap("−115", TextDirectionHeuristicsCompat.LTR)
+                val bidi = BidiFormatter.getInstance(LocalLayoutDirection.current == LayoutDirection.Rtl)
+                val example = bidi.unicodeWrap("−115", TextDirectionHeuristicsCompat.LTR)
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs),
                     shape = GlassControlShape,
                     color = colors.onSurface.copy(alpha = 0.06f),
                 ) {
-                    GlassField(
-                        value = rssi,
-                        onValueChange = {
-                            // Bound saved state without turning oversized input into a valid reading.
-                            rssi = if (it.length <= 64) it else it.take(64) + "…"
-                        },
-                        label = { Text(stringResource(R.string.rssi_optional)) },
-                        supportingText = { Text(stringResource(if (invalid) R.string.rssi_error else R.string.rssi_help, example)) },
-                        isError = invalid,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceS, vertical = Dimens.spaceXs)
-                            .testTag("optional-rssi"),
-                    )
+                    Column(
+                        Modifier.padding(horizontal = Dimens.spaceS, vertical = Dimens.spaceXs),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+                    ) {
+                        GlassField(
+                            value = rssi,
+                            onValueChange = { rssi = boundedRadioInput(it) },
+                            label = { Text(stringResource(R.string.rssi_optional)) },
+                            supportingText = { Text(stringResource(if (invalidRssi) R.string.rssi_error else R.string.rssi_help, example)) },
+                            isError = invalidRssi,
+                            modifier = Modifier.fillMaxWidth().testTag("optional-rssi"),
+                        )
+                        GlassTextAction(
+                            onClick = { more = !more },
+                            enabled = !invalidSnr && !invalidFrequency,
+                            modifier = Modifier.fillMaxWidth().testTag("more-radio-measurements"),
+                        ) {
+                            Text(stringResource(if (more) R.string.radio_less else R.string.radio_more), Modifier.weight(1f))
+                            Icon(if (more) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
+                        }
+                        if (more) {
+                            GlassField(
+                                value = snr,
+                                onValueChange = { snr = boundedRadioInput(it) },
+                                label = { Text(stringResource(R.string.radio_snr_optional)) },
+                                supportingText = {
+                                    Text(stringResource(if (invalidSnr) R.string.radio_snr_error else R.string.radio_snr_help))
+                                },
+                                isError = invalidSnr,
+                                modifier = Modifier.fillMaxWidth().testTag("radio-snr"),
+                            )
+                            GlassField(
+                                value = frequency,
+                                onValueChange = { frequency = boundedRadioInput(it) },
+                                label = { Text(stringResource(R.string.radio_frequency_optional)) },
+                                supportingText = { if (invalidFrequency) Text(stringResource(R.string.radio_frequency_error)) },
+                                isError = invalidFrequency,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.fillMaxWidth().testTag("radio-frequency"),
+                            )
+                        }
+                    }
                 }
             }
             if (!preciseLocation) {
@@ -115,6 +159,9 @@ internal fun LogCheckMenu(
         }
     }
 }
+
+// Keep an oversized paste invalid instead of silently saving a truncated reading.
+private fun boundedRadioInput(value: String): String = if (value.length <= 64) value else value.take(64) + "…"
 
 @Composable
 private fun LogCheckRow(

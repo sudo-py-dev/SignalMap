@@ -70,14 +70,23 @@ class CheckTest {
         assertTrue(csv.toString().contains("GOOD,32.1,34.7,,map_point,short,"))
     }
 
+    @Test fun radioMeasurementsAcceptSignedLocalizedDecimals() {
+        assertEquals(-7.25, parseRadioDecimal(" −٧٫٢٥ "))
+        assertEquals(450.125, parseRadioDecimal("450,125"))
+        assertNull(parseRadioDecimal("1,234.5"))
+        assertNull(parseRadioDecimal("1e3"))
+        assertNull(parseRadioDecimal("NaN"))
+        assertNull(parseRadioDecimal(""))
+    }
+
     @Test fun exportDoesNotConfuseRadioOutcomeWithGpsOutcome() {
         val csv = StringBuilder()
         writeCsvRows(sequenceOf(Check(7, 1, Result.NO_CONTACT, 0, base, -105, true), Check(8, 1, Result.GOOD, 0, null), Check(9, 1, Result.WEAK, 0, null, longRange = true)), csv)
         assertTrue(csv.toString().contains("NO_CONTACT,32.1,34.7,8.0,fixed,long,-105,"))
         val raw = StringBuilder()
         writeCsvRows(sequenceOf(Check(1, 1, Result.GOOD, 0, null, longRange = true, rawRssi = 172)), raw)
-        assertTrue(raw.lines().first().endsWith("rssi_dbm,rssi_raw"))
-        assertTrue(raw.lines()[1].endsWith("long,,172"))
+        assertTrue(raw.lines().first().endsWith("rssi_dbm,rssi_raw,snr_db,frequency_mhz"))
+        assertTrue(raw.lines()[1].endsWith("long,,172,,"))
         assertTrue(csv.toString().contains("GOOD,,,,no_fix,short,"))
         assertTrue(csv.toString().contains("WEAK,,,,no_fix,long,"))
     }

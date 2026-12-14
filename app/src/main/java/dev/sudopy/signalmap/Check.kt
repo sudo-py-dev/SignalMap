@@ -3,6 +3,7 @@ package dev.sudopy.signalmap
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import java.time.Instant
+import java.text.NumberFormat
 
 enum class Result(val label: Int) {
     GOOD(R.string.good),
@@ -34,11 +35,17 @@ data class Check(
     val rssiDbm: Int? = null,
     val longRange: Boolean = false,
     val rawRssi: Int? = null,
+    val snrDb: Double? = null,
+    val frequencyMhz: Double? = null,
 ) {
     init {
         require(rawRssi == null || (longRange && rssiDbm == null))
+        require(snrDb == null || (longRange && snrDb.isFinite()))
+        require(frequencyMhz == null || (longRange && frequencyMhz.isFinite() && frequencyMhz > 0))
     }
 }
+
+internal data class RadioMeasurements(val rssi: Int?, val snrDb: Double?, val frequencyMhz: Double?)
 
 internal fun usableFix(fix: GpsFix, tapMs: Long, nowMs: Long): Boolean = fix.latitude in -90.0..90.0 && fix.longitude in -180.0..180.0 &&
     fix.accuracyM > 0f && fix.accuracyM <= 30f &&
@@ -47,7 +54,7 @@ internal fun usableFix(fix: GpsFix, tapMs: Long, nowMs: Long): Boolean = fix.lat
 internal suspend fun Flow<GpsFix>.firstUsableFix(tap: Long, now: () -> Long): GpsFix? = firstOrNull { usableFix(it, tap, now()) }
 
 internal fun writeCsvRows(checks: Sequence<Check>, out: Appendable) {
-    out.appendLine("survey_id,checked_at_utc,result,latitude,longitude,accuracy_m,gps_status,range_mode,rssi_dbm,rssi_raw")
+    out.appendLine("survey_id,checked_at_utc,result,latitude,longitude,accuracy_m,gps_status,range_mode,rssi_dbm,rssi_raw,snr_db,frequency_mhz")
     checks.forEach { check ->
         val fix = check.fix
         out.appendLine(
@@ -60,6 +67,7 @@ internal fun writeCsvRows(checks: Sequence<Check>, out: Appendable) {
                     else -> "fixed"
                 },
                 if (check.longRange) "long" else "short", check.rssiDbm, check.rawRssi,
+                check.snrDb, check.frequencyMhz,
             )
                 .joinToString(",") { it?.toString().orEmpty() },
         )
@@ -69,7 +77,34 @@ internal fun writeCsvRows(checks: Sequence<Check>, out: Appendable) {
 internal fun Check.signalLabel(context: android.content.Context): String? = rawRssi?.let { context.getString(R.string.raw_rssi_value, it) }
     ?: rssiDbm?.let { context.getString(R.string.rssi_value, it) }
 
+internal fun Check.measurementLabels(context: android.content.Context): List<String> {
+    val numbers = NumberFormat.getNumberInstance(context.resources.configuration.locales[0]).apply {
+        isGroupingUsed = false
+        maximumFractionDigits = 15
+    }
+    return listOfNotNull(
+        signalLabel(context),
+        snrDb?.let { context.getString(R.string.radio_snr_value, numbers.format(it)) },
+        frequencyMhz?.let { context.getString(R.string.radio_frequency_value, numbers.format(it)) },
+    )
+}
+
 internal fun parseRssi(raw: String): Int? {
     val value = raw.trim().replace('−', '-')
     return value.toIntOrNull()
+}
+
+private val radioDecimal = Regex("[+-]?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)")
+
+internal fun parseRadioDecimal(raw: String): Double? {
+    val value = buildString {
+        raw.trim().forEach { char ->
+            append(when (char) {
+                '−' -> '-'
+                ',', '٫' -> '.'
+                else -> char.digitToIntOrNull()?.digitToChar() ?: char
+            })
+        }
+    }
+    return value.takeIf(radioDecimal::matches)?.toDoubleOrNull()?.takeIf(Double::isFinite)
 }

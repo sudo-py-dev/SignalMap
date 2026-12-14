@@ -6,7 +6,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-internal class CheckStore(context: Context, name: String = "checks.db") : SQLiteOpenHelper(context, name, null, 5) {
+internal class CheckStore(context: Context, name: String = "checks.db") : SQLiteOpenHelper(context, name, null, 6) {
     companion object {
         private var instance: CheckStore? = null
 
@@ -18,6 +18,7 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
         db.execSQL("CREATE TABLE checks (id INTEGER PRIMARY KEY, survey INTEGER NOT NULL, result TEXT NOT NULL, at_ms INTEGER NOT NULL, lat REAL, lon REAL, accuracy REAL, rssi_dbm INTEGER, long_range INTEGER NOT NULL DEFAULT 0, project_id INTEGER NOT NULL DEFAULT $DEFAULT_PROJECT_ID, map_point INTEGER NOT NULL DEFAULT 0)")
         createProjects(db)
         addRawRssi(db)
+        addRadioMeasurements(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -33,10 +34,16 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
             db.execSQL("ALTER TABLE checks ADD COLUMN map_point INTEGER NOT NULL DEFAULT 0")
         }
         if (oldVersion < 5) addRawRssi(db)
+        if (oldVersion < 6) addRadioMeasurements(db)
     }
 
     private fun addRawRssi(db: SQLiteDatabase) {
         db.execSQL("ALTER TABLE checks ADD COLUMN rssi_raw INTEGER")
+    }
+
+    private fun addRadioMeasurements(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE checks ADD COLUMN snr_db REAL")
+        db.execSQL("ALTER TABLE checks ADD COLUMN frequency_mhz REAL")
     }
 
     private fun createProjects(db: SQLiteDatabase) {
@@ -65,6 +72,8 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
             put("at_ms", check.checkedAtMs)
             put("rssi_dbm", check.rssiDbm)
             put("rssi_raw", check.rawRssi)
+            put("snr_db", check.snrDb)
+            put("frequency_mhz", check.frequencyMhz)
             put("long_range", if (check.longRange) 1 else 0)
             check.fix?.let {
                 put("lat", it.latitude)
@@ -109,7 +118,7 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
     }
 
     private fun select(clause: String, args: Array<String>? = null): Cursor = readableDatabase.rawQuery(
-        "SELECT id, survey, result, at_ms, lat, lon, accuracy, rssi_dbm, long_range, map_point, rssi_raw FROM checks $clause",
+        "SELECT id, survey, result, at_ms, lat, lon, accuracy, rssi_dbm, long_range, map_point, rssi_raw, snr_db, frequency_mhz FROM checks $clause",
         args,
     )
 
@@ -128,5 +137,7 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
         if (isNull(7)) null else getInt(7),
         getInt(8) != 0,
         if (isNull(10)) null else getInt(10),
+        if (isNull(11)) null else getDouble(11),
+        if (isNull(12)) null else getDouble(12),
     )
 }
