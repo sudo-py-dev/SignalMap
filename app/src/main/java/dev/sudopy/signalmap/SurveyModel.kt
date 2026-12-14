@@ -64,7 +64,7 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
         private set
     internal var status by mutableStateOf<Notice?>(null)
         private set
-    internal var savedCheckId by mutableStateOf<Long?>(null)
+    internal var savedCheck by mutableStateOf<Check?>(null)
         private set
     internal var hasOlder by mutableStateOf(false)
         private set
@@ -99,7 +99,7 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
     // Keep the viewport across history navigation and recreation, never the MapView itself.
     internal val viewports = mutableMapOf<Pair<Long, String?>, org.maplibre.android.camera.CameraPosition>()
 
-    internal data class Notice(val message: Int, val result: Result? = null)
+    internal data class Notice(val message: Int)
 
     internal fun start(restoredSession: Long?, restoredProjectId: Long) {
         if (started) return
@@ -232,8 +232,9 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
     /**
      * Saves a check at [picked] when chosen on the map, otherwise uses the direct GPS provider.
      */
-    internal fun log(result: Result, radio: RadioMeasurements?, picked: GpsFix? = null) {
+    internal fun log(drafts: List<CheckDraft>, picked: GpsFix? = null) {
         if (busy || !ready || changingProject || surveyStopped) return
+        require(drafts.size in 1..2)
         busy = true
         val at = System.currentTimeMillis()
         val surveyId = session ?: at
@@ -252,28 +253,29 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
             try {
                 val fix = picked ?: if (precise) findUsableLocation(context, tap) else null
                 val saved = withContext(Dispatchers.IO) {
-                    store.save(
+                    val checks = drafts.map { (result, radio) ->
                         Check(
                             0, surveyId, result, at, fix,
                             longRange = radio != null,
                             rawRssi = radio?.rssi,
                             snrDb = radio?.snrDb,
                             frequencyMhz = radio?.frequencyMhz,
-                        ),
-                        projectId,
-                    )
+                            station = radio?.station,
+                        )
+                    }
+                    store.saveTogether(checks, projectId).asReversed()
                 }
-                historyRows.add(0, saved)
+                historyRows.addAll(0, saved)
                 session = surveyId
-                sessionCount++
+                sessionCount += saved.size
                 if (fix == null) {
-                    unpinned++
+                    unpinned += saved.size
                 } else {
-                    hasOlderPins = hasOlderPins || pins.size == MAP_LIMIT
-                    pins = (listOf(saved) + pins).take(MAP_LIMIT)
+                    hasOlderPins = hasOlderPins || pins.size + saved.size > MAP_LIMIT
+                    pins = (saved + pins).take(MAP_LIMIT)
                 }
-                savedCheckId = saved.id
-                status = Notice(if (fix != null) R.string.pinned else R.string.no_fix_saved, result)
+                status = Notice(if (fix != null) R.string.radio_point_saved else R.string.radio_check_saved_without_pin)
+                savedCheck = saved.first()
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 status = Notice(R.string.save_error)
@@ -317,7 +319,7 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
     }
 
     internal fun consumeSavedCheck() {
-        savedCheckId = null
+        savedCheck = null
     }
 
     internal fun clearStatus() {

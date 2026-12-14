@@ -82,6 +82,17 @@
         <item quantity="other">%1$d اختبار بلا علامات موقع</item>
     </plurals>
     <string name="long_range">لاسلكي بعيد المدى</string>
+    <string name="radio_low">تردد منخفض</string>
+    <string name="radio_both">كلا الاختبارين</string>
+    <string name="radio_details">تفاصيل اللاسلكي بعيد المدى</string>
+    <string name="radio_low_result">نتيجة اختبار التردد المنخفض</string>
+    <string name="radio_long_result">نتيجة اختبار اللاسلكي بعيد المدى</string>
+    <string name="radio_choose_result">اختر النتيجة</string>
+    <string name="radio_station_optional">اسم المحطة (اختياري)</string>
+    <string name="radio_station_error">استخدم حتى %1$d حرفًا في سطر واحد.</string>
+    <string name="radio_station_value">المحطة: %1$s</string>
+    <string name="radio_point_saved">أُضيفت النقطة إلى الخريطة</string>
+    <string name="radio_check_saved_without_pin">تم الحفظ بلا نقطة على الخريطة</string>
     <string name="rssi_optional">RSSI (اختياري)</string>
     <string name="raw_rssi_value">RSSI: %1$d</string>
     <string name="rssi_help">انسخ القراءة من جهاز اللاسلكي، مثل %1$s. اترك الحقل فارغًا إذا لم تظهر قراءة.</string>

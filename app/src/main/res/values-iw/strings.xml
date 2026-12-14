@@ -76,6 +76,17 @@
         <item quantity="other">%1$d בדיקות בלי סיכת GPS</item>
     </plurals>
     <string name="long_range">מכשיר קשר לטווח ארוך</string>
+    <string name="radio_low">תדר נמוך</string>
+    <string name="radio_both">שתי הבדיקות</string>
+    <string name="radio_details">פרטי מכשיר קשר לטווח ארוך</string>
+    <string name="radio_low_result">תוצאת בדיקה בתדר נמוך</string>
+    <string name="radio_long_result">תוצאת בדיקה לטווח ארוך</string>
+    <string name="radio_choose_result">בחירת תוצאה</string>
+    <string name="radio_station_optional">שם התחנה (לא חובה)</string>
+    <string name="radio_station_error">אפשר להזין עד %1$d תווים בשורה אחת.</string>
+    <string name="radio_station_value">תחנה: %1$s</string>
+    <string name="radio_point_saved">הנקודה נוספה למפה</string>
+    <string name="radio_check_saved_without_pin">נשמר ללא נקודה במפה</string>
     <string name="rssi_optional">RSSI (לא חובה)</string>
     <string name="raw_rssi_value">RSSI: %1$d</string>
     <string name="rssi_help">יש להעתיק את הקריאה ממכשיר הקשר, למשל %1$s. אם אין קריאה, אפשר להשאיר את השדה ריק.</string>

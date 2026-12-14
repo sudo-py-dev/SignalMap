@@ -85,9 +85,21 @@ class CheckTest {
         assertTrue(csv.toString().contains("NO_CONTACT,32.1,34.7,8.0,fixed,long,-105,"))
         val raw = StringBuilder()
         writeCsvRows(sequenceOf(Check(1, 1, Result.GOOD, 0, null, longRange = true, rawRssi = 172)), raw)
-        assertTrue(raw.lines().first().endsWith("rssi_dbm,rssi_raw,snr_db,frequency_mhz"))
-        assertTrue(raw.lines()[1].endsWith("long,,172,,"))
+        assertTrue(raw.lines().first().endsWith("rssi_dbm,rssi_raw,snr_db,frequency_mhz,station_name"))
+        assertTrue(raw.lines()[1].endsWith("long,,172,,,"))
         assertTrue(csv.toString().contains("GOOD,,,,no_fix,short,"))
         assertTrue(csv.toString().contains("WEAK,,,,no_fix,long,"))
+    }
+
+    @Test fun stationNamesAreBoundedAndExportedAsText() {
+        assertEquals("Golan", radioStationName(" Golan "))
+        assertNull(radioStationName("Golan\nNorth"))
+        assertNull(radioStationName("a".repeat(RADIO_STATION_LIMIT + 1)))
+        val radio = Check(1, 1, Result.GOOD, 0, null, longRange = true, rawRssi = 50)
+        val csv = StringBuilder().also {
+            writeCsvRows(sequenceOf(radio.copy(station = "Golan, \"North\""), radio.copy(station = "=Golan")), it)
+        }.lines()
+        assertTrue(csv[1].endsWith("\"Golan, \"\"North\"\"\""))
+        assertTrue(csv[2].endsWith("\"'=Golan\""))
     }
 }

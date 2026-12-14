@@ -32,10 +32,11 @@ class CheckStoreTest {
                 assertEquals(context.getString(R.string.rssi_value, -105), legacy.signalLabel(context))
                 assertNull(legacy.snrDb)
                 assertNull(legacy.frequencyMhz)
+                assertNull(legacy.station)
                 val saved = store.save(
                     Check(
                         0, 100, Result.GOOD, 456, GpsFix(0.001, 0.002, 9f, 0),
-                        longRange = true, rawRssi = 172, snrDb = -7.25, frequencyMhz = 450.125,
+                        longRange = true, rawRssi = 172, snrDb = -7.25, frequencyMhz = 450.125, station = "Golan",
                     ),
                     site.id,
                 )
@@ -50,7 +51,7 @@ class CheckStoreTest {
                 assertEquals(listOf(saved), store.load(site.id))
                 val csv = StringBuilder().also { store.writeCsv(it, site.id) }.toString()
                 assertTrue("GOOD" in csv)
-                assertTrue("long,,172,-7.25,450.125" in csv)
+                assertTrue("long,,172,-7.25,450.125,\"Golan\"" in csv)
                 assertFalse("WEAK" in csv)
             }
         } finally {

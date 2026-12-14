@@ -182,16 +182,23 @@ class MainActivity : AppCompatActivity() {
             }
         }
         setContent {
+            val saveNotice = remember { SnackbarHostState() }
+            val noticeScope = rememberCoroutineScope()
             LaunchedEffect(survey.imageSaved) {
                 if (survey.imageSaved) {
                     survey.imageSaved = false
                     showStatus(R.string.image_saved)
                 }
             }
-            LaunchedEffect(survey.savedCheckId) {
-                if (survey.savedCheckId != null) {
+            LaunchedEffect(survey.savedCheck?.id) {
+                survey.savedCheck?.let { check ->
                     acknowledgeSavedCheck()
+                    val message = if (check.fix != null) R.string.radio_point_saved else R.string.radio_check_saved_without_pin
                     survey.consumeSavedCheck()
+                    noticeScope.launch {
+                        saveNotice.currentSnackbarData?.dismiss()
+                        saveNotice.showSnackbar(getString(message))
+                    }
                 }
             }
             val dark = when (theme) {
@@ -230,7 +237,7 @@ class MainActivity : AppCompatActivity() {
                         onLanguage = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it.tag)) },
                     )
                 } else {
-                    SurveyScreen(defaultLayer)
+                    SurveyScreen(defaultLayer, saveNotice)
                 }
             }
         }
@@ -364,11 +371,11 @@ class MainActivity : AppCompatActivity() {
         permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
 
-    private fun log(result: Result, radio: RadioMeasurements?) {
+    private fun log(drafts: List<CheckDraft>) {
         if (survey.busy || !survey.ready || survey.changingProject || survey.surveyStopped) return
         options = false
         status = 0
-        survey.log(result, radio, picked = pickedPoint)
+        survey.log(drafts, picked = pickedPoint)
         pickedPoint = null
     }
 
@@ -425,7 +432,7 @@ class MainActivity : AppCompatActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun SurveyScreen(mapLayer: MapLayer) {
+    private fun SurveyScreen(mapLayer: MapLayer, saveNotice: SnackbarHostState) {
         val view = LocalView.current
         val busy = survey.busy
         val ready = survey.ready
@@ -490,6 +497,7 @@ class MainActivity : AppCompatActivity() {
         }
         Scaffold(
             containerColor = Color.Transparent,
+            snackbarHost = { SnackbarHost(saveNotice) },
             topBar = {
                 GlassToolbar(title = {
                     ProjectPickerButton(
@@ -611,25 +619,12 @@ class MainActivity : AppCompatActivity() {
                                 )
                             }
                             if (ready && !busy && !changingProject && !stopped) {
-                                Box {
-                                    GlassIconButton(
-                                        onClick = { options = true },
-                                        overContent = mapVisible,
-                                        modifier = Modifier.testTag("log-check"),
-                                    ) {
-                                        Icon(Icons.Outlined.Add, stringResource(R.string.log_check))
-                                    }
-                                    if (options) {
-                                        LogCheckMenu(
-                                            preciseLocation = hasPrecise(),
-                                            onDismiss = { options = false },
-                                            onEnableLocation = {
-                                                options = false
-                                                showLocationIntro = true
-                                            },
-                                            onLog = ::log,
-                                        )
-                                    }
+                                GlassIconButton(
+                                    onClick = { options = true },
+                                    overContent = mapVisible,
+                                    modifier = Modifier.testTag("log-check"),
+                                ) {
+                                    Icon(Icons.Outlined.Add, stringResource(R.string.log_check))
                                 }
                             } else {
                                 GlassIconButton(
@@ -668,6 +663,9 @@ class MainActivity : AppCompatActivity() {
                     PointList(rows, missingMap = mapArchive == null)
                 }
             }
+        }
+        if (options && ready && !busy && !changingProject && !stopped) {
+            LogCheckDialog(onDismiss = { options = false }, onLog = ::log)
         }
         if (packSheet) {
             MapPacksSheet(

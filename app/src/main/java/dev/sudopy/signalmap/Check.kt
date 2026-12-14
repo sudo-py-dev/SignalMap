@@ -37,15 +37,24 @@ data class Check(
     val rawRssi: Int? = null,
     val snrDb: Double? = null,
     val frequencyMhz: Double? = null,
+    val station: String? = null,
 ) {
     init {
         require(rawRssi == null || (longRange && rssiDbm == null))
         require(snrDb == null || (longRange && snrDb.isFinite()))
         require(frequencyMhz == null || (longRange && frequencyMhz.isFinite() && frequencyMhz > 0))
+        require(station == null || (longRange && station == radioStationName(station)))
     }
 }
 
-internal data class RadioMeasurements(val rssi: Int?, val snrDb: Double?, val frequencyMhz: Double?)
+internal data class RadioMeasurements(val rssi: Int?, val snrDb: Double?, val frequencyMhz: Double?, val station: String?)
+internal data class CheckDraft(val result: Result, val radio: RadioMeasurements? = null)
+
+internal const val RADIO_STATION_LIMIT = 60
+
+internal fun radioStationName(raw: String): String? = raw.trim().takeIf { name ->
+    name.isNotEmpty() && name.length <= RADIO_STATION_LIMIT && name.none(Char::isISOControl)
+}
 
 internal fun usableFix(fix: GpsFix, tapMs: Long, nowMs: Long): Boolean = fix.latitude in -90.0..90.0 && fix.longitude in -180.0..180.0 &&
     fix.accuracyM > 0f && fix.accuracyM <= 30f &&
@@ -54,7 +63,7 @@ internal fun usableFix(fix: GpsFix, tapMs: Long, nowMs: Long): Boolean = fix.lat
 internal suspend fun Flow<GpsFix>.firstUsableFix(tap: Long, now: () -> Long): GpsFix? = firstOrNull { usableFix(it, tap, now()) }
 
 internal fun writeCsvRows(checks: Sequence<Check>, out: Appendable) {
-    out.appendLine("survey_id,checked_at_utc,result,latitude,longitude,accuracy_m,gps_status,range_mode,rssi_dbm,rssi_raw,snr_db,frequency_mhz")
+    out.appendLine("survey_id,checked_at_utc,result,latitude,longitude,accuracy_m,gps_status,range_mode,rssi_dbm,rssi_raw,snr_db,frequency_mhz,station_name")
     checks.forEach { check ->
         val fix = check.fix
         out.appendLine(
@@ -67,11 +76,17 @@ internal fun writeCsvRows(checks: Sequence<Check>, out: Appendable) {
                     else -> "fixed"
                 },
                 if (check.longRange) "long" else "short", check.rssiDbm, check.rawRssi,
-                check.snrDb, check.frequencyMhz,
+                check.snrDb, check.frequencyMhz, check.station?.let(::csvStation),
             )
                 .joinToString(",") { it?.toString().orEmpty() },
         )
     }
+}
+
+private fun csvStation(station: String): String {
+    val prefix = station.firstOrNull { !it.isWhitespace() && it.category != CharCategory.FORMAT }
+    val text = if (prefix != null && prefix in "=+-@＝＋－＠") "'$station" else station
+    return "\"${text.replace("\"", "\"\"")}\""
 }
 
 internal fun Check.signalLabel(context: android.content.Context): String? = rawRssi?.let { context.getString(R.string.raw_rssi_value, it) }
@@ -83,6 +98,7 @@ internal fun Check.measurementLabels(context: android.content.Context): List<Str
         maximumFractionDigits = 15
     }
     return listOfNotNull(
+        station?.let { context.getString(R.string.radio_station_value, it) },
         signalLabel(context),
         snrDb?.let { context.getString(R.string.radio_snr_value, numbers.format(it)) },
         frequencyMhz?.let { context.getString(R.string.radio_frequency_value, numbers.format(it)) },
