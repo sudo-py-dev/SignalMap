@@ -5,13 +5,21 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.io.File
+import java.text.NumberFormat
+import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
 @Composable
 internal fun MapPacksSheet(
@@ -36,33 +44,53 @@ internal fun MapPacksSheet(
                 val isDownloading = region.id == downloadingId
                 GlassRowCard(selected = isActive) {
                     Column(Modifier.fillMaxWidth().padding(12.dp).testTag("region-${region.id}")) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Column(Modifier.weight(1f)) {
                                 Text(stringResource(region.label), style = MaterialTheme.typography.titleMedium)
                                 val mib = java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }
                                     .format(region.download.pack.sizeBytes.toDouble() / (1024 * 1024))
-                                val ready = if (installed != null) stringResource(R.string.osm_pack_ready) else "$mib MiB"
+                                val ready = when {
+                                    isDownloading && progress > 0 -> {
+                                        val locale = LocalConfiguration.current.locales[0]
+                                        val percent = remember(locale) { NumberFormat.getPercentInstance(locale) }.format(progress / 100.0)
+                                        stringResource(R.string.osm_region_download_percent, percent)
+                                    }
+
+                                    isDownloading -> stringResource(R.string.osm_region_downloading)
+
+                                    installed != null -> stringResource(R.string.osm_pack_ready)
+
+                                    else -> "$mib MiB"
+                                }
                                 Text(ready, style = MaterialTheme.typography.bodySmall)
                             }
-                            GlassAction(
-                                enabled = downloadingId == null && !isActive,
-                                onClick = { if (installed == null) onDownload(region) else onSelect(installed) },
-                                modifier = Modifier.heightIn(min = 48.dp).testTag("region-action-${region.id}"),
-                            ) {
-                                Text(
-                                    stringResource(
-                                        when {
-                                            isDownloading -> R.string.osm_region_downloading
-                                            isActive -> R.string.osm_region_active
-                                            installed != null -> R.string.osm_region_use
-                                            failedId == region.id -> R.string.osm_region_retry
-                                            else -> R.string.osm_region_download
-                                        },
-                                    ),
-                                )
+                            if (isDownloading) {
+                                Box(Modifier.size(Dimens.touchTarget), contentAlignment = Alignment.Center) {
+                                    DownloadRing(progress, Modifier.testTag("region-progress-${region.id}"))
+                                }
+                            } else {
+                                GlassAction(
+                                    enabled = downloadingId == null && !isActive,
+                                    onClick = { if (installed == null) onDownload(region) else onSelect(installed) },
+                                    modifier = Modifier.heightIn(min = 48.dp).testTag("region-action-${region.id}"),
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            when {
+                                                isActive -> R.string.osm_region_active
+                                                installed != null -> R.string.osm_region_use
+                                                failedId == region.id -> R.string.osm_region_retry
+                                                else -> R.string.osm_region_download
+                                            },
+                                        ),
+                                    )
+                                }
                             }
                         }
-                        if (isDownloading) DownloadProgress(progress)
                         if (failedId == region.id) Text(stringResource(R.string.osm_pack_failed), color = MaterialTheme.colorScheme.error)
                     }
                 }
@@ -72,18 +100,22 @@ internal fun MapPacksSheet(
 }
 
 @Composable
-internal fun DownloadProgress(percent: Int) {
-    val fraction = animateFloatAsState(percent / 100f, tween(220), label = "Map download")
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-    ) {
+internal fun DownloadRing(percent: Int, modifier: Modifier = Modifier) {
+    val fraction = animateFloatAsState(percent / 100f, tween(220), label = "Area download")
+    val color = MaterialTheme.colorScheme.tertiary
+    Box(modifier.size(Dimens.spaceXxl), contentAlignment = Alignment.Center) {
         if (percent == 0) {
-            LinearProgressIndicator(Modifier.weight(1f))
+            CircularProgressIndicator(Modifier.fillMaxSize(), color = color, strokeWidth = Dimens.progressStroke, strokeCap = StrokeCap.Round)
         } else {
-            LinearProgressIndicator(progress = { fraction.value }, modifier = Modifier.weight(1f))
-            Text(java.text.NumberFormat.getPercentInstance().format(percent / 100.0), style = MaterialTheme.typography.labelMedium)
+            CircularProgressIndicator(
+                progress = { fraction.value },
+                modifier = Modifier.fillMaxSize(),
+                color = color,
+                trackColor = color.copy(alpha = 0.18f),
+                strokeWidth = Dimens.progressStroke,
+                strokeCap = StrokeCap.Round,
+            )
         }
+        Icon(Icons.Outlined.ArrowDownward, null, Modifier.size(Dimens.inlineProgress), tint = color)
     }
 }

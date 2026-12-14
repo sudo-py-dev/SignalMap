@@ -144,6 +144,7 @@
     <string name="osm_region_download">Download</string>
     <string name="osm_region_use">Use offline</string>
     <string name="osm_region_downloading">Downloading…</string>
+    <string name="osm_region_download_percent">Downloading · %1$s</string>
     <string name="osm_region_active">In use</string>
     <string name="osm_location_outside_region">Outside this offline region. Showing your location on the world map.</string>
     <string name="osm_location_still_waiting">Still waiting for a GPS fix. Try an open area.</string>

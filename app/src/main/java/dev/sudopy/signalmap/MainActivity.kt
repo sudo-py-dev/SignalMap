@@ -14,8 +14,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -29,7 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.AddLocationAlt
-import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LocationSearching
@@ -52,7 +49,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.location.LocationManagerCompat
@@ -1177,26 +1173,6 @@ internal fun OfflineMapsBar(
                 Icon(Icons.Default.KeyboardArrowDown, contentDescription = null)
             }
         }
-    }
-}
-
-@Composable
-private fun DownloadRing(percent: Int) {
-    val fraction = animateFloatAsState(percent / 100f, tween(220), label = "Area download")
-    val color = MaterialTheme.colorScheme.tertiary
-    Box(Modifier.size(Dimens.spaceXxl).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-        if (percent == 0) {
-            CircularProgressIndicator(Modifier.fillMaxSize(), color = color, strokeWidth = Dimens.progressStroke)
-        } else {
-            CircularProgressIndicator(
-                progress = { fraction.value },
-                modifier = Modifier.fillMaxSize(),
-                color = color,
-                trackColor = color.copy(alpha = 0.18f),
-                strokeWidth = Dimens.progressStroke,
-            )
-        }
-        Icon(Icons.Outlined.ArrowDownward, null, Modifier.size(Dimens.inlineProgress), tint = color)
     }
 }
 

@@ -148,6 +148,7 @@
     <string name="osm_region_download">تنزيل</string>
     <string name="osm_region_use">استخدام دون اتصال</string>
     <string name="osm_region_downloading">جارٍ التنزيل…</string>
+    <string name="osm_region_download_percent">جارٍ التنزيل · %1$s</string>
     <string name="osm_region_active">قيد الاستخدام</string>
     <string name="osm_location_outside_region">موقعك خارج المنطقة غير المتصلة. نعرض موقعك على خريطة العالم.</string>
     <string name="osm_location_still_waiting">لا يزال التطبيق ينتظر إشارة تحديد الموقع. جرّب مكانًا مفتوحًا.</string>
