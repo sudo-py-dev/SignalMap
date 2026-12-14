@@ -142,6 +142,7 @@
     <string name="osm_region_download">הורדה</string>
     <string name="osm_region_use">מעבר למפה</string>
     <string name="osm_region_downloading">מתבצעת הורדה…</string>
+    <string name="osm_region_download_percent">מתבצעת הורדה · %1$s</string>
     <string name="osm_region_active">מפה פעילה</string>
     <string name="osm_location_outside_region">המיקום שלך מחוץ לגבולות המפה שהורדת, ולכן הוא מוצג במפת העולם.</string>
     <string name="osm_location_still_waiting">עדיין ממתינים לאיכון GPS. כדאי לנסות במקום פתוח.</string>

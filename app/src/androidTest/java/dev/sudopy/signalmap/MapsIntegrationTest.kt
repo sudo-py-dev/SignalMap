@@ -160,6 +160,7 @@ class MapsIntegrationTest {
                 assertFalse(MapDownloadService.enqueue(it, region))
                 assertFalse(MapDownloadService.enqueue(it, PublishedMapRegions.first()))
             }
+            rule.onNodeWithTag("region-progress-israel-coast").assertExists()
             scenario.moveToState(Lifecycle.State.CREATED)
             assertEquals(region.id, MapDownloadService.status.value.downloadingId)
             val timeout = SystemClock.elapsedRealtime() + 90000
