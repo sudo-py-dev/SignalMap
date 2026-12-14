@@ -87,6 +87,7 @@
     <string name="rssi_value">قوة الإشارة: %1$d dBm</string>
     <string name="image_title">مسح SignalMap</string>
     <string name="image_disclaimer">النقاط المسجلة فقط. الخلفية للمرجع وليست تقديرًا للتغطية.</string>
+    <string name="image_manual_points_note">قد تكون النقاط المحددة يدويًا على الخريطة أقل دقة.</string>
     <string name="image_coordinates">%1$.5f، %2$.5f</string>
     <string name="image_counts">%1$d نقطة مرسومة • %2$d اختبار بلا موقع</string>
     <string name="image_preview">معاينة صورة المسح</string>

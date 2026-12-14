@@ -196,7 +196,9 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     }
     paint.color = Color.rgb(222, 228, 235)
     canvas.drawRect(40f, 1100f, 1040f, 1102f, paint)
-    text(context.getString(R.string.image_disclaimer), start, 1142f, 23f, soft)
+    if (plotted.any { it.check.fix?.pickedOnMap == true }) {
+        text(context.getString(R.string.image_manual_points_note), start, 1142f, 23f, soft)
+    }
     if (basemap != null) {
         // Leave the whole map unobstructed and print the license URL on the export itself.
         text(OSM_PNG_CREDIT, start, 1176f, 20f, soft)
