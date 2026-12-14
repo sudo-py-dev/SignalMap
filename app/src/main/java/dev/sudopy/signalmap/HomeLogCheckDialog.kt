@@ -1,5 +1,6 @@
 package dev.sudopy.signalmap
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -31,6 +32,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.text.BidiFormatter
 import androidx.core.text.TextDirectionHeuristicsCompat
 import dev.sudopy.signalmap.SignalMapDimensions as Dimens
@@ -69,100 +72,117 @@ internal fun HomeLogCheckDialog(
     val view = LocalView.current
 
     val back = { if (showingDetails) showingDetails = false else onDismiss() }
-    GlassDialog(
-        onDismiss = back,
-        title = { Text(stringResource(if (showingDetails) R.string.radio_details else R.string.log_check)) },
-        text = {
-            key(showingDetails) {
-                Column(
-                    Modifier.fillMaxWidth().testTag("home-log-check-dialog").verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
-                ) {
-                    if (showingDetails) {
-                        val example = BidiFormatter.getInstance(LocalLayoutDirection.current == LayoutDirection.Rtl)
-                            .unicodeWrap("−115", TextDirectionHeuristicsCompat.LTR)
-                        GlassField(
-                            value = draft.station,
-                            onValueChange = { draft = draft.copy(station = it.take(RADIO_STATION_LIMIT + 1)) },
-                            label = { Text(stringResource(R.string.radio_station_optional)) },
-                            supportingText = { if (invalidStation) Text(stringResource(R.string.radio_station_error, RADIO_STATION_LIMIT)) },
-                            isError = invalidStation,
-                            modifier = Modifier.fillMaxWidth().testTag("radio-station"),
-                        )
-                        GlassField(
-                            value = draft.rssi,
-                            onValueChange = { draft = draft.copy(rssi = boundedRadioInput(it)) },
-                            label = { Text(stringResource(R.string.rssi_optional)) },
-                            supportingText = {
-                                Text(stringResource(if (invalidRssi) R.string.dialog_rssi_error else R.string.dialog_rssi_help, example))
-                            },
-                            isError = invalidRssi,
-                            modifier = Modifier.fillMaxWidth().testTag("optional-rssi"),
-                        )
-                        GlassField(
-                            value = draft.snr,
-                            onValueChange = { draft = draft.copy(snr = boundedRadioInput(it)) },
-                            label = { Text(stringResource(R.string.radio_snr_optional)) },
-                            supportingText = { Text(stringResource(if (invalidSnr) R.string.radio_snr_error else R.string.radio_snr_help)) },
-                            isError = invalidSnr,
-                            modifier = Modifier.fillMaxWidth().testTag("radio-snr"),
-                        )
-                        GlassField(
-                            value = draft.frequency,
-                            onValueChange = { draft = draft.copy(frequency = boundedRadioInput(it)) },
-                            label = { Text(stringResource(R.string.radio_frequency_optional)) },
-                            supportingText = { if (invalidFrequency) Text(stringResource(R.string.radio_frequency_error)) },
-                            isError = invalidFrequency,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.fillMaxWidth().testTag("radio-frequency"),
-                        )
-                    } else {
-                        if (!preciseLocation) {
-                            Text(stringResource(R.string.precise_note), style = MaterialTheme.typography.bodySmall)
-                            GlassTextAction(onClick = onEnableLocation) { Text(stringResource(R.string.enable_location)) }
+    Dialog(
+        onDismissRequest = back,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Box(
+            Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(Dimens.spaceL),
+            contentAlignment = Alignment.Center,
+        ) {
+            val colors = MaterialTheme.colorScheme
+            Surface(
+                Modifier.widthIn(max = 440.dp).fillMaxWidth().border(glassRim(), GlassPanelShape),
+                shape = GlassPanelShape,
+                color = colors.surfaceContainer,
+                contentColor = colors.onSurface,
+            ) {
+                Column(Modifier.padding(Dimens.spaceL), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
+                    Text(
+                        stringResource(if (showingDetails) R.string.radio_details else R.string.log_check),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    key(showingDetails) {
+                        Column(
+                            Modifier.fillMaxWidth().weight(1f, fill = false).testTag("home-log-check-dialog").verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
+                        ) {
+                            if (showingDetails) {
+                                val example = BidiFormatter.getInstance(LocalLayoutDirection.current == LayoutDirection.Rtl)
+                                    .unicodeWrap("−115", TextDirectionHeuristicsCompat.LTR)
+                                GlassField(
+                                    value = draft.station,
+                                    onValueChange = { draft = draft.copy(station = it.take(RADIO_STATION_LIMIT + 1)) },
+                                    label = { Text(stringResource(R.string.radio_station_optional)) },
+                                    supportingText = { if (invalidStation) Text(stringResource(R.string.radio_station_error, RADIO_STATION_LIMIT)) },
+                                    isError = invalidStation,
+                                    modifier = Modifier.fillMaxWidth().testTag("radio-station"),
+                                )
+                                GlassField(
+                                    value = draft.rssi,
+                                    onValueChange = { draft = draft.copy(rssi = boundedRadioInput(it)) },
+                                    label = { Text(stringResource(R.string.rssi_optional)) },
+                                    supportingText = {
+                                        Text(stringResource(if (invalidRssi) R.string.dialog_rssi_error else R.string.dialog_rssi_help, example))
+                                    },
+                                    isError = invalidRssi,
+                                    modifier = Modifier.fillMaxWidth().testTag("optional-rssi"),
+                                )
+                                GlassField(
+                                    value = draft.snr,
+                                    onValueChange = { draft = draft.copy(snr = boundedRadioInput(it)) },
+                                    label = { Text(stringResource(R.string.radio_snr_optional)) },
+                                    supportingText = { Text(stringResource(if (invalidSnr) R.string.radio_snr_error else R.string.radio_snr_help)) },
+                                    isError = invalidSnr,
+                                    modifier = Modifier.fillMaxWidth().testTag("radio-snr"),
+                                )
+                                GlassField(
+                                    value = draft.frequency,
+                                    onValueChange = { draft = draft.copy(frequency = boundedRadioInput(it)) },
+                                    label = { Text(stringResource(R.string.radio_frequency_optional)) },
+                                    supportingText = { if (invalidFrequency) Text(stringResource(R.string.radio_frequency_error)) },
+                                    isError = invalidFrequency,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    modifier = Modifier.fillMaxWidth().testTag("radio-frequency"),
+                                )
+                            } else {
+                                if (!preciseLocation) {
+                                    Text(stringResource(R.string.precise_note), style = MaterialTheme.typography.bodySmall)
+                                    GlassTextAction(onClick = onEnableLocation) { Text(stringResource(R.string.enable_location)) }
+                                }
+                                Result.entries.forEach { result ->
+                                    LogCheckRow(result) {
+                                        view.signalHaptic()
+                                        val radio = applied.readings()
+                                        val legacyRange = if (radio.station != null || radio.snrDb != null || radio.frequencyMhz != null) null else radio.rssi != null
+                                        onLog(result, radio, legacyRange)
+                                    }
+                                }
+                            }
                         }
-                        Result.entries.forEach { result ->
-                            LogCheckRow(result) {
-                                view.signalHaptic()
-                                val radio = applied.readings()
-                                val legacyRange = if (radio.station != null || radio.snrDb != null || radio.frequencyMhz != null) null else radio.rssi != null
-                                onLog(result, radio, legacyRange)
+                    }
+
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
+                        GlassTextAction(onClick = back) {
+                            Text(stringResource(if (showingDetails) R.string.back else R.string.cancel))
+                        }
+                        if (showingDetails) {
+                            GlassAction(
+                                onClick = {
+                                    applied = draft
+                                    showingDetails = false
+                                },
+                                enabled = !invalid,
+                                modifier = Modifier.testTag("radio-details-done"),
+                            ) {
+                                Text(stringResource(R.string.radio_details_done))
+                            }
+                        } else {
+                            GlassAction(
+                                onClick = {
+                                    draft = applied
+                                    showingDetails = true
+                                },
+                                modifier = Modifier.testTag("radio-extra-details"),
+                            ) {
+                                Text(stringResource(R.string.radio_details))
                             }
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
-                GlassTextAction(onClick = back) {
-                    Text(stringResource(if (showingDetails) R.string.back else R.string.cancel))
-                }
-                if (showingDetails) {
-                    GlassAction(
-                        onClick = {
-                            applied = draft
-                            showingDetails = false
-                        },
-                        enabled = !invalid,
-                        modifier = Modifier.testTag("radio-details-done"),
-                    ) {
-                        Text(stringResource(R.string.radio_details_done))
-                    }
-                } else {
-                    GlassAction(
-                        onClick = {
-                            draft = applied
-                            showingDetails = true
-                        },
-                        modifier = Modifier.testTag("radio-extra-details"),
-                    ) {
-                        Text(stringResource(R.string.radio_details))
-                    }
-                }
-            }
-        },
-    )
+        }
+    }
 }
 
 // Keep an oversized paste invalid instead of silently saving a truncated reading.
