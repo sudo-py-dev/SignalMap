@@ -50,10 +50,13 @@ class MapsIntegrationTest {
             val search = context.getString(R.string.search_map)
             val place = runBlocking { MapNames.load(context) }.first { it.rank == 0 && it.aliases.contains("Eilat") }
             rule.onNodeWithContentDescription(search).performClick()
-            rule.onNodeWithText(search).performTextInput("Eila")
+            val input = rule.onNodeWithTag("map-search-input")
+            input.performTextInput("Eila")
             val result = hasTestTag("map-search-result") and hasText(place.text)
             rule.waitUntil(10_000) { rule.onAllNodes(result).fetchSemanticsNodes().isNotEmpty() }
-            rule.onAllNodes(result)[0].performClick()
+            val firstMatch = rule.onAllNodes(result)[0]
+            assertTrue(firstMatch.fetchSemanticsNode().boundsInRoot.bottom <= input.fetchSemanticsNode().boundsInRoot.top)
+            firstMatch.performClick()
             rule.waitUntil(20_000) {
                 rule.onAllNodes(hasTestTag("map-tiles-ready")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
             }

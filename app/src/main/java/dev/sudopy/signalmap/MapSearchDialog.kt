@@ -46,18 +46,9 @@ internal fun MapSearchDialog(
             Modifier.fillMaxWidth().padding(start = Dimens.spaceL, end = Dimens.spaceL, bottom = Dimens.spaceL),
             verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                GlassField(query, { query = it.take(120) }, { Text(stringResource(R.string.search_map)) }, Modifier.weight(1f))
-                GlassIconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, stringResource(R.string.cancel))
-                }
-            }
             if (results?.isEmpty() == true) Text(stringResource(R.string.no_matching_places), Modifier.padding(Dimens.spaceS))
             if (!results.isNullOrEmpty()) {
-                Column(Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
+                Column(Modifier.weight(1f, fill = false).heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
                     results.forEach { result ->
                         DropdownMenuItem(
                             text = { Text(result.name.text) },
@@ -66,6 +57,20 @@ internal fun MapSearchDialog(
                             onClick = { onSelect(result) },
                         )
                     }
+                }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                GlassField(
+                    query,
+                    { query = it.take(120) },
+                    { Text(stringResource(R.string.search_map)) },
+                    Modifier.weight(1f).testTag("map-search-input"),
+                )
+                GlassIconButton(onClick = onDismiss) {
+                    Icon(Icons.Outlined.Close, stringResource(R.string.cancel))
                 }
             }
         }
