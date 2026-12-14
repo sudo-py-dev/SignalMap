@@ -101,8 +101,11 @@ class CheckSheetTest {
         rule.onNodeWithTag("log-check-dialog").assertDoesNotExist()
         rule.onNodeWithTag("log-check").assertIsDisplayed().assertIsEnabled()
         rule.onNodeWithContentDescription(rule.activity.getString(R.string.search_map)).performClick()
-        rule.onNodeWithText(rule.activity.getString(R.string.search_map)).assertIsDisplayed()
+        rule.onNodeWithTag("map-search-input").assertIsDisplayed()
         rule.onNodeWithTag("log-check-dialog").assertDoesNotExist()
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.onNodeWithTag("map-search-input").assertDoesNotExist()
+        rule.onNodeWithContentDescription(rule.activity.getString(R.string.search_map)).assertIsDisplayed()
     }
 
     private fun waitForSurvey() {

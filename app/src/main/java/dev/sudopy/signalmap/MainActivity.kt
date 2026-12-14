@@ -442,6 +442,8 @@ class MainActivity : AppCompatActivity() {
         BackHandler(enabled = showSavedChecks) { showSavedChecks = false }
         var mapSearchOpen by rememberSaveable { mutableStateOf(false) }
         val mapVisible = !showSavedChecks
+        val searchingMap = mapVisible && mapSearchOpen
+        BackHandler(enabled = searchingMap) { mapSearchOpen = false }
         LaunchedEffect(survey.project.id) {
             status = 0
             pickedPoint = null
@@ -517,7 +519,10 @@ class MainActivity : AppCompatActivity() {
                         surveyCanEnd = ready && survey.session != null,
                         imageAvailable = survey.pins.isNotEmpty() && !imageLoading,
                         csvAvailable = rows.isNotEmpty() && pendingCsvProject == null,
-                        onSavedChecks = { showSavedChecks = true },
+                        onSavedChecks = {
+                            mapSearchOpen = false
+                            showSavedChecks = true
+                        },
                         onSettings = { settings = true },
                         onLocation = { showLocationIntro = true },
                         onEndSurvey = {
@@ -606,26 +611,13 @@ class MainActivity : AppCompatActivity() {
                                 )
                             }
                         }
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            GlassIconButton(
-                                onClick = {
-                                    if (showSavedChecks) showSavedChecks = false else mapSearchOpen = true
-                                },
-                                enabled = !busy && !changingProject,
-                                overContent = mapVisible,
-                            ) {
-                                Icon(
-                                    if (showSavedChecks) Icons.Outlined.Map else Icons.Outlined.Search,
-                                    stringResource(if (showSavedChecks) R.string.return_to_map else R.string.search_map),
-                                )
-                            }
+                        val checkAction: @Composable () -> Unit = {
                             if (ready && !busy && !changingProject && !stopped) {
                                 GlassIconButton(
-                                    onClick = { options = true },
+                                    onClick = {
+                                        mapSearchOpen = false
+                                        options = true
+                                    },
                                     overContent = mapVisible,
                                     modifier = Modifier.testTag("log-check"),
                                 ) {
@@ -656,9 +648,47 @@ class MainActivity : AppCompatActivity() {
                                 }
                             }
                         }
+                        if (searchingMap) {
+                            val active = mapRegionFor(mapArchive)
+                            val installed = PublishedMapRegions.filter { it.installedFile(mapPackDirectory) != null }
+                                .sortedByDescending { it == active }
+                            MapSearchBar(
+                                installed = installed,
+                                onSelect = { result ->
+                                    val archive = result.region?.installedFile(mapPackDirectory)
+                                    if (result.region == null || archive != null) {
+                                        stopFollowing()
+                                        if (archive == null) showRecenterOverview = true else activateMapPack(archive)
+                                        mapSearchTarget = result.name
+                                    }
+                                    mapSearchOpen = false
+                                },
+                                trailingAction = checkAction,
+                            )
+                        } else {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                GlassIconButton(
+                                    onClick = {
+                                        if (showSavedChecks) showSavedChecks = false else mapSearchOpen = true
+                                    },
+                                    enabled = !busy && !changingProject,
+                                    overContent = mapVisible,
+                                ) {
+                                    Icon(
+                                        if (showSavedChecks) Icons.Outlined.Map else Icons.Outlined.Search,
+                                        stringResource(if (showSavedChecks) R.string.return_to_map else R.string.search_map),
+                                    )
+                                }
+                                checkAction()
+                            }
+                        }
                     }
                 }
-                SurveyBottomBar(offlineMaps = offlineMaps.takeIf { showOfflineAction }, checkDock = checkDock)
+                SurveyBottomBar(offlineMaps = offlineMaps.takeIf { showOfflineAction && !searchingMap }, checkDock = checkDock)
             },
         ) { insets ->
             if (mapVisible) {
@@ -685,20 +715,6 @@ class MainActivity : AppCompatActivity() {
             )
         }
         if (showLocationIntro) LocationIntro()
-        if (mapSearchOpen) {
-            val active = mapRegionFor(mapArchive)
-            val installed = PublishedMapRegions.filter { it.installedFile(mapPackDirectory) != null }
-                .sortedByDescending { it == active }
-            MapSearchDialog(installed, onDismiss = { mapSearchOpen = false }) { result ->
-                val archive = result.region?.installedFile(mapPackDirectory)
-                if (result.region == null || archive != null) {
-                    stopFollowing()
-                    if (archive == null) showRecenterOverview = true else activateMapPack(archive)
-                    mapSearchTarget = result.name
-                }
-                mapSearchOpen = false
-            }
-        }
         if (projectPickerOpen) ProjectSheet(survey, onDismiss = { projectPickerOpen = false })
         removalCandidate?.let { check ->
             RemoveCheckDialog(check, onDismiss = { removalCandidate = null }) {

@@ -4,6 +4,8 @@ import android.os.SystemClock
 import android.view.ViewGroup
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.core.view.descendants
@@ -51,13 +54,18 @@ class MapsIntegrationTest {
             val search = context.getString(R.string.search_map)
             val place = runBlocking { MapNames.load(context) }.first { it.rank == 0 && it.aliases.contains("Eilat") }
             rule.onNodeWithContentDescription(search).performClick()
-            val input = rule.onNodeWithTag("map-search-input")
-            input.performTextInput("Eila")
+            val input = rule.onNodeWithTag("map-search-input").assertIsFocused()
+            rule.onNodeWithTag("log-check").assertIsDisplayed()
+            val fieldHeight = input.fetchSemanticsNode().boundsInRoot.height
+            input.performTextReplacement("A long place name ".repeat(5))
+            assertEquals(fieldHeight, input.fetchSemanticsNode().boundsInRoot.height, 0.5f)
+            input.performTextReplacement("Eila")
             val result = hasTestTag("map-search-result") and hasText(place.text)
             rule.waitUntil(10_000) { rule.onAllNodes(result).fetchSemanticsNodes().isNotEmpty() }
             val firstMatch = rule.onAllNodes(result)[0]
             assertTrue(firstMatch.fetchSemanticsNode().boundsInRoot.bottom <= input.fetchSemanticsNode().boundsInRoot.top)
             firstMatch.performClick()
+            input.assertDoesNotExist()
             rule.waitUntil(20_000) {
                 rule.onAllNodes(hasTestTag("map-tiles-ready")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
             }
