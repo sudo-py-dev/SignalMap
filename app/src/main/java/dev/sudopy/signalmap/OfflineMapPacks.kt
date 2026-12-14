@@ -95,4 +95,4 @@ internal fun publishOfflineMapPack(directory: File, pending: File, pack: Offline
     return target
 }
 
-private fun isPmTilesV3(header: ByteArray): Boolean = header.copyOfRange(0, 7).contentEquals("PMTiles".encodeToByteArray()) && header[7] == 3.toByte()
+internal fun isPmTilesV3(header: ByteArray): Boolean = header.copyOfRange(0, 7).contentEquals("PMTiles".encodeToByteArray()) && header[7] == 3.toByte()
