@@ -75,11 +75,11 @@
         <item quantity="two">שתי בדיקות בלי סיכת GPS</item>
         <item quantity="other">%1$d בדיקות בלי סיכת GPS</item>
     </plurals>
-    <string name="long_range">בדיקה לטווח ארוך</string>
-    <string name="rssi_optional">ערך RSSI גולמי (לא חובה)</string>
+    <string name="long_range">מכשיר קשר לטווח ארוך</string>
+    <string name="rssi_optional">RSSI (לא חובה)</string>
     <string name="raw_rssi_value">RSSI: %1$d</string>
-    <string name="rssi_help">אפשר להזין את הקריאה שמופיעה במכשיר הקשר או להשאיר ריק.</string>
-    <string name="rssi_error">יש להזין מספר שלם או להשאיר את השדה ריק.</string>
+    <string name="rssi_help">יש להעתיק את הקריאה ממכשיר הקשר, למשל %1$s. אם אין קריאה, אפשר להשאיר את השדה ריק.</string>
+    <string name="rssi_error">יש להזין מספר שלם, למשל %1$s, או לנקות את השדה.</string>
     <string name="rssi_value">עוצמת קליטה: %1$d dBm</string>
     <string name="image_title">סבב בדיקות SignalMap</string>
     <string name="image_manual_points_note">הנקודות סומנו ידנית על המפה ועשויות להיות פחות מדויקות.</string>

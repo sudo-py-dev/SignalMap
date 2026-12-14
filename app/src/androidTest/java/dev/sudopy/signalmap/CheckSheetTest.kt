@@ -54,6 +54,8 @@ class CheckSheetTest {
         val field = rule.onNodeWithTag("optional-rssi")
         field.performTextReplacement("00000105x")
         rule.onNodeWithTag("GOOD").assertIsNotEnabled()
+        field.performTextReplacement("−115")
+        rule.onNodeWithTag("GOOD").assertIsEnabled()
         field.performTextReplacement("١٧٢")
         rule.activityRule.scenario.recreate()
         waitForSurvey()

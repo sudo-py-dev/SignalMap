@@ -81,11 +81,11 @@
         <item quantity="many">%1$d اختبارًا بلا علامات موقع</item>
         <item quantity="other">%1$d اختبار بلا علامات موقع</item>
     </plurals>
-    <string name="long_range">اختبار بعيد المدى</string>
-    <string name="rssi_optional">قيمة RSSI الخام (اختياري)</string>
+    <string name="long_range">لاسلكي بعيد المدى</string>
+    <string name="rssi_optional">RSSI (اختياري)</string>
     <string name="raw_rssi_value">RSSI: %1$d</string>
-    <string name="rssi_help">أدخل القراءة الظاهرة على جهاز اللاسلكي أو اترك الحقل فارغًا.</string>
-    <string name="rssi_error">أدخل عددًا صحيحًا أو اترك الحقل فارغًا.</string>
+    <string name="rssi_help">انسخ القراءة من جهاز اللاسلكي، مثل %1$s. اترك الحقل فارغًا إذا لم تظهر قراءة.</string>
+    <string name="rssi_error">أدخل عددًا صحيحًا مثل %1$s أو امسح الحقل.</string>
     <string name="rssi_value">قوة الإشارة: %1$d dBm</string>
     <string name="image_title">مسح SignalMap</string>
     <string name="image_manual_points_note">قد تكون النقاط المحددة يدويًا على الخريطة أقل دقة.</string>

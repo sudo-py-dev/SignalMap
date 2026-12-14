@@ -22,11 +22,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.text.BidiFormatter
+import androidx.core.text.TextDirectionHeuristicsCompat
 import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
 @Composable
@@ -76,17 +80,26 @@ internal fun LogCheckMenu(
                 GlassSwitchMark(longRange)
             }
             if (longRange) {
-                GlassField(
-                    value = rssi,
-                    onValueChange = {
-                        // Bound saved state without turning oversized input into a valid reading.
-                        rssi = if (it.length <= 64) it else it.take(64) + "…"
-                    },
-                    label = { Text(stringResource(R.string.rssi_optional)) },
-                    supportingText = { Text(stringResource(if (invalid) R.string.rssi_error else R.string.rssi_help)) },
-                    isError = invalid,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceM).testTag("optional-rssi"),
-                )
+                val example = BidiFormatter.getInstance(LocalLayoutDirection.current == LayoutDirection.Rtl)
+                    .unicodeWrap("−115", TextDirectionHeuristicsCompat.LTR)
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceXs),
+                    shape = GlassControlShape,
+                    color = colors.onSurface.copy(alpha = 0.06f),
+                ) {
+                    GlassField(
+                        value = rssi,
+                        onValueChange = {
+                            // Bound saved state without turning oversized input into a valid reading.
+                            rssi = if (it.length <= 64) it else it.take(64) + "…"
+                        },
+                        label = { Text(stringResource(R.string.rssi_optional)) },
+                        supportingText = { Text(stringResource(if (invalid) R.string.rssi_error else R.string.rssi_help, example)) },
+                        isError = invalid,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceS, vertical = Dimens.spaceXs)
+                            .testTag("optional-rssi"),
+                    )
+                }
             }
             if (!preciseLocation) {
                 LogCheckRow(

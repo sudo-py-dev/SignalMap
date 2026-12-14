@@ -77,11 +77,11 @@
         <item quantity="one">One check without a GPS pin</item>
         <item quantity="other">%1$d checks without GPS pins</item>
     </plurals>
-    <string name="long_range">Long-range check</string>
-    <string name="rssi_optional">Raw RSSI (optional)</string>
+    <string name="long_range">Long-range radio</string>
+    <string name="rssi_optional">RSSI (optional)</string>
     <string name="raw_rssi_value">RSSI: %1$d</string>
-    <string name="rssi_help">Enter the reading shown on your radio, or leave it blank.</string>
-    <string name="rssi_error">Enter a whole number or leave the field blank.</string>
+    <string name="rssi_help">Copy the reading from your radio, e.g. %1$s. Leave blank if unavailable.</string>
+    <string name="rssi_error">Use a whole number like %1$s, or clear the field.</string>
     <string name="rssi_value">RSSI: %1$d dBm</string>
     <string name="image_title">SignalMap survey</string>
     <string name="image_manual_points_note">Points placed manually on the map may be less accurate.</string>
