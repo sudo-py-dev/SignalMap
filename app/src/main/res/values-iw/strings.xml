@@ -80,7 +80,6 @@
     <string name="rssi_error">יש להזין מספר שלם או להשאיר את השדה ריק.</string>
     <string name="rssi_value">עוצמת קליטה: %1$d dBm</string>
     <string name="image_title">סבב בדיקות SignalMap</string>
-    <string name="image_disclaimer">נקודות שנרשמו בלבד. הרקע מיועד להתמצאות ולא להערכת כיסוי.</string>
     <string name="image_manual_points_note">נקודות שסומנו ידנית על המפה עשויות להיות פחות מדויקות.</string>
     <string name="image_coordinates">%1$.5f, %2$.5f</string>
     <string name="image_counts">%1$d נקודות בתרשים • %2$d בדיקות בלי GPS</string>

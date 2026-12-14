@@ -271,7 +271,6 @@ internal fun ImageExportScreen(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(Dimens.spaceL),
                 verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
             ) {
-                Text(stringResource(R.string.image_disclaimer), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 GlassPanel(Modifier.fillMaxWidth(), GlassControlShape) {
                     Column {
                         Result.entries.forEach { result ->
