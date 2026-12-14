@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
@@ -61,13 +62,14 @@ import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 internal fun GlassToolbar(
     title: @Composable () -> Unit,
     navigation: (@Composable () -> Unit)? = null,
+    endPadding: Dp = Dimens.spaceL,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
         Modifier.fillMaxWidth()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .heightIn(min = Dimens.toolbarHeight)
-            .padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXs),
+            .padding(start = Dimens.spaceL, top = Dimens.spaceXs, end = endPadding, bottom = Dimens.spaceXs),
         horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
         verticalAlignment = Alignment.CenterVertically,
     ) {

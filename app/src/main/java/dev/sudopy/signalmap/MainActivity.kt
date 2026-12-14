@@ -511,7 +511,7 @@ class MainActivity : AppCompatActivity() {
                         survey.clearProjectError()
                         projectPickerOpen = true
                     }
-                }, actions = {
+                }, endPadding = Dimens.spaceXl, actions = {
                     MoreMenu(
                         enabled = !busy && !changingProject,
                         overContent = mapVisible,

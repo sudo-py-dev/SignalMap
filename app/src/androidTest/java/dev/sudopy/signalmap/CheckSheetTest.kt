@@ -91,9 +91,16 @@ class CheckSheetTest {
         val search = rule.onNodeWithContentDescription(rule.activity.getString(R.string.search_map)).assertIsDisplayed()
         val addBounds = add.fetchSemanticsNode().boundsInRoot
         val searchBounds = search.fetchSemanticsNode().boundsInRoot
-        val mapLayer = rule.onNodeWithTag("map-layer").fetchSemanticsNode()
+        val mapLayer = rule.onNodeWithTag("map-layer").fetchSemanticsNode().boundsInRoot
+        val overflow = rule.onNodeWithContentDescription(rule.activity.getString(R.string.more))
+            .fetchSemanticsNode().boundsInRoot
+        val recenter = rule.onNodeWithTag("follow-me").fetchSemanticsNode().boundsInRoot
         assertEquals(addBounds.center.y, searchBounds.center.y, 0.5f)
-        assertEquals(addBounds.right, mapLayer.boundsInRoot.right, 0.5f)
+        assertEquals(addBounds.center.x, mapLayer.center.x, 0.5f)
+        assertEquals(overflow.center.x, mapLayer.center.x, 0.5f)
+        if (recenter.center.y > mapLayer.center.y) {
+            assertEquals(recenter.center.x, mapLayer.center.x, 0.5f)
+        }
         add.performClick()
         rule.onNodeWithTag("log-check-dialog").assertIsDisplayed()
         rule.onNodeWithTag("NO_CONTACT").performScrollTo().assertIsDisplayed().assertIsEnabled()
