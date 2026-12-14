@@ -84,6 +84,7 @@ class MainActivity : AppCompatActivity() {
     private var following by mutableStateOf(true)
     private var removalCandidate by mutableStateOf<Check?>(null)
     private var layerOverride by mutableStateOf<MapLayer?>(null)
+    private var showCoverage by mutableStateOf(false)
     private var preferredLayer by mutableStateOf<MapLayer?>(null)
     private var showRecenterOverview by mutableStateOf(false)
     private var recenterRequest by mutableIntStateOf(0)
@@ -356,7 +357,7 @@ class MainActivity : AppCompatActivity() {
                             val rows = withContext(Dispatchers.IO) { survey.store.load(project) }
                             val map = archive?.let { snapshotSurveyBasemap(this@MainActivity, it, layer, rows) }
                             withContext(Dispatchers.Default) {
-                                renderSurveyImage(this@MainActivity, rows, ImageLayers(grid = archive == null), map)
+                                renderSurveyImage(this@MainActivity, rows, ImageLayers(grid = archive == null, coverage = showCoverage), map)
                             }
                         }
                         withContext(Dispatchers.IO) { sharePng(image) }
@@ -627,6 +628,7 @@ class MainActivity : AppCompatActivity() {
                 { imageRows = null },
                 archive = mapArchive,
                 mapLayer = mapLayer,
+                initialCoverage = showCoverage,
                 sharing = sharing,
                 onShare = { shareSurvey(ShareFormat.PNG, mapLayer, it) },
             ) { bitmap ->
@@ -866,6 +868,7 @@ class MainActivity : AppCompatActivity() {
             OfflineFieldMap(
                 archive, mapLayer, pinned, pickedPoint, liveFix, cameraFix, following, recenterRequest,
                 initialCamera = survey.viewports[viewportKey],
+                showCoverage = showCoverage,
                 onSaveCamera = { survey.viewports[viewportKey] = it },
                 onClearPick = { pickedPoint = null },
                 onSavedPoint = { check ->
@@ -944,6 +947,12 @@ class MainActivity : AppCompatActivity() {
                             layerOverride = layer
                             layerPicker = false
                         }
+                    }
+                    GlassDivider()
+                    GlassChoiceItem(stringResource(R.string.coverage_layer), showCoverage) {
+                        showCoverage = !showCoverage
+                        layerPicker = false
+                        if (showCoverage) android.widget.Toast.makeText(this@MainActivity, R.string.coverage_hint, android.widget.Toast.LENGTH_SHORT).show()
                     }
                 }
             }

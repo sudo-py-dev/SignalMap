@@ -93,6 +93,7 @@ internal fun OfflineFieldMap(
     initialCamera: CameraPosition? = null,
     onSaveCamera: (CameraPosition) -> Unit = {},
     onRecentered: (Int) -> Unit = {},
+    showCoverage: Boolean = false,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -268,6 +269,9 @@ internal fun OfflineFieldMap(
     ) {
         AndroidView(factory = { view }, modifier = Modifier.fillMaxSize().testTag(if (tilesReady) "map-tiles-ready" else "map-tiles-loading"))
         val instance = map
+        if (showCoverage && instance != null && tilesReady && pinned.size >= 2) {
+            CoverageOverlay(instance, pinned) { cameraFrame }
+        }
         if (instance != null && tilesReady && (!moving || centered) && names.isNotEmpty()) {
             val nearby = remember(names, previousTarget?.latitude?.times(100)?.toInt(), previousTarget?.longitude?.times(100)?.toInt(), centered) {
                 val fix = previousTarget

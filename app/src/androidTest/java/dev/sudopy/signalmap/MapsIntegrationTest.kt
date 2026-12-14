@@ -132,6 +132,12 @@ class MapsIntegrationTest {
         context.cacheDir.resolve("qa-survey.png").outputStream().use {
             assertTrue(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
         }
+        val heat = renderSurveyImage(context, checks, ImageLayers(grid = false, coverage = true), map)
+        assertTrue(image.getPixel(540, 510) != heat.getPixel(540, 510))
+        assertEquals(image.getPixel(60, 180), heat.getPixel(60, 180))
+        context.cacheDir.resolve("qa-coverage.png").outputStream().use {
+            assertTrue(heat.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+        }
     }
 
     @get:Rule

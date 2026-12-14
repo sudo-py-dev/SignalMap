@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
@@ -21,6 +22,30 @@ import org.junit.Rule
 import org.junit.Test
 
 class MapControlsTest {
+    @Test fun coverageFollowsLiveMapLayerSelection() {
+        val enabled = mutableStateOf(false)
+        val checks = listOf(
+            Check(1, 1, Result.GOOD, 0, mapPoint(32.81, 34.993)),
+            Check(2, 1, Result.WEAK, 0, mapPoint(32.811, 34.994)),
+        )
+        val camera = org.maplibre.android.camera.CameraPosition.Builder()
+            .target(org.maplibre.android.geometry.LatLng(32.81, 34.993)).zoom(15.0).build()
+        rule.setContent {
+            SignalMapTheme(dark = false) {
+                OfflineFieldMap(
+                    null, MapLayer.STREET, checks, null, null, null, false, 0,
+                    onPan = {}, onPick = { _, _ -> }, onLoaded = {}, onSavedPoint = {}, onClearPick = {},
+                    initialCamera = camera, showCoverage = enabled.value,
+                )
+            }
+        }
+        rule.onNodeWithTag("coverage-ready").assertDoesNotExist()
+        rule.runOnIdle { enabled.value = true }
+        rule.waitUntil(15000) { rule.onAllNodes(hasTestTag("coverage-ready")).fetchSemanticsNodes().isNotEmpty() }
+        rule.runOnIdle { enabled.value = false }
+        rule.onNodeWithTag("coverage-ready").assertDoesNotExist()
+    }
+
     @Test
     fun downloadShowsRegionAndLocalizedProgressWithoutMovingTheButton() {
         val progress = mutableStateOf(0)

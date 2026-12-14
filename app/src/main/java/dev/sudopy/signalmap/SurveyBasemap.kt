@@ -13,7 +13,7 @@ import org.maplibre.android.snapshotter.MapSnapshotter
 import java.io.File
 import kotlin.coroutines.resume
 
-internal data class SurveyBasemap(val bitmap: Bitmap, val points: Map<Long, PointF>)
+internal data class SurveyBasemap(val bitmap: Bitmap, val points: Map<Long, PointF>, val radiusPixels: Float)
 
 /** North-up export from the active installed area only. Uncovered checks keep the plain plot fallback. */
 internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, layer: MapLayer, rows: List<Check>): SurveyBasemap? {
@@ -43,7 +43,10 @@ internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, laye
                     val points = located.associate { (id, point) -> id to snapshot.pixelForLatLng(point) }
                     val bitmap = snapshot.bitmap.copy(Bitmap.Config.ARGB_8888, true)
                     android.graphics.Canvas(bitmap).drawMapNames(names, box, layer == MapLayer.DARK, 1.8f, points.values, snapshot::pixelForLatLng)
-                    continuation.resume(SurveyBasemap(bitmap, points))
+                    val center = box.center
+                    val offset = LatLng(center.latitude + COVERAGE_RADIUS_M / 111195.0, center.longitude)
+                    val radius = kotlin.math.abs(snapshot.pixelForLatLng(offset).y - snapshot.pixelForLatLng(center).y)
+                    continuation.resume(SurveyBasemap(bitmap, points, radius))
                 }
             }, { if (continuation.isActive) continuation.resume(null) })
         }

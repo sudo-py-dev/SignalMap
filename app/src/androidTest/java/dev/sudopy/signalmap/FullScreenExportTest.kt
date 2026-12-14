@@ -22,7 +22,10 @@ class FullScreenExportTest {
 
     @Test fun inspectLayersAndZoomWithoutCroppingSavedImage() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val rows = listOf(Check(1, 1, Result.GOOD, 0, mapPoint(32.79, 35.47)))
+        val rows = listOf(
+            Check(1, 1, Result.GOOD, 0, mapPoint(32.79, 35.47)),
+            Check(2, 1, Result.WEAK, 0, mapPoint(32.791, 35.471)),
+        )
         var exported: Bitmap? = null
         var shared: Bitmap? = null
         var dismissed = false
@@ -41,6 +44,7 @@ class FullScreenExportTest {
         assertTrue(bounds.width >= context.resources.displayMetrics.widthPixels * 0.9f)
         rule.onNodeWithContentDescription(context.getString(R.string.image_layers)).performClick()
         rule.onNodeWithText(context.getString(R.string.image_grid)).performScrollTo().performClick()
+        rule.onNodeWithText(context.getString(R.string.coverage_layer)).performScrollTo().performClick()
         rule.onNodeWithText(label).performScrollTo().performClick()
         waitForPreview()
         preview.performTouchInput {
@@ -63,7 +67,8 @@ class FullScreenExportTest {
             assertTrue(image === shared)
             assertEquals(1080, image.width)
             assertEquals(1200, image.height)
-            assertTrue(image.sameAs(renderSurveyImage(context, rows, ImageLayers(grid = false))))
+            assertTrue(image.sameAs(renderSurveyImage(context, rows, ImageLayers(grid = false, coverage = true))))
+            assertTrue(!image.sameAs(renderSurveyImage(context, rows, ImageLayers(grid = false))))
         }
         rule.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
         rule.runOnIdle { assertTrue(dismissed) }

@@ -39,11 +39,17 @@ import java.io.File
 import kotlin.math.cos
 import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
-internal data class ImageLayers(val grid: Boolean = true, val rssi: Boolean = false, val coordinates: Boolean = false, val statuses: Set<Result> = Result.entries.toSet())
+internal data class ImageLayers(
+    val grid: Boolean = true,
+    val rssi: Boolean = false,
+    val coordinates: Boolean = false,
+    val statuses: Set<Result> = Result.entries.toSet(),
+    val coverage: Boolean = false,
+)
 internal data class PlotPoint(val x: Float, val y: Float, val check: Check)
 
 /** Local equirectangular plot of recorded observations; no road data or interpolation. */
-internal fun projectChecks(checks: List<Check>): List<PlotPoint> {
+internal fun projectChecks(checks: List<Check>, onSpanMeters: (Double) -> Unit = {}): List<PlotPoint> {
     val valid = checks.filter { c -> c.fix?.let { it.latitude in -90.0..90.0 && it.longitude in -180.0..180.0 } == true }
     if (valid.isEmpty()) return emptyList()
     val anchor = requireNotNull(valid.first().fix).longitude
@@ -54,6 +60,7 @@ internal fun projectChecks(checks: List<Check>): List<PlotPoint> {
     val centerX = (xs.min() + xs.max()) / 2
     val centerY = (latitudes.min() + latitudes.max()) / 2
     val span = maxOf(xs.max() - xs.min(), latitudes.max() - latitudes.min(), 0.0002)
+    onSpanMeters(span * 111195.0)
     return valid.mapIndexed { i, c ->
         PlotPoint(
             ((xs[i] - centerX) / span + 0.5).toFloat(),
@@ -82,7 +89,8 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     val soft = Color.rgb(65, 82, 104)
     val start = if (rtl) 1040f else 40f
     val selected = rows.filter { it.result in layers.statuses }
-    val plotted = projectChecks(selected)
+    var spanMeters = 0.0
+    val plotted = projectChecks(selected) { spanMeters = it }
     text(context.getString(R.string.image_title), start, 69f, 46f, ink, true)
     text(context.getString(R.string.image_counts, plotted.size, selected.count { it.fix == null }), start, 113f, 26f, soft)
     val north = 1080f - start + if (rtl) 42f else -42f
@@ -114,6 +122,20 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     )
     basemap?.let {
         canvas.drawBitmap(it.bitmap, null, android.graphics.Rect(70, 195, 1010, 990), Paint(Paint.FILTER_BITMAP_FLAG))
+    }
+    val positions = plotted.associate { point ->
+        val mapped = basemap?.points?.get(point.check.id)
+        point.check.id to (mapped?.let { it.x to it.y } ?: (145f + point.x * 650f to 72.5f + point.y * 650f))
+    }
+    val heat = if (layers.coverage && plotted.size >= 2) {
+        val sites = coverageSites(plotted.map { it.check }) { positions.getValue(it.id) }
+        val radius = basemap?.radiusPixels ?: (650 * COVERAGE_RADIUS_M / spanMeters).toFloat()
+        coverageBitmap(940, 795, sites, radius)
+    } else {
+        null
+    }
+    if (heat != null) {
+        canvas.drawBitmap(heat, null, android.graphics.Rect(70, 195, 1010, 990), Paint(Paint.FILTER_BITMAP_FLAG))
     }
     if (layers.grid) {
         paint.color = Color.argb(75, 139, 161, 182)
@@ -149,9 +171,9 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
         text(value, left + 11f, center + 7f, 20f, ink, true, false)
     }
     plotted.forEach { point ->
-        val mapped = basemap?.points?.get(point.check.id)
-        val x = mapped?.x?.plus(70f) ?: (180f + point.x * 720f)
-        val y = mapped?.y?.plus(195f) ?: (270f + point.y * 650f)
+        val position = positions.getValue(point.check.id)
+        val x = position.first + 70f
+        val y = position.second + 195f
         marker(point.check.result, x, y, 19f, elevated = true)
         val signal = if (layers.rssi) point.check.signalLabel(context) else null
         signal?.let { annotation(it, x, y) }
@@ -199,7 +221,8 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     }
     paint.color = Color.rgb(222, 228, 235)
     canvas.drawRect(40f, 1100f, 1040f, 1102f, paint)
-    text(context.getString(R.string.image_disclaimer), start, 1142f, 23f, soft)
+    val note = if (heat != null) R.string.coverage_note else R.string.image_disclaimer
+    text(context.getString(note), start, 1142f, 23f, soft)
     if (basemap != null) {
         // Leave the whole map unobstructed and print the license URL on the export itself.
         text(OSM_PNG_CREDIT, start, 1176f, 20f, soft)
@@ -213,13 +236,14 @@ internal fun ImageExportScreen(
     onDismiss: () -> Unit,
     archive: File? = null,
     mapLayer: MapLayer = MapLayer.STREET,
+    initialCoverage: Boolean = false,
     sharing: Boolean = false,
     onShare: (Bitmap) -> Unit,
     onExport: (Bitmap) -> Unit,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
-    var layers by remember { mutableStateOf(ImageLayers(grid = archive == null)) }
+    var layers by remember { mutableStateOf(ImageLayers(grid = archive == null, coverage = initialCoverage)) }
     var mapOption by remember { mutableStateOf(archive != null) }
     var requestedMapFailed by remember { mutableStateOf(false) }
     var rendered by remember(rows, context, archive, mapLayer, mapOption) { mutableStateOf<Pair<ImageLayers, Bitmap>?>(null) }
@@ -289,7 +313,7 @@ internal fun ImageExportScreen(
                     verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
                 ) {
                     Text(stringResource(R.string.image_layers), style = MaterialTheme.typography.titleLarge)
-                    Text(stringResource(R.string.image_disclaimer), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(if (layers.coverage) R.string.coverage_hint else R.string.image_disclaimer), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     GlassPanel(Modifier.fillMaxWidth(), GlassControlShape) {
                         Column {
                             Result.entries.forEach { result ->
@@ -299,6 +323,7 @@ internal fun ImageExportScreen(
                             }
                             GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
                             if (archive != null) LayerToggle(R.string.osm_export_layer, mapOption) { mapOption = it }
+                            LayerToggle(R.string.coverage_layer, layers.coverage) { layers = layers.copy(coverage = it) }
                             LayerToggle(R.string.image_grid, layers.grid) { layers = layers.copy(grid = it) }
                             LayerToggle(R.string.image_rssi, layers.rssi) { layers = layers.copy(rssi = it) }
                             LayerToggle(R.string.image_coordinate_layer, layers.coordinates) { layers = layers.copy(coordinates = it) }
