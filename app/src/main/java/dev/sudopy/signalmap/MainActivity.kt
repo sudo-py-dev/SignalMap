@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
@@ -36,7 +35,6 @@ import androidx.compose.material.icons.outlined.PinDrop
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -672,7 +670,17 @@ class MainActivity : AppCompatActivity() {
         }
         if (showLocationIntro) LocationIntro()
         if (projectPickerOpen) ProjectSheet(survey, onDismiss = { projectPickerOpen = false })
-        if (options) CheckSheet()
+        if (options) {
+            LogCheckScreen(
+                preciseLocation = hasPrecise(),
+                onBack = { options = false },
+                onEnableLocation = {
+                    options = false
+                    showLocationIntro = true
+                },
+                onLog = ::log,
+            )
+        }
         removalCandidate?.let { check ->
             RemoveCheckDialog(check, onDismiss = { removalCandidate = null }) {
                 removalCandidate = null
@@ -743,80 +751,6 @@ class MainActivity : AppCompatActivity() {
                 }
             },
         )
-    }
-
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Composable
-    private fun CheckSheet() {
-        val view = LocalView.current
-        var longRange by rememberSaveable { mutableStateOf(false) }
-        var rssi by rememberSaveable { mutableStateOf("") }
-        val parsed = parseRssi(rssi)
-        val invalid = longRange && rssi.isNotBlank() && parsed == null
-        GlassSheet(onDismiss = { options = false }) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(start = Dimens.spaceL, end = Dimens.spaceL, bottom = Dimens.spaceXl), verticalArrangement = Arrangement.spacedBy(Dimens.spaceM)) {
-                Text(stringResource(R.string.check_question), style = MaterialTheme.typography.titleLarge)
-                if (!hasPrecise()) {
-                    Text(stringResource(R.string.precise_note))
-                    GlassTextAction(onClick = {
-                        view.signalHaptic()
-                        options = false
-                        showLocationIntro = true
-                    }) { Text(stringResource(R.string.enable_location)) }
-                }
-                GlassPanel(Modifier.fillMaxWidth(), GlassControlShape) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                            .heightIn(min = Dimens.primaryControl).testTag("long-range").toggleable(
-                                value = longRange,
-                                role = Role.Switch,
-                                onValueChange = {
-                                    view.signalToggle(it)
-                                    longRange = it
-                                },
-                            ).padding(horizontal = Dimens.spaceL),
-                    ) {
-                        Text(stringResource(R.string.long_range), Modifier.weight(1f))
-                        GlassSwitchMark(longRange)
-                    }
-                }
-                if (longRange) {
-                    GlassField(
-                        value = rssi,
-                        onValueChange = {
-                            // Bound saved state without turning oversized input into a valid reading.
-                            rssi = if (it.length <= 64) it else it.take(64) + "…"
-                        },
-                        label = { Text(stringResource(R.string.rssi_optional)) },
-                        supportingText = { Text(stringResource(if (invalid) R.string.rssi_error else R.string.rssi_help)) },
-                        isError = invalid,
-                        modifier = Modifier.fillMaxWidth().testTag("optional-rssi"),
-                    )
-                }
-                Result.entries.forEach { result ->
-                    GlassPanel(Modifier.fillMaxWidth(), GlassControlShape) {
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = Dimens.primaryControl)
-                                .testTag(result.name)
-                                .clickable(enabled = !invalid, role = Role.Button) {
-                                    view.signalHaptic()
-                                    log(result, parsed.takeIf { longRange }, longRange)
-                                }.padding(horizontal = Dimens.spaceM),
-                            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            ResultBadge(result.style)
-                            Text(
-                                stringResource(result.label),
-                                Modifier.weight(1f),
-                                color = if (invalid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 
     @Composable private fun PointList(rows: List<Check>, missingMap: Boolean) {
