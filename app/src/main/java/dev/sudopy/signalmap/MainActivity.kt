@@ -57,8 +57,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.location.LocationManagerCompat
 import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -99,9 +101,10 @@ class MainActivity : AppCompatActivity() {
     private var pendingRecenterFix by mutableStateOf(false)
     private var acknowledgedRecenterRequest by mutableIntStateOf(0)
     private var packSheet by mutableStateOf(false)
-    private val packDownloadingId get() = survey.packDownloadingId
-    private val packProgress get() = survey.packProgress
-    private val packFailedId get() = survey.packFailedId
+    private var packStatus by mutableStateOf(MapDownloadStatus())
+    private val packDownloadingId get() = packStatus.downloadingId
+    private val packProgress get() = packStatus.progress
+    private val packFailedId get() = packStatus.failedId
     private var mapArchive by mutableStateOf<java.io.File?>(null)
     private val mapPackDirectory get() = java.io.File(filesDir, "offline-maps")
     private var pickedPoint by mutableStateOf<GpsFix?>(null)
@@ -169,17 +172,24 @@ class MainActivity : AppCompatActivity() {
             savedInstanceState?.getLong("session", 0L)?.takeUnless { it == 0L },
             savedInstanceState?.getLong("survey_project", DEFAULT_PROJECT_ID) ?: DEFAULT_PROJECT_ID,
         )
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                MapDownloadService.status.collect { current ->
+                    packStatus = current
+                    val installed = current.installed
+                    if (installed != null && installed != mapArchive &&
+                        preferences.getString("offline-map-region", null) == mapRegionFor(installed)?.id
+                    ) {
+                        activateMapPack(installed)
+                    }
+                }
+            }
+        }
         setContent {
             LaunchedEffect(survey.imageSaved) {
                 if (survey.imageSaved) {
                     survey.imageSaved = false
                     showStatus(R.string.image_saved)
-                }
-            }
-            LaunchedEffect(survey.downloadedPack) {
-                survey.downloadedPack?.let { archive ->
-                    activateMapPack(archive)
-                    survey.downloadedPack = null
                 }
             }
             LaunchedEffect(survey.savedCheckId) {
@@ -317,12 +327,12 @@ class MainActivity : AppCompatActivity() {
     private fun activateMapPack(archive: java.io.File) {
         showRecenterOverview = false
         mapArchive = archive
-        survey.clearMapPackError()
+        MapDownloadService.clearFailure()
         preferences.edit().putString("offline-map-region", mapRegionFor(archive)?.id).apply()
     }
 
     private fun downloadMapPack(region: MapRegion) {
-        survey.downloadMapPack(mapPackDirectory, region)
+        MapDownloadService.enqueue(this, region)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

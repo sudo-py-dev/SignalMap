@@ -1,5 +1,6 @@
 package dev.sudopy.signalmap
 
+import android.os.SystemClock
 import android.view.ViewGroup
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.assert
@@ -17,11 +18,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.core.view.descendants
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -31,6 +34,7 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
+import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicReference
 
 class MapsIntegrationTest {
@@ -135,20 +139,55 @@ class MapsIntegrationTest {
     }
 
     @Test
-    fun downloadsAndVerifiesCoastPack() {
+    fun downloadsAndVerifiesCoastPackWhileBackgrounded() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("signalMapDownloadQa") == "true")
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assumeTrue(context.packageName.endsWith(".glassqa"))
         val region = PublishedMapRegions.single { it.id == "israel-coast" }
         val directory = context.filesDir.resolve("offline-maps")
+        val preferences = context.getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE)
         assumeTrue(region.installedFile(directory) == null)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            rule.waitUntil(10000) {
+                rule.onAllNodes(hasTestTag("offline-maps")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
+            val later = context.getString(R.string.location_later)
+            if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText(later).performClick()
+            rule.onNodeWithTag("offline-maps").performClick()
+            rule.onNodeWithTag("region-action-israel-coast").performScrollTo().performClick()
+            scenario.onActivity {
+                assertEquals(region.id, MapDownloadService.status.value.downloadingId)
+                assertFalse(MapDownloadService.enqueue(it, region))
+                assertFalse(MapDownloadService.enqueue(it, PublishedMapRegions.first()))
+            }
+            scenario.moveToState(Lifecycle.State.CREATED)
+            assertEquals(region.id, MapDownloadService.status.value.downloadingId)
+            val timeout = SystemClock.elapsedRealtime() + 90000
+            while (MapDownloadService.status.value.downloadingId != null && SystemClock.elapsedRealtime() < timeout) {
+                SystemClock.sleep(100)
+            }
+            val file = requireNotNull(region.installedFile(directory))
+            assertEquals(file, MapDownloadService.status.value.installed)
+            assertEquals(region.id, preferences.getString("offline-map-region", null))
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read == -1) break
+                    digest.update(buffer, 0, read)
+                }
+            }
+            assertEquals(region.download.pack.sha256, digest.digest().joinToString("") { "%02x".format(it) })
+            assertFalse(directory.listFiles().orEmpty().any { it.extension == "partial" })
+        }
         ActivityScenario.launch(MainActivity::class.java).use {
             rule.waitUntil(10000) {
                 rule.onAllNodes(hasTestTag("offline-maps")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
             }
             rule.onNodeWithTag("offline-maps").performClick()
-            rule.onNodeWithTag("region-action-israel-coast").performScrollTo().performClick()
-            rule.waitUntil(90000) { region.installedFile(directory) != null }
+            rule.onNodeWithTag("region-action-israel-coast").performScrollTo()
+            rule.onNode(hasTestTag("region-action-israel-coast") and hasText(context.getString(R.string.osm_region_active))).assertExists()
         }
     }
 
