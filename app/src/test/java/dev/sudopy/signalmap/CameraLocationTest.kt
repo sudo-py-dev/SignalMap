@@ -18,6 +18,13 @@ class CameraLocationTest {
         assertEquals(180, followAnimationMs(fix, fix.copy(elapsedMs = now + 100)))
     }
 
+    @Test fun walkingCameraRespondsToSmallMovementOnlyWhenTheFixIsPrecise() {
+        val precise = fix.copy(accuracyM = 4f)
+        val walked = precise.copy(latitude = precise.latitude + 0.000045, elapsedMs = now + 1_000)
+        assertTrue(shouldMoveCamera(precise, walked))
+        assertFalse(shouldMoveCamera(precise.copy(accuracyM = 25f), walked.copy(accuracyM = 25f)))
+    }
+
     @Test fun gyroOnlyAddsABoundedClockwiseCorrectionAroundGravity() {
         val up = floatArrayOf(0f, 9.81f, 0f)
         val rightTurn = floatArrayOf(0f, -0.5f, 0f)

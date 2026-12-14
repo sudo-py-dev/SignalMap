@@ -8,6 +8,7 @@ import android.database.sqlite.SQLiteConstraintException
 import android.graphics.Bitmap
 import android.location.Location
 import android.location.LocationManager
+import android.net.Uri
 import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
@@ -22,12 +23,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
 
 class SurveyModel(application: Application) : AndroidViewModel(application) {
     internal val store = CheckStore.shared(application)
@@ -71,6 +74,62 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
         private set
     private var olderJob: Job? = null
     internal var pendingImage by mutableStateOf<Bitmap?>(null)
+    internal var imageRows by mutableStateOf<List<Check>?>(null)
+    internal var imageSaveFailed by mutableStateOf(false)
+    internal var imageSaved by mutableStateOf(false)
+    internal var packDownloadingId by mutableStateOf<String?>(null)
+        private set
+    internal var packProgress by mutableIntStateOf(0)
+        private set
+    internal var packFailedId by mutableStateOf<String?>(null)
+    internal var downloadedPack by mutableStateOf<File?>(null)
+
+    internal fun clearMapPackError() {
+        packFailedId = null
+    }
+
+    internal fun saveImage(uri: Uri, bitmap: Bitmap) {
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val resolver = getApplication<Application>().contentResolver
+                    requireNotNull(resolver.openOutputStream(uri)).use {
+                        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                    }
+                }
+                imageRows = null
+                imageSaved = true
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                imageSaveFailed = true
+            } finally {
+                pendingImage = null
+            }
+        }
+    }
+
+    internal fun downloadMapPack(directory: File, region: MapRegion) {
+        if (packDownloadingId != null || downloadedPack != null) return
+        packProgress = 0
+        packDownloadingId = region.id
+        packFailedId = null
+        viewModelScope.launch {
+            try {
+                downloadedPack = withContext(Dispatchers.IO) {
+                    val downloadContext = coroutineContext
+                    downloadOfflineMapPack(directory, region.download) {
+                        downloadContext.ensureActive()
+                        packProgress = it
+                    }
+                }
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                packFailedId = region.id
+            } finally {
+                packDownloadingId = null
+            }
+        }
+    }
 
     // Keep the viewport across history navigation and recreation, never the MapView itself.
     internal val viewports = mutableMapOf<Pair<Long, String?>, org.maplibre.android.camera.CameraPosition>()
@@ -206,10 +265,9 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Saves a check at [picked] when the user chose a point on the map, otherwise at [recent] if that live
-     * GPS reading is still usable, otherwise at the next usable GPS fix.
+     * Saves a check at [picked] when chosen on the map, otherwise uses the direct GPS provider.
      */
-    internal fun log(result: Result, rawRssi: Int?, longRange: Boolean, picked: GpsFix? = null, recent: GpsFix? = null) {
+    internal fun log(result: Result, rawRssi: Int?, longRange: Boolean, picked: GpsFix? = null) {
         if (busy || !ready || changingProject || surveyStopped) return
         busy = true
         val at = System.currentTimeMillis()
@@ -218,17 +276,16 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
         val tap = SystemClock.elapsedRealtime()
         val context = getApplication<Application>()
         val precise = hasPreciseLocation(context)
-        val known = picked ?: recent?.takeIf { precise && usableFix(it, tap, tap) }
         status = Notice(
             when {
-                known != null -> R.string.saving
+                picked != null -> R.string.saving
                 precise -> R.string.gps_wait
                 else -> R.string.saving_without_pin
             },
         )
         viewModelScope.launch {
             try {
-                val fix = known ?: if (precise) findUsableLocation(context, tap) else null
+                val fix = picked ?: if (precise) findUsableLocation(context, tap) else null
                 val saved = withContext(Dispatchers.IO) {
                     store.save(Check(0, surveyId, result, at, fix, longRange = longRange, rawRssi = rawRssi), projectId)
                 }

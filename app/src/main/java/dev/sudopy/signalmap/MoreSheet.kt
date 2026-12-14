@@ -58,21 +58,31 @@ internal fun MoreSheet(
             GlassRowCard {
                 Column {
                     MoreRow(Icons.Outlined.Settings, R.string.settings, onDismiss, onSettings)
-                    GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
-                    MoreRow(Icons.Outlined.MyLocation, R.string.enable_location, onDismiss, onLocation, locationNeeded)
-                    GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
-                    MoreRow(Icons.Outlined.Flag, R.string.end_survey, onDismiss, onEndSurvey, surveyCanEnd)
+                    if (locationNeeded) {
+                        GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
+                        MoreRow(Icons.Outlined.MyLocation, R.string.enable_location, onDismiss, onLocation)
+                    }
+                    if (surveyCanEnd) {
+                        GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
+                        MoreRow(Icons.Outlined.Flag, R.string.end_survey, onDismiss, onEndSurvey)
+                    }
                 }
             }
-            GlassRowCard {
-                Column {
-                    MoreRow(Icons.Outlined.Image, R.string.image_export, onDismiss, onImage, imageAvailable)
-                    GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
-                    MoreRow(Icons.Outlined.Download, R.string.export_csv, onDismiss, onCsv, csvAvailable)
-                    GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
-                    MoreRow(Icons.Outlined.Share, R.string.share_png, onDismiss, { onShare(ShareFormat.PNG) }, imageAvailable && !sharing)
-                    GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
-                    MoreRow(Icons.Outlined.Share, R.string.share_csv, onDismiss, { onShare(ShareFormat.CSV) }, csvAvailable && !sharing)
+            if (imageAvailable || csvAvailable) {
+                GlassRowCard {
+                    Column {
+                        if (imageAvailable) {
+                            MoreRow(Icons.Outlined.Image, R.string.image_export, onDismiss, onImage)
+                            GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
+                            MoreRow(Icons.Outlined.Share, R.string.share_png, onDismiss, { onShare(ShareFormat.PNG) }, !sharing)
+                        }
+                        if (imageAvailable && csvAvailable) GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
+                        if (csvAvailable) {
+                            MoreRow(Icons.Outlined.Download, R.string.export_csv, onDismiss, onCsv)
+                            GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
+                            MoreRow(Icons.Outlined.Share, R.string.share_csv, onDismiss, { onShare(ShareFormat.CSV) }, !sharing)
+                        }
+                    }
                 }
             }
         }
