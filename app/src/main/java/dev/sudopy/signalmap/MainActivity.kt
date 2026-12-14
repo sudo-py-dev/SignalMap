@@ -87,6 +87,7 @@ class MainActivity : AppCompatActivity() {
     private var preferredLayer by mutableStateOf<MapLayer?>(null)
     private var showRecenterOverview by mutableStateOf(false)
     private var recenterRequest by mutableIntStateOf(0)
+    private var drivingView by mutableStateOf(false)
     private var locationRetry by mutableIntStateOf(0)
     private var locationNotice by mutableIntStateOf(0)
     private var pendingRecenterFix by mutableStateOf(false)
@@ -163,6 +164,7 @@ class MainActivity : AppCompatActivity() {
         pendingCsvProject = savedInstanceState?.getLong("csv_project", 0L)?.takeUnless { it == 0L }
         savedInstanceState?.getDoubleArray("picked_point")?.takeIf { it.size == 2 }?.let { pickedPoint = mapPoint(it[0], it[1]) }
         following = savedInstanceState?.getBoolean("following") ?: true
+        drivingView = preferences.getBoolean("driving-view", false)
         survey.start(
             savedInstanceState?.getLong("session", 0L)?.takeUnless { it == 0L },
             savedInstanceState?.getLong("survey_project", DEFAULT_PROJECT_ID) ?: DEFAULT_PROJECT_ID,
@@ -896,6 +898,7 @@ class MainActivity : AppCompatActivity() {
                     if (it) timedOut = false
                 },
                 modifier = Modifier.fillMaxSize(),
+                drivingView = drivingView,
                 onRecentered = { request ->
                     if (request == recenterRequest) acknowledgedRecenterRequest = request
                 },
@@ -943,6 +946,13 @@ class MainActivity : AppCompatActivity() {
                     Icon(Icons.Outlined.Layers, stringResource(mapLayer.label))
                 }
                 GlassMenu(layerPicker, onDismiss = { layerPicker = false }) {
+                    GlassChoiceItem(stringResource(R.string.map_driving_view), drivingView) {
+                        drivingView = !drivingView
+                        preferences.edit().putBoolean("driving-view", drivingView).apply()
+                        layerPicker = false
+                        followMe()
+                    }
+                    HorizontalDivider()
                     MapLayer.entries.forEach { layer ->
                         GlassChoiceItem(stringResource(layer.label), mapLayer == layer) {
                             layerOverride = layer
