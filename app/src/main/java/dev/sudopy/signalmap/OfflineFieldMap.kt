@@ -226,7 +226,6 @@ internal fun OfflineFieldMap(
             automaticBearing = null
         }
     }
-    val markerBearing = automaticBearing ?: travelTracker.heading.takeIf { drivingView }
     var roadMatch by remember(view, archive, layer) { mutableStateOf(RoadMatch()) }
     var evaluatedFix by remember(view, archive, layer) { mutableStateOf<GpsFix?>(null) }
     LaunchedEffect(map, tilesReady, archive, live) {
@@ -237,9 +236,10 @@ internal fun OfflineFieldMap(
         }
         val fix = live
         val instance = map
-        val course = fix.roadMatchCourse(SystemClock.elapsedRealtime())
+        val confirmedRoad = roadMatch.candidate?.takeIf { roadMatch.confirmed && fix.elapsedMs - roadMatch.timestamp in 1..ROAD_MATCH_MAX_AGE_MS }
+        val course = fix.roadMatchCourse(SystemClock.elapsedRealtime(), evaluatedFix, confirmedRoad)
         val candidate = if (tilesReady && archive != null && instance != null && course != null) {
-            uniqueRoadProjection(fix, course, instance.nearbyRoads(fix, view.width, view.height))
+            uniqueRoadProjection(fix, course, instance.nearbyRoads(fix, view.width, view.height), confirmedRoad)
         } else {
             null
         }
@@ -250,6 +250,8 @@ internal fun OfflineFieldMap(
             roadMatch = RoadMatch(fix.elapsedMs)
         }
     }
+    val matchedRoad = roadMatch.candidate?.takeIf { roadMatch.confirmed && roadMatch.timestamp == evaluatedFix?.elapsedMs }
+    val markerBearing = automaticBearing ?: matchedRoad?.heading ?: travelTracker.heading.takeIf { drivingView }
     val centered = following && previousTarget != null && live != null
     LaunchedEffect(map, styleReady, picked) {
         val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
@@ -355,7 +357,7 @@ internal fun OfflineFieldMap(
                 markerFix,
                 markerBearing,
                 drivingView,
-                road = roadMatch.candidate?.takeIf { roadMatch.confirmed && roadMatch.timestamp == markerFix.elapsedMs },
+                road = matchedRoad,
                 gyroAnchorMs = live.elapsedMs.takeIf { automaticBearing != null },
                 cameraFrame = { cameraFrame },
             )

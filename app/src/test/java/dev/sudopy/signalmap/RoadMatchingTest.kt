@@ -57,4 +57,25 @@ class RoadMatchingTest {
         assertNull(fix.copy(course = null).roadMatchCourse(10_100L))
         assertNull(fix.roadMatchCourse(12_000L))
     }
+
+    @Test
+    fun confirmedRoadToleratesSmallGpsDriftButStillReleasesForDepartureOrCompetition() {
+        val road = northbound(34.0)
+        val confirmed = requireNotNull(uniqueRoadProjection(fix, 0.0, sequenceOf(road)))
+        val drifted = fix.copy(latitude = 32.00005, longitude = 34.0001, accuracyM = 9f, elapsedMs = 10_500L)
+        assertNull(uniqueRoadProjection(drifted, 0.0, sequenceOf(road)))
+        assertNotNull(uniqueRoadProjection(drifted, 0.0, sequenceOf(road), confirmed))
+        assertNull(uniqueRoadProjection(drifted.copy(longitude = 34.00015), 0.0, sequenceOf(road), confirmed))
+        assertNull(uniqueRoadProjection(drifted, 55.0, sequenceOf(road), confirmed))
+        assertNull(uniqueRoadProjection(fix, 0.0, sequenceOf(road, northbound(34.00006)), confirmed))
+    }
+
+    @Test
+    fun onlyHoldsAConfirmedHeadingWithoutBearingWhileFixesMoveAlongTheRoad() {
+        val confirmed = requireNotNull(uniqueRoadProjection(fix, 0.0, sequenceOf(northbound(34.0))))
+        val forward = fix.copy(latitude = 32.00003, course = null, elapsedMs = 10_500L)
+        assertEquals(0.0, forward.roadMatchCourse(10_500L, fix, confirmed)!!, 0.01)
+        assertNull(forward.roadMatchCourse(10_500L, fix))
+        assertNull(forward.copy(longitude = 34.00005).roadMatchCourse(10_500L, fix, confirmed))
+    }
 }
