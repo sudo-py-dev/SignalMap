@@ -89,7 +89,13 @@ internal data class TravelHeadingTracker(val baseline: GpsFix? = null, val headi
 
 internal const val DRIVING_VIEW_TILT = 45.0
 
-internal fun headingChangeDegrees(from: Double, to: Double): Double = kotlin.math.abs((to - from + 540.0) % 360.0 - 180.0)
+internal fun shortestTurnDegrees(from: Double, to: Double): Double = ((to - from + 180.0) % 360.0 + 360.0) % 360.0 - 180.0
+
+internal fun headingChangeDegrees(from: Double, to: Double): Double = kotlin.math.abs(shortestTurnDegrees(from, to))
+
+internal fun followAnimationMs(previous: GpsFix, next: GpsFix): Int = ((next.elapsedMs - previous.elapsedMs) * 0.9).toInt().coerceIn(180, 900)
+
+internal fun interpolateLongitude(from: Double, to: Double, fraction: Float): Double = shortestTurnDegrees(0.0, from + shortestTurnDegrees(from, to) * fraction)
 
 internal fun drivingViewTilt(enabled: Boolean, hasDetailedMap: Boolean): Double = if (enabled && hasDetailedMap) DRIVING_VIEW_TILT else 0.0
 

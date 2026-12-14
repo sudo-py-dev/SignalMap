@@ -67,7 +67,7 @@ import java.text.DateFormat
 import java.util.Date
 import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
-private const val LIVE_FIX_INTERVAL_MS = 1_000L
+private const val LIVE_FIX_INTERVAL_MS = 500L
 
 class MainActivity : AppCompatActivity() {
     private val survey by lazy { ViewModelProvider(this)[SurveyModel::class.java] }
