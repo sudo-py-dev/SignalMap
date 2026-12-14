@@ -168,4 +168,20 @@
 
     <string name="search_map">חיפוש במפה</string>
     <string name="no_matching_places">לא נמצאו מקומות תואמים.</string>
+
+    <string name="radio_details">פרטים נוספים</string>
+    <string name="radio_details_done">סיום</string>
+
+    <string name="radio_station_optional">שם התחנה (לא חובה)</string>
+    <string name="radio_station_error">אפשר להזין עד %1$d תווים בשורה אחת.</string>
+    <string name="radio_station_value">תחנה: %1$s</string>
+    <string name="dialog_rssi_help">יש להעתיק את הקריאה ממכשיר הקשר, למשל %1$s. אם אין קריאה, אפשר להשאיר את השדה ריק.</string>
+    <string name="dialog_rssi_error">יש להזין מספר שלם, למשל %1$s, או לנקות את השדה.</string>
+    <string name="radio_snr_optional">SNR (dB, לא חובה)</string>
+    <string name="radio_snr_help">יחס האות לרעש שמוצג במכשיר הקשר.</string>
+    <string name="radio_snr_error">יש להזין ערך ב־dB או להשאיר ריק.</string>
+    <string name="radio_frequency_optional">תדר (MHz, לא חובה)</string>
+    <string name="radio_frequency_error">יש להזין תדר חיובי ב־MHz או להשאיר ריק.</string>
+    <string name="radio_snr_value">יחס אות לרעש %1$s dB</string>
+    <string name="radio_frequency_value">%1$s MHz</string>
 </resources>

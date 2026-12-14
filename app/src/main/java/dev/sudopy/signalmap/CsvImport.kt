@@ -35,7 +35,7 @@ internal fun readCheckCsv(input: Reader, checkActive: () -> Unit = {}): List<Che
     }
 
     val columns = splitCsvRecord(requireNotNull(record()).removePrefix("\uFEFF"))
-    val knownColumns = (CHECK_CSV_HEADER + ",snr_db,frequency_mhz,station_name").split(',')
+    val knownColumns = EXTENDED_CHECK_CSV_HEADER.split(',')
     require(columns.size in setOf(7, 9, 10, 12, 13) && columns == knownColumns.take(columns.size))
     return buildList {
         while (true) {
@@ -104,14 +104,15 @@ private fun csvCheck(fields: List<String>): Check {
 
         else -> throw IllegalArgumentException("Unknown location source")
     }
-    // Current main has no extended radio fields; never discard measurements silently.
-    require(fields.drop(10).all(String::isEmpty))
-    val rawRssi = fields.getOrNull(9)?.takeIf(String::isNotEmpty)?.toInt()
     val longRange = when (fields.getOrNull(7)) {
         "long" -> true
         "short" -> false
-        null, "" -> rawRssi != null
+        null, "" -> if (fields.size > 10) null else !fields.getOrNull(9).isNullOrEmpty()
         else -> throw IllegalArgumentException("Unknown range mode")
+    }
+    val station = fields.getOrNull(12)?.takeIf(String::isNotEmpty)?.let { value ->
+        val unescaped = if (value.startsWith('\'') && hasCsvFormulaPrefix(value.trimStart('\''))) value.drop(1) else value
+        requireNotNull(radioStationName(unescaped)).also { require(it == unescaped) }
     }
     return Check(
         id = 0,
@@ -121,6 +122,9 @@ private fun csvCheck(fields: List<String>): Check {
         fix = fix,
         rssiDbm = fields.getOrNull(8)?.takeIf(String::isNotEmpty)?.toInt(),
         longRange = longRange,
-        rawRssi = rawRssi,
+        rawRssi = fields.getOrNull(9)?.takeIf(String::isNotEmpty)?.toInt(),
+        snrDb = fields.getOrNull(10)?.takeIf(String::isNotEmpty)?.let { it.toDouble() + 0.0 },
+        frequencyMhz = fields.getOrNull(11)?.takeIf(String::isNotEmpty)?.toDouble(),
+        station = station,
     )
 }
