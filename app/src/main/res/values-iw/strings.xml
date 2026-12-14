@@ -49,6 +49,11 @@
     <string name="project_new_hint">תנו שם למקום או למסלול שאתם בודקים.</string>
     <string name="export_csv">ייצוא CSV</string>
     <string name="share_csv">שיתוף CSV</string>
+    <string name="import_csv">ייבוא CSV</string>
+    <string name="csv_importing">מייבא בדיקות לפרויקט הזה…</string>
+    <string name="csv_imported">הבדיקות מקובץ ה־CSV יובאו לפרויקט הזה.</string>
+    <string name="csv_import_empty">אין בדיקות חדשות לייבוא.</string>
+    <string name="csv_import_failed">לא ניתן לייבא את הקובץ. יש לבחור קובץ CSV תקין שיוצא מ־SignalMap.</string>
     <string name="share_png">שיתוף PNG</string>
     <string name="share_error">לא ניתן לשתף את הקובץ. נסו שוב.</string>
     <string name="loading">טוענים בדיקות שמורות…</string>

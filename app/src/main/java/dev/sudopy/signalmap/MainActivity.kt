@@ -107,6 +107,7 @@ class MainActivity : AppCompatActivity() {
     private var sharing by mutableStateOf(false)
     private var projectPickerOpen by mutableStateOf(false)
     private var pendingCsvProject: Long? = null
+    private var pendingCsvImportProject: Long? = null
     private val preferences by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
     private var theme by mutableStateOf(ThemeChoice.SYSTEM)
 
@@ -148,6 +149,18 @@ class MainActivity : AppCompatActivity() {
         survey.saveImage(uri, bitmap)
     }
 
+    private val importCsv = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val projectId = pendingCsvImportProject
+        pendingCsvImportProject = null
+        if (uri == null) return@registerForActivityResult
+        if (projectId == null) {
+            showStatus(R.string.csv_import_failed)
+        } else {
+            status = 0
+            survey.importCsv(uri, projectId)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val selectedRegion = preferences.getString("offline-map-region", "israel-north")
@@ -159,6 +172,7 @@ class MainActivity : AppCompatActivity() {
         showSavedChecks = savedInstanceState?.getBoolean("saved_checks_open") ?: false
         projectPickerOpen = savedInstanceState?.getBoolean("project_picker_open") ?: false
         pendingCsvProject = savedInstanceState?.getLong("csv_project", 0L)?.takeUnless { it == 0L }
+        pendingCsvImportProject = savedInstanceState?.getLong("csv_import_project", 0L)?.takeUnless { it == 0L }
         savedInstanceState?.getDoubleArray("picked_point")?.takeIf { it.size == 2 }?.let { pickedPoint = mapPoint(it[0], it[1]) }
         following = savedInstanceState?.getBoolean("following") ?: true
         resumeAfterPan = savedInstanceState?.getBoolean("resume_after_pan") ?: false
@@ -189,6 +203,12 @@ class MainActivity : AppCompatActivity() {
                     survey.imageSaved = false
                     showStatus(R.string.image_saved)
                 }
+            }
+            LaunchedEffect(survey.csvImportOutcome) {
+                val message = survey.csvImportOutcome ?: return@LaunchedEffect
+                saveNotice.currentSnackbarData?.dismiss()
+                saveNotice.showSnackbar(getString(message))
+                survey.consumeCsvImportOutcome()
             }
             LaunchedEffect(survey.savedCheck?.id) {
                 survey.savedCheck?.let { check ->
@@ -346,6 +366,7 @@ class MainActivity : AppCompatActivity() {
         outState.putBoolean("project_picker_open", projectPickerOpen)
         outState.putLong("survey_project", survey.project.id)
         pendingCsvProject?.let { outState.putLong("csv_project", it) }
+        pendingCsvImportProject?.let { outState.putLong("csv_import_project", it) }
         pickedPoint?.let { outState.putDoubleArray("picked_point", doubleArrayOf(it.latitude, it.longitude)) }
         outState.putBoolean("following", following)
         outState.putBoolean("resume_after_pan", resumeAfterPan)
@@ -359,6 +380,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun hasPrecise() = hasPreciseLocation(this)
+
+    private fun chooseCsvToImport() {
+        pendingCsvImportProject = survey.project.id
+        try {
+            importCsv.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream"))
+        } catch (_: ActivityNotFoundException) {
+            pendingCsvImportProject = null
+            showStatus(R.string.csv_import_failed)
+        }
+    }
 
     private fun showStatus(message: Int) {
         if (survey.busy) return
@@ -443,7 +474,8 @@ class MainActivity : AppCompatActivity() {
         var mapSearchOpen by rememberSaveable { mutableStateOf(false) }
         val mapVisible = !showSavedChecks
         val checkNotice = survey.status?.message?.takeIf {
-            it == R.string.open_error || it == R.string.save_error || it == R.string.remove_check_error
+            it == R.string.open_error || it == R.string.save_error || it == R.string.remove_check_error ||
+                it == R.string.csv_importing
         } ?: status.takeIf { it != 0 }
         val searchingMap = mapVisible && mapSearchOpen
         BackHandler(enabled = searchingMap) { mapSearchOpen = false }
@@ -545,6 +577,7 @@ class MainActivity : AppCompatActivity() {
                         onImage = ::openImagePreview,
                         onShare = { shareSurvey(it, mapLayer) },
                         sharing = sharing,
+                        onImportCsv = if (ready && pendingCsvImportProject == null) ::chooseCsvToImport else null,
                         onCsv = {
                             if (pendingCsvProject == null) {
                                 pendingCsvProject = survey.project.id

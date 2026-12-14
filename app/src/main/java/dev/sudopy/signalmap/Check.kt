@@ -66,8 +66,11 @@ internal fun usableFix(fix: GpsFix, tapMs: Long, nowMs: Long): Boolean = fix.lat
 
 internal suspend fun Flow<GpsFix>.firstUsableFix(tap: Long, now: () -> Long): GpsFix? = firstOrNull { usableFix(it, tap, now()) }
 
+internal const val CHECK_CSV_HEADER =
+    "survey_id,checked_at_utc,result,latitude,longitude,accuracy_m,gps_status,range_mode,rssi_dbm,rssi_raw,snr_db,frequency_mhz,station_name"
+
 internal fun writeCsvRows(checks: Sequence<Check>, out: Appendable) {
-    out.appendLine("survey_id,checked_at_utc,result,latitude,longitude,accuracy_m,gps_status,range_mode,rssi_dbm,rssi_raw,snr_db,frequency_mhz,station_name")
+    out.appendLine(CHECK_CSV_HEADER)
     checks.forEach { check ->
         val fix = check.fix
         out.appendLine(
@@ -93,10 +96,11 @@ internal fun writeCsvRows(checks: Sequence<Check>, out: Appendable) {
 }
 
 private fun csvStation(station: String): String {
-    val prefix = station.firstOrNull { !it.isWhitespace() && it.category != CharCategory.FORMAT }
-    val text = if (prefix != null && prefix in "=+-@＝＋－＠") "'$station" else station
+    val text = if (hasCsvFormulaPrefix(station.trimStart('\''))) "'$station" else station
     return "\"${text.replace("\"", "\"\"")}\""
 }
+
+internal fun hasCsvFormulaPrefix(value: String): Boolean = value.firstOrNull { !it.isWhitespace() && it.category != CharCategory.FORMAT }?.let { it in "=+-@＝＋－＠" } == true
 
 internal fun Check.signalLabel(context: android.content.Context): String? = rawRssi?.let { context.getString(R.string.raw_rssi_value, it) }
     ?: rssiDbm?.let { context.getString(R.string.rssi_value, it) }

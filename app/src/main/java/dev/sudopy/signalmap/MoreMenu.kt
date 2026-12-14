@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.MoreVert
@@ -41,6 +42,7 @@ internal fun MoreMenu(
     onCsv: () -> Unit,
     onShare: (ShareFormat) -> Unit,
     sharing: Boolean = false,
+    onImportCsv: (() -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val dismiss = { expanded = false }
@@ -53,7 +55,7 @@ internal fun MoreMenu(
             MoreMenuItem(Icons.Outlined.Settings, R.string.settings, dismiss, onSettings)
             if (locationNeeded) MoreMenuItem(Icons.Outlined.MyLocation, R.string.enable_location, dismiss, onLocation)
             if (surveyCanEnd) MoreMenuItem(Icons.Outlined.Flag, R.string.end_survey, dismiss, onEndSurvey)
-            if (imageAvailable || csvAvailable) GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
+            if (imageAvailable || csvAvailable || onImportCsv != null) GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
             if (imageAvailable) {
                 MoreMenuItem(Icons.Outlined.Image, R.string.image_export, dismiss, onImage)
                 MoreMenuItem(Icons.Outlined.Share, R.string.share_png, dismiss, { onShare(ShareFormat.PNG) }, !sharing)
@@ -62,6 +64,7 @@ internal fun MoreMenu(
                 MoreMenuItem(Icons.Outlined.Download, R.string.export_csv, dismiss, onCsv)
                 MoreMenuItem(Icons.Outlined.Share, R.string.share_csv, dismiss, { onShare(ShareFormat.CSV) }, !sharing)
             }
+            onImportCsv?.let { MoreMenuItem(Icons.Outlined.FileOpen, R.string.import_csv, dismiss, it) }
         }
     }
 }

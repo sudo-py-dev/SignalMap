@@ -53,6 +53,11 @@
     <string name="project_new_hint">Name the place or route you’re checking.</string>
     <string name="export_csv">Export CSV</string>
     <string name="share_csv">Share CSV</string>
+    <string name="import_csv">Import CSV</string>
+    <string name="csv_importing">Importing checks into this project…</string>
+    <string name="csv_imported">CSV checks imported into this project.</string>
+    <string name="csv_import_empty">No new checks to import.</string>
+    <string name="csv_import_failed">Couldn’t import the CSV. Choose a valid SignalMap export.</string>
     <string name="share_png">Share PNG</string>
     <string name="share_error">Couldn’t share the file. Try again.</string>
     <string name="loading">Loading saved checks…</string>
