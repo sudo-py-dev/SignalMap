@@ -5,6 +5,10 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -23,6 +27,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
@@ -31,6 +36,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
 internal enum class ThemeChoice(val label: Int) {
@@ -119,18 +125,37 @@ internal fun ThemePicker(theme: ThemeChoice, onTheme: (ThemeChoice) -> Unit) {
             ThemeChoice.entries.forEach { choice ->
                 val selected = theme == choice
                 val colors = MaterialTheme.colorScheme
-                Box(Modifier.weight(1f)) {
-                    val selection = if (selected) {
-                        Modifier.background(colors.surface.copy(alpha = 0.85f), GlassPanelShape)
-                            .border(glassRim(), GlassPanelShape)
-                    } else {
-                        Modifier
-                    }
+                val interaction = remember { MutableInteractionSource() }
+                val pressed by interaction.collectIsPressedAsState()
+                val hovered by interaction.collectIsHoveredAsState()
+                val focused by interaction.collectIsFocusedAsState()
+                val selection = if (selected) {
+                    Modifier.background(colors.surface.copy(alpha = 0.85f), GlassPanelShape)
+                        .border(glassRim(), GlassPanelShape)
+                } else {
+                    Modifier
+                }
+                val feedback = when {
+                    pressed -> colors.onSurface.copy(alpha = 0.12f)
+                    focused -> colors.onSurface.copy(alpha = 0.10f)
+                    hovered -> colors.onSurface.copy(alpha = 0.08f)
+                    else -> Color.Transparent
+                }
+                Box(Modifier.weight(1f).clip(GlassPanelShape).then(selection)) {
                     Column(
-                        Modifier.fillMaxSize().then(selection).selectable(selected, role = Role.RadioButton) {
-                            view.signalHaptic()
-                            onTheme(choice)
-                        }.padding(horizontal = Dimens.spaceXs, vertical = Dimens.spaceL),
+                        Modifier.fillMaxSize()
+                            .background(feedback, GlassPanelShape)
+                            .selectable(
+                                selected = selected,
+                                interactionSource = interaction,
+                                indication = null,
+                                role = Role.RadioButton,
+                            ) {
+                                if (!selected) {
+                                    view.signalHaptic()
+                                    onTheme(choice)
+                                }
+                            }.padding(horizontal = Dimens.spaceXs, vertical = Dimens.spaceL),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
                     ) {
@@ -140,7 +165,12 @@ internal fun ThemePicker(theme: ThemeChoice, onTheme: (ThemeChoice) -> Unit) {
                             ThemeChoice.DARK -> Icons.Outlined.DarkMode
                         }
                         Icon(icon, null, tint = if (selected) colors.tertiary else colors.onSurfaceVariant)
-                        Text(stringResource(choice.label), style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        Text(
+                            stringResource(choice.label),
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.labelLarge,
+                            textAlign = TextAlign.Center,
+                        )
                     }
                     if (selected) Icon(Icons.Outlined.CheckCircle, null, Modifier.align(Alignment.TopEnd).padding(Dimens.spaceS).size(Dimens.spaceL), tint = colors.tertiary)
                 }
