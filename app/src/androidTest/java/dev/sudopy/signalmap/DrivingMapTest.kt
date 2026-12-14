@@ -36,8 +36,8 @@ class DrivingMapTest {
 
     @Test
     fun drivingViewTurnsAndKeepsHeadingAtAStop() {
-        fun fix(course: Float, speed: Float, longitude: Double = 35.53152) = GpsFix(32.79396, longitude, 7f, SystemClock.elapsedRealtime(), speedMps = speed, course = course)
-        val location = mutableStateOf(fix(0f, 12f))
+        val start = GpsFix(32.79396, 35.53152, 40f, SystemClock.elapsedRealtime() - 10_000L, speedMps = 12f)
+        val location = mutableStateOf(start)
         val map = AtomicReference<MapLibreMap>()
         lateinit var root: ViewGroup
         rule.setContent {
