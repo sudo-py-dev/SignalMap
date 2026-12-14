@@ -96,6 +96,7 @@
     <string name="image_error">Couldn’t save the survey image.</string>
     <string name="image_export">Export survey image</string>
     <string name="map_driving_view">Driving view</string>
+    <string name="map_reset_north">Reset map to north</string>
     <string name="map_recenter">Follow my location</string>
     <string name="map_stop_following">Stop following my location</string>
     <string name="map_tap_hint">Checks save where you are. Tap the map to pick another spot.</string>

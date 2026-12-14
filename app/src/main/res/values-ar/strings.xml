@@ -100,6 +100,7 @@
     <string name="image_error">تعذّر حفظ صورة المسح.</string>
     <string name="image_export">تصدير صورة المسح</string>
     <string name="map_driving_view">عرض القيادة</string>
+    <string name="map_reset_north">إعادة توجيه الخريطة نحو الشمال</string>
     <string name="map_recenter">تتبّع موقعي</string>
     <string name="map_stop_following">إيقاف تتبّع موقعي</string>
     <string name="map_tap_hint">تُحفظ الاختبارات في موقعك. المس الخريطة لاختيار مكان آخر.</string>

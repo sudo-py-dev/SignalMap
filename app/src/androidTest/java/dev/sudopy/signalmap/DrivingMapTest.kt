@@ -72,6 +72,39 @@ class DrivingMapTest {
     }
 
     @Test
+    fun northResetKeepsFollowingWhenGpsReturns() {
+        val start = GpsFix(32.79, 35.47, 5f, SystemClock.elapsedRealtime() - 1_000L, speedMps = 12f, course = 90f)
+        val location = mutableStateOf<GpsFix?>(start)
+        val reset = mutableStateOf(0)
+        val map = AtomicReference<MapLibreMap>()
+        lateinit var root: ViewGroup
+        rule.setContent {
+            root = LocalView.current.rootView as ViewGroup
+            OfflineFieldMap(
+                null, MapLayer.STREET, emptyList(), null, location.value, location.value, true, 0,
+                onPan = {}, onPick = { _, _ -> }, onLoaded = {}, onSavedPoint = {}, onClearPick = {},
+                drivingView = true, northUp = reset.value > 0, northResetRequest = reset.value,
+            )
+        }
+        rule.waitUntil(15_000) { rule.onAllNodes(hasTestTag("map-tiles-ready")).fetchSemanticsNodes().isNotEmpty() }
+        rule.runOnIdle { root.descendants.filterIsInstance<MapView>().first().getMapAsync { map.set(it) } }
+        rule.waitUntil(5_000) { rule.runOnUiThread { map.get()?.cameraPosition?.bearing == 90.0 } }
+        rule.runOnIdle {
+            reset.value++
+            location.value = null
+        }
+        rule.waitUntil(5_000) { rule.runOnUiThread { map.get()?.cameraPosition?.bearing == 0.0 } }
+        val recovered = start.copy(longitude = 35.472, elapsedMs = SystemClock.elapsedRealtime())
+        rule.runOnIdle { location.value = recovered }
+        rule.waitUntil(5_000) {
+            rule.runOnUiThread {
+                val position = map.get().cameraPosition
+                position.bearing == 0.0 && abs(requireNotNull(position.target).longitude - recovered.longitude) < 0.00001
+            }
+        }
+    }
+
+    @Test
     fun drivingViewTurnsAndKeepsHeadingAtAStop() {
         val start = GpsFix(32.79396, 35.53152, 40f, SystemClock.elapsedRealtime() - 10_000L, speedMps = 12f)
         val location = mutableStateOf(start)

@@ -70,4 +70,34 @@ class MapLocationAcquisitionTest {
         assertEquals(fused, first)
         assertFalse(startedGps)
     }
+
+    @Test fun aStalledMapListenerRestartsAndSkipsTheOldCachedFix() = runBlocking {
+        var subscriptions = 0
+        var firstListenerClosed = false
+        val recovered = withTimeout(2_000L) {
+            recoveringMapLocation(
+                open = {
+                    when (++subscriptions) {
+                        1 -> flow {
+                            try {
+                                emit(fused)
+                                awaitCancellation()
+                            } finally {
+                                firstListenerClosed = true
+                            }
+                        }
+
+                        else -> {
+                            assertTrue(firstListenerClosed)
+                            flowOf(fused.copy(cached = true), gps)
+                        }
+                    }
+                },
+                now = { now },
+                timeoutMs = 30L,
+                retryMs = 1L,
+            ).take(3).toList()
+        }
+        assertEquals(listOf(fused, null, gps), recovered)
+    }
 }

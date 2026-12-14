@@ -94,6 +94,8 @@ internal fun OfflineFieldMap(
     onSaveCamera: (CameraPosition) -> Unit = {},
     onRecentered: (Int) -> Unit = {},
     drivingView: Boolean = false,
+    northUp: Boolean = false,
+    northResetRequest: Int = 0,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -132,6 +134,7 @@ internal fun OfflineFieldMap(
             if (!alive) return@getMapAsync
             instance.uiSettings.isLogoEnabled = false
             instance.uiSettings.isAttributionEnabled = false
+            instance.uiSettings.isCompassEnabled = false
             instance.addOnCameraMoveStartedListener { reason ->
                 moving = true
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) latestPan()
@@ -213,7 +216,7 @@ internal fun OfflineFieldMap(
             style.setPointLayer(id, result.style.ink.toArgb(), 7f, pinned.filter { it.result == result }.mapNotNull { it.fix })
         }
     }
-    var previousTarget by remember(view, following, archive, recenterRequest, drivingView) { mutableStateOf<GpsFix?>(null) }
+    var previousTarget by remember(view, following, archive, recenterRequest, drivingView, cameraHint != null) { mutableStateOf<GpsFix?>(null) }
     var travelTracker by remember(view, drivingView, live != null) { mutableStateOf(TravelHeadingTracker()) }
     var arrowBearing by remember(view, drivingView, live != null) { mutableStateOf<Double?>(null) }
     var automaticBearing by remember(live) { mutableStateOf(live?.automaticDrivingHeading(SystemClock.elapsedRealtime())) }
@@ -252,7 +255,14 @@ internal fun OfflineFieldMap(
         val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
         style.setPointLayer("picked-point", 0xFF234E91.toInt(), 8f, listOfNotNull(picked))
     }
-    LaunchedEffect(map, cameraInitialized, following, cameraHint, archive, recenterRequest, drivingView) {
+    LaunchedEffect(map, northResetRequest, northUp) {
+        if (!northUp || northResetRequest == 0) return@LaunchedEffect
+        map?.let { instance ->
+            val current = instance.cameraPosition
+            instance.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(current).bearing(0.0).build()))
+        }
+    }
+    LaunchedEffect(map, cameraInitialized, following, cameraHint, archive, recenterRequest, drivingView, northUp) {
         val fix = cameraHint?.takeIf { usableCameraFix(it, SystemClock.elapsedRealtime()) } ?: return@LaunchedEffect
         if (drivingView) travelTracker = travelTracker.advance(fix)
         if (!following || !cameraInitialized) return@LaunchedEffect
@@ -267,10 +277,14 @@ internal fun OfflineFieldMap(
             val current = it.cameraPosition
             if (previous != null && fix.elapsedMs <= previous.elapsedMs) return@let
             val desired = travelTracker.heading ?: arrowBearing
-            val bearing = if (drivingView) desired ?: current.bearing else followBearing(previous, fix, current.bearing)
+            val bearing = when {
+                northUp -> 0.0
+                drivingView -> desired ?: current.bearing
+                else -> followBearing(previous, fix, current.bearing)
+            }
             val tilt = drivingViewTilt(drivingView, archive != null)
-            val turned = drivingView && desired != null && headingChangeDegrees(arrowBearing ?: current.bearing, bearing) >= 2.0
-            if (drivingView && desired != null) arrowBearing = bearing
+            val turned = !northUp && drivingView && desired != null && headingChangeDegrees(arrowBearing ?: current.bearing, bearing) >= 2.0
+            if (drivingView && desired != null) arrowBearing = desired
             if (!shouldMoveCamera(previous, fix) && !turned) return@let
             val position = CameraPosition.Builder(current).target(target).zoom(zoom).bearing(bearing).tilt(tilt).build()
             val update = CameraUpdateFactory.newCameraPosition(position)

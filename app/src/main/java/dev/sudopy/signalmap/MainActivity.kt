@@ -1,6 +1,7 @@
 package dev.sudopy.signalmap
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
 import android.location.LocationManager
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.AddLocationAlt
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LocationSearching
 import androidx.compose.material.icons.outlined.Map
@@ -69,6 +71,7 @@ import java.util.Date
 import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
 private const val LIVE_FIX_INTERVAL_MS = 500L
+private const val DRIVING_BROWSE_TIMEOUT_MS = 8_000L
 
 class MainActivity : AppCompatActivity() {
     private val survey by lazy { ViewModelProvider(this)[SurveyModel::class.java] }
@@ -84,6 +87,10 @@ class MainActivity : AppCompatActivity() {
     private var liveFix by mutableStateOf<GpsFix?>(null)
     private var cameraFix by mutableStateOf<GpsFix?>(null)
     private var following by mutableStateOf(true)
+    private var resumeAfterPan by mutableStateOf(false)
+    private var panRevision by mutableIntStateOf(0)
+    private var northUp by mutableStateOf(false)
+    private var northResetRequest by mutableIntStateOf(0)
     private var removalCandidate by mutableStateOf<Check?>(null)
     private var layerOverride by mutableStateOf<MapLayer?>(null)
     private var preferredLayer by mutableStateOf<MapLayer?>(null)
@@ -104,6 +111,7 @@ class MainActivity : AppCompatActivity() {
     private var imageLoading by mutableStateOf(false)
     private var sharing by mutableStateOf(false)
     private var imageRows by mutableStateOf<List<Check>?>(null)
+    private var imageSaveFailed by mutableStateOf(false)
     private var projectPickerOpen by mutableStateOf(false)
     private var pendingCsvProject: Long? = null
     private val preferences by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
@@ -135,10 +143,12 @@ class MainActivity : AppCompatActivity() {
 
     private val exportImage = registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
         val bitmap = survey.pendingImage
-        survey.pendingImage = null
-        if (uri == null) return@registerForActivityResult
+        if (uri == null) {
+            survey.pendingImage = null
+            return@registerForActivityResult
+        }
         if (bitmap == null) {
-            showStatus(R.string.image_error)
+            if (imageRows != null) imageSaveFailed = true else showStatus(R.string.image_error)
             return@registerForActivityResult
         }
         lifecycleScope.launch {
@@ -149,7 +159,13 @@ class MainActivity : AppCompatActivity() {
                     }
                 }.isSuccess
             }
-            showStatus(if (saved) R.string.image_saved else R.string.image_error)
+            survey.pendingImage = null
+            if (saved) {
+                imageRows = null
+                showStatus(R.string.image_saved)
+            } else {
+                imageSaveFailed = true
+            }
         }
     }
 
@@ -166,6 +182,8 @@ class MainActivity : AppCompatActivity() {
         pendingCsvProject = savedInstanceState?.getLong("csv_project", 0L)?.takeUnless { it == 0L }
         savedInstanceState?.getDoubleArray("picked_point")?.takeIf { it.size == 2 }?.let { pickedPoint = mapPoint(it[0], it[1]) }
         following = savedInstanceState?.getBoolean("following") ?: true
+        resumeAfterPan = savedInstanceState?.getBoolean("resume_after_pan") ?: false
+        northUp = savedInstanceState?.getBoolean("north_up") ?: false
         drivingView = preferences.getBoolean("driving-view", false)
         survey.start(
             savedInstanceState?.getLong("session", 0L)?.takeUnless { it == 0L },
@@ -263,8 +281,14 @@ class MainActivity : AppCompatActivity() {
             showLocationIntro = true
             return
         }
+        northUp = false
+        resumeFollowing()
+    }
+
+    private fun resumeFollowing() {
         pickedPoint = null
         following = true
+        resumeAfterPan = false
         recenterRequest++
         val fix = cameraFix?.takeIf { usableCameraFix(it, SystemClock.elapsedRealtime()) }
         pendingRecenterFix = fix == null
@@ -274,8 +298,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun stopFollowing() {
         following = false
+        resumeAfterPan = false
         pendingRecenterFix = false
         locationNotice = 0
+    }
+
+    private fun pauseFollowingForPan() {
+        val shouldResume = drivingView && pickedPoint == null && (following || resumeAfterPan)
+        stopFollowing()
+        if (shouldResume) {
+            resumeAfterPan = true
+            panRevision++
+        }
     }
 
     private fun finishRecenter(fix: GpsFix?) {
@@ -326,6 +360,8 @@ class MainActivity : AppCompatActivity() {
         pendingCsvProject?.let { outState.putLong("csv_project", it) }
         pickedPoint?.let { outState.putDoubleArray("picked_point", doubleArrayOf(it.latitude, it.longitude)) }
         outState.putBoolean("following", following)
+        outState.putBoolean("resume_after_pan", resumeAfterPan)
+        outState.putBoolean("north_up", northUp)
         survey.session?.let { outState.putLong("session", it) }
     }
 
@@ -388,6 +424,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun openImagePreview() {
         if (imageLoading || survey.pendingImage != null) return
+        imageSaveFailed = false
         imageLoading = true
         val projectId = survey.project.id
         lifecycleScope.launch {
@@ -417,12 +454,29 @@ class MainActivity : AppCompatActivity() {
             status = 0
             pickedPoint = null
         }
-        LaunchedEffect(cameraFix, pendingRecenterFix, following) {
-            val fix = pendingCameraFix(pendingRecenterFix && following, cameraFix, SystemClock.elapsedRealtime())
+        LaunchedEffect(liveFix, pendingRecenterFix, following, mapArchive) {
+            val fix = pendingCameraFix(following, liveFix, SystemClock.elapsedRealtime())
             if (fix != null) {
-                pendingRecenterFix = false
-                recenterRequest++
-                finishRecenter(fix)
+                val outsideRegion = recenterState(fix, mapRegionFor(mapArchive)?.bounds) == RecenterState.OutsideRegion
+                if (pendingRecenterFix || outsideRegion != showRecenterOverview) {
+                    pendingRecenterFix = false
+                    recenterRequest++
+                    finishRecenter(fix)
+                }
+            }
+        }
+        LaunchedEffect(resumeAfterPan, panRevision, mapVisible, mapForeground) {
+            if (resumeAfterPan && mapVisible && mapForeground) {
+                delay(DRIVING_BROWSE_TIMEOUT_MS)
+                resumeFollowing()
+            }
+        }
+        LaunchedEffect(mapVisible, mapForeground, mapPermission) {
+            if (mapVisible && mapForeground && mapPermission) {
+                while (true) {
+                    systemLocation = locationIsOn()
+                    delay(2_000L)
+                }
             }
         }
         LaunchedEffect(mapVisible, mapForeground, mapPermission, systemLocation, locationRetry) {
@@ -430,10 +484,18 @@ class MainActivity : AppCompatActivity() {
             liveFix = null
             if (mapVisible && mapForeground && mapPermission && systemLocation) {
                 try {
-                    liveFixes(applicationContext, LIVE_FIX_INTERVAL_MS).collect { (fix, cached) ->
-                        if (!usableCameraFix(fix, SystemClock.elapsedRealtime())) return@collect
-                        if (fix.elapsedMs >= (cameraFix?.elapsedMs ?: 0L)) cameraFix = fix
-                        if ((!cached || liveFix == null) && fix.elapsedMs >= (liveFix?.elapsedMs ?: 0L)) liveFix = fix
+                    recoveringMapLocation({ liveFixes(applicationContext, LIVE_FIX_INTERVAL_MS) }, SystemClock::elapsedRealtime).collect { sample ->
+                        if (sample == null) {
+                            if (following && liveFix != null) {
+                                pendingRecenterFix = true
+                                locationNotice = R.string.gps_wait
+                            }
+                            cameraFix = null
+                            liveFix = null
+                        } else {
+                            if (sample.fix.elapsedMs >= (cameraFix?.elapsedMs ?: 0L)) cameraFix = sample.fix
+                            if (!sample.cached) liveFix = sample.fix
+                        }
                     }
                 } finally {
                     cameraFix = null
@@ -643,12 +705,19 @@ class MainActivity : AppCompatActivity() {
                 archive = mapArchive,
                 mapLayer = mapLayer,
                 sharing = sharing,
+                saving = survey.pendingImage != null,
+                saveFailed = imageSaveFailed,
                 onShare = { shareSurvey(ShareFormat.PNG, mapLayer, it) },
             ) { bitmap ->
                 if (survey.pendingImage == null) {
+                    imageSaveFailed = false
                     survey.pendingImage = bitmap
-                    imageRows = null
-                    exportImage.launch("SignalMap-survey.png")
+                    try {
+                        exportImage.launch("SignalMap-survey.png")
+                    } catch (_: ActivityNotFoundException) {
+                        survey.pendingImage = null
+                        imageSaveFailed = true
+                    }
                 }
             }
         }
@@ -886,7 +955,7 @@ class MainActivity : AppCompatActivity() {
                 onSavedPoint = { check ->
                     if (!survey.busy && !survey.changingProject && !imageLoading) removalCandidate = check
                 },
-                onPan = ::stopFollowing,
+                onPan = ::pauseFollowingForPan,
                 onPick = { latitude, longitude ->
                     if (!survey.busy && !survey.surveyStopped && survey.ready) {
                         mapPoint(latitude, longitude)?.let {
@@ -902,6 +971,8 @@ class MainActivity : AppCompatActivity() {
                 },
                 modifier = Modifier.fillMaxSize(),
                 drivingView = drivingView,
+                northUp = northUp,
+                northResetRequest = northResetRequest,
                 onRecentered = { request ->
                     if (request == recenterRequest) acknowledgedRecenterRequest = request
                 },
@@ -947,7 +1018,7 @@ class MainActivity : AppCompatActivity() {
             }
             val recenter: @Composable () -> Unit = {
                 RecenterMapButton(
-                    following = following && mapPermission && systemLocation && (cameraFix != null || pendingRecenterFix),
+                    following = following && mapPermission && systemLocation,
                     onFollow = ::followMe,
                     onUnfollow = ::stopFollowing,
                 )
@@ -957,6 +1028,12 @@ class MainActivity : AppCompatActivity() {
                 horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
             ) {
                 if (compactMap) recenter()
+                GlassIconButton(onClick = {
+                    northUp = true
+                    northResetRequest++
+                }, overContent = true) {
+                    Icon(Icons.Outlined.Explore, stringResource(R.string.map_reset_north))
+                }
                 Box {
                     GlassIconButton(onClick = { layerPicker = true }, overContent = true) {
                         Icon(Icons.Outlined.Layers, stringResource(mapLayer.label))
@@ -995,7 +1072,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (mapLoaded && (unpinned > 0 || survey.hasOlderPins)) {
-            val endPadding = if (compactMap) Dimens.touchTarget * 2 + Dimens.spaceL + Dimens.spaceS else Dimens.toolbarHeight + Dimens.spaceM
+            val buttonCount = if (compactMap) 3 else 2
+            val endPadding = Dimens.touchTarget * buttonCount + Dimens.spaceL + Dimens.spaceS * (buttonCount - 1)
             Box(Modifier.fillMaxSize().padding(start = Dimens.spaceM, end = endPadding), contentAlignment = Alignment.TopStart) {
                 GlassPanel(shape = GlassControlShape, overContent = true) {
                     Column(Modifier.padding(Dimens.spaceM)) {
