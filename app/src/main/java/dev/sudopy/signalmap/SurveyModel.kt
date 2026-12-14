@@ -14,6 +14,8 @@ import android.os.SystemClock
 import androidx.compose.runtime.*
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationListenerCompat
+import androidx.core.location.LocationManagerCompat
+import androidx.core.location.LocationRequestCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -354,7 +356,10 @@ private fun gpsFixes(context: Context, intervalMs: Long, provider: String = Loca
             close()
         } else {
             manager.getLastKnownLocation(provider)?.let { trySend(LocationSample(it.toFix(), cached = true)) }
-            manager.requestLocationUpdates(provider, intervalMs, 0f, listener, Looper.getMainLooper())
+            val request = LocationRequestCompat.Builder(intervalMs)
+                .setQuality(LocationRequestCompat.QUALITY_HIGH_ACCURACY)
+                .build()
+            LocationManagerCompat.requestLocationUpdates(manager, provider, request, listener, Looper.getMainLooper())
         }
     } catch (_: SecurityException) {
         close()

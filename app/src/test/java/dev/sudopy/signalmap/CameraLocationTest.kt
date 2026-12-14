@@ -61,7 +61,11 @@ class CameraLocationTest {
         val north = OfflineRegionBounds(34.77, 32.36, 35.96, 33.34)
         val firstFix = GpsFix(32.79, 35.53, 8f, now + 8_000)
         assertNull(pendingCameraFix(true, null, now))
-        assertNull(pendingCameraFix(true, firstFix.copy(accuracyM = 135f), now + 8_000))
+        assertNull(pendingCameraFix(true, firstFix.copy(accuracyM = 251f), now + 8_000))
+        val approximate = firstFix.copy(accuracyM = 116.1f, elapsedMs = now + 7_000)
+        assertEquals(approximate, pendingCameraFix(true, approximate, now + 7_000))
+        assertFalse(usableFix(approximate, now + 7_000, now + 7_000))
+        assertTrue(shouldMoveCamera(approximate, firstFix))
         assertEquals(RecenterState.Ready, recenterState(pendingCameraFix(true, firstFix, now + 8_000), north))
         assertNull(pendingCameraFix(false, firstFix, now + 8_000))
     }
