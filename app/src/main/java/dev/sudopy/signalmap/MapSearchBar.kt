@@ -2,11 +2,14 @@ package dev.sudopy.signalmap
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PinDrop
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -14,10 +17,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -79,13 +87,57 @@ internal fun MapSearchBar(
             horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GlassField(
-                query,
-                { query = it.take(120).replace('\n', ' ').replace('\r', ' ') },
-                { Text(stringResource(R.string.search_map)) },
-                Modifier.weight(1f).focusRequester(focus).testTag("map-search-input"),
+            GlassMapSearchInput(
+                value = query,
+                onValueChange = { query = it.take(120).replace('\n', ' ').replace('\r', ' ') },
+                modifier = Modifier.weight(1f).focusRequester(focus).testTag("map-search-input"),
             )
             trailingAction()
         }
     }
+}
+
+@Composable
+private fun GlassMapSearchInput(value: String, onValueChange: (String) -> Unit, modifier: Modifier) {
+    val label = stringResource(R.string.search_map)
+    val colors = MaterialTheme.colorScheme
+    val textStyle = MaterialTheme.typography.bodyLarge
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.semantics { contentDescription = label },
+        singleLine = true,
+        textStyle = textStyle.copy(color = colors.onSurface),
+        cursorBrush = SolidColor(colors.primary),
+        decorationBox = { input ->
+            GlassPanel(Modifier.fillMaxWidth(), shape = GlassActionShape, overContent = true) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget)
+                        .padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Outlined.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(Dimens.selectionIcon),
+                        tint = colors.onSurfaceVariant,
+                    )
+                    Box(Modifier.weight(1f)) {
+                        if (value.isEmpty()) {
+                            Text(
+                                label,
+                                Modifier.clearAndSetSemantics {},
+                                color = colors.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = textStyle,
+                            )
+                        }
+                        input()
+                    }
+                }
+            }
+        },
+    )
 }
