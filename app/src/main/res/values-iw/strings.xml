@@ -17,6 +17,7 @@
     <string name="removed_check">הבדיקה נמחקה.</string>
     <string name="remove_check_error">לא ניתן למחוק את הבדיקה. נסו שוב.</string>
     <string name="good">טוב</string>
+    <string name="medium">בינוני</string>
     <string name="weak">חלש</string>
     <string name="no_contact">אין קשר</string>
     <string name="gps_ready">אפשר להשתמש ב-GPS.</string>
@@ -79,7 +80,7 @@
     <string name="rssi_error">יש להזין מספר שלם או להשאיר את השדה ריק.</string>
     <string name="rssi_value">עוצמת קליטה: %1$d dBm</string>
     <string name="image_title">סבב בדיקות SignalMap</string>
-    <string name="image_disclaimer">נקודות שנרשמו בלבד. הרקע מיועד להתמצאות ולא להערכת כיסוי.</string>
+    <string name="image_manual_points_note">הנקודות סומנו ידנית על המפה ועשויות להיות פחות מדויקות.</string>
     <string name="image_coordinates">%1$.5f, %2$.5f</string>
     <string name="image_counts">%1$d נקודות בתרשים • %2$d בדיקות בלי GPS</string>
     <string name="image_preview">תצוגה מקדימה של תרשים הבדיקות</string>
@@ -93,7 +94,9 @@
     <string name="image_error">לא הצלחנו לשמור את תמונת הסבב.</string>
     <string name="image_export">ייצוא תמונת סבב</string>
     <string name="map_driving_view">תצוגת נהיגה</string>
+    <string name="map_reset_north">איפוס המפה לכיוון צפון</string>
     <string name="map_recenter">לעקוב אחרי המיקום שלי</string>
+    <string name="map_stop_following">להפסיק לעקוב אחרי המיקום שלי</string>
     <string name="map_tap_hint">בדיקות נשמרות איפה שאתם נמצאים. נגיעה במפה בוחרת נקודה אחרת.</string>
     <string name="map_point_picked">בודקים בנקודה שבחרתם</string>
     <string name="map_use_my_location">המיקום שלי</string>

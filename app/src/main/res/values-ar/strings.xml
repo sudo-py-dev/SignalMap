@@ -17,6 +17,7 @@
     <string name="removed_check">تم حذف الفحص.</string>
     <string name="remove_check_error">تعذّر حذف الفحص. حاول مرة أخرى.</string>
     <string name="good">جيد</string>
+    <string name="medium">متوسط</string>
     <string name="weak">ضعيف</string>
     <string name="no_contact">لا اتصال</string>
     <string name="gps_ready">نظام تحديد المواقع جاهز.</string>
@@ -85,7 +86,7 @@
     <string name="rssi_error">أدخل عددًا صحيحًا أو اترك الحقل فارغًا.</string>
     <string name="rssi_value">قوة الإشارة: %1$d dBm</string>
     <string name="image_title">مسح SignalMap</string>
-    <string name="image_disclaimer">النقاط المسجلة فقط. الخلفية للمرجع وليست تقديرًا للتغطية.</string>
+    <string name="image_manual_points_note">قد تكون النقاط المحددة يدويًا على الخريطة أقل دقة.</string>
     <string name="image_coordinates">%1$.5f، %2$.5f</string>
     <string name="image_counts">%1$d نقطة مرسومة • %2$d اختبار بلا موقع</string>
     <string name="image_preview">معاينة صورة المسح</string>
@@ -99,7 +100,9 @@
     <string name="image_error">تعذّر حفظ صورة المسح.</string>
     <string name="image_export">تصدير صورة المسح</string>
     <string name="map_driving_view">عرض القيادة</string>
+    <string name="map_reset_north">إعادة توجيه الخريطة نحو الشمال</string>
     <string name="map_recenter">تتبّع موقعي</string>
+    <string name="map_stop_following">إيقاف تتبّع موقعي</string>
     <string name="map_tap_hint">تُحفظ الاختبارات في موقعك. المس الخريطة لاختيار مكان آخر.</string>
     <string name="map_point_picked">الاختبار في المكان الذي اخترته</string>
     <string name="map_use_my_location">استخدم موقعي</string>

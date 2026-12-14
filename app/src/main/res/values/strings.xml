@@ -21,6 +21,7 @@
     <string name="removed_check">Check deleted.</string>
     <string name="remove_check_error">Couldn’t delete the check. Try again.</string>
     <string name="good">Good</string>
+    <string name="medium">Medium</string>
     <string name="weak">Weak</string>
     <string name="no_contact">No contact</string>
     <string name="gps_ready">GPS is ready to use.</string>
@@ -81,7 +82,7 @@
     <string name="rssi_error">Enter a whole number or leave the field blank.</string>
     <string name="rssi_value">RSSI: %1$d dBm</string>
     <string name="image_title">SignalMap survey</string>
-    <string name="image_disclaimer">Recorded points only. The background is for reference, not a coverage estimate.</string>
+    <string name="image_manual_points_note">Points placed manually on the map may be less accurate.</string>
     <string name="image_coordinates">%1$.5f, %2$.5f</string>
     <string name="image_counts">%1$d plotted • %2$d checks without GPS</string>
     <string name="image_preview">Preview of the survey image</string>
@@ -95,7 +96,9 @@
     <string name="image_error">Couldn’t save the survey image.</string>
     <string name="image_export">Export survey image</string>
     <string name="map_driving_view">Driving view</string>
+    <string name="map_reset_north">Reset map to north</string>
     <string name="map_recenter">Follow my location</string>
+    <string name="map_stop_following">Stop following my location</string>
     <string name="map_tap_hint">Checks save where you are. Tap the map to pick another spot.</string>
     <string name="map_point_picked">Checking at the spot you picked</string>
     <string name="map_use_my_location">Use my location</string>

@@ -70,7 +70,7 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
     internal var historyError by mutableStateOf(false)
         private set
     private var olderJob: Job? = null
-    internal var pendingImage: Bitmap? = null
+    internal var pendingImage by mutableStateOf<Bitmap?>(null)
 
     // Keep the viewport across history navigation and recreation, never the MapView itself.
     internal val viewports = mutableMapOf<Pair<Long, String?>, org.maplibre.android.camera.CameraPosition>()

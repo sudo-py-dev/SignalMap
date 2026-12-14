@@ -4,7 +4,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import java.time.Instant
 
-enum class Result(val label: Int) { GOOD(R.string.good), WEAK(R.string.weak), NO_CONTACT(R.string.no_contact) }
+enum class Result(val label: Int) {
+    GOOD(R.string.good),
+    MEDIUM(R.string.medium),
+    WEAK(R.string.weak),
+    NO_CONTACT(R.string.no_contact),
+}
 
 /** A check location. [pickedOnMap] marks a point the user tapped instead of a GPS reading; it has no accuracy. */
 data class GpsFix(

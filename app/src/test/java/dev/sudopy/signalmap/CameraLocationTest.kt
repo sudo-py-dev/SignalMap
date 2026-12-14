@@ -10,6 +10,32 @@ class CameraLocationTest {
     private val now = 100_000L
     private val fix = GpsFix(32.1, 34.7, 8f, now)
 
+    @Test fun markerAnimationTakesTheShortWayAcrossHeadingAndLongitudeWrap() {
+        assertEquals(4.0, shortestTurnDegrees(358.0, 2.0), 0.01)
+        assertEquals(-4.0, shortestTurnDegrees(2.0, 358.0), 0.01)
+        assertEquals(-180.0, interpolateLongitude(179.8, -179.8, 0.5f), 0.01)
+        assertEquals(900, followAnimationMs(fix, fix.copy(elapsedMs = now + 1_000)))
+        assertEquals(180, followAnimationMs(fix, fix.copy(elapsedMs = now + 100)))
+    }
+
+    @Test fun gyroOnlyAddsABoundedClockwiseCorrectionAroundGravity() {
+        val up = floatArrayOf(0f, 9.81f, 0f)
+        val rightTurn = floatArrayOf(0f, -0.5f, 0f)
+        assertEquals(2.86f, gyroTurnDegrees(0f, rightTurn, up, 0.1), 0.01f)
+        assertEquals(15f, gyroTurnDegrees(14f, rightTurn, up, 0.1), 0.01f)
+        assertEquals(0f, gyroTurnDegrees(0f, floatArrayOf(-0.5f, 0f, 0f), up, 0.1), 0.01f)
+        assertEquals(0f, gyroTurnDegrees(0f, rightTurn, up, 0.2), 0.01f)
+    }
+
+    @Test fun automaticDrivingArrowRequiresFreshAndReliableDrivingCourse() {
+        val driving = fix.copy(speedMps = 12f, course = 90f)
+        assertEquals(90.0, driving.automaticDrivingHeading(now)!!, 0.01)
+        assertNull(driving.copy(speedMps = 2f).automaticDrivingHeading(now))
+        assertNull(driving.copy(course = null).automaticDrivingHeading(now))
+        assertNull(driving.copy(accuracyM = 40f).automaticDrivingHeading(now))
+        assertNull(driving.automaticDrivingHeading(now + DRIVING_MARKER_MAX_AGE_MS))
+    }
+
     @Test fun drivingViewTiltsOnlyWithARegionAndGetsHeadingFromReliableTravel() {
         assertEquals(45.0, drivingViewTilt(enabled = true, hasDetailedMap = true), 0.01)
         assertEquals(0.0, drivingViewTilt(enabled = true, hasDetailedMap = false), 0.01)

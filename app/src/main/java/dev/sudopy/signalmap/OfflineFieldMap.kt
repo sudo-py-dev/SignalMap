@@ -13,10 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -97,6 +94,8 @@ internal fun OfflineFieldMap(
     onSaveCamera: (CameraPosition) -> Unit = {},
     onRecentered: (Int) -> Unit = {},
     drivingView: Boolean = false,
+    northUp: Boolean = false,
+    northResetRequest: Int = 0,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -135,6 +134,7 @@ internal fun OfflineFieldMap(
             if (!alive) return@getMapAsync
             instance.uiSettings.isLogoEnabled = false
             instance.uiSettings.isAttributionEnabled = false
+            instance.uiSettings.isCompassEnabled = false
             instance.addOnCameraMoveStartedListener { reason ->
                 moving = true
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) latestPan()
@@ -216,18 +216,58 @@ internal fun OfflineFieldMap(
             style.setPointLayer(id, result.style.ink.toArgb(), 7f, pinned.filter { it.result == result }.mapNotNull { it.fix })
         }
     }
-    var previousTarget by remember(view, following, archive, recenterRequest, drivingView) { mutableStateOf<GpsFix?>(null) }
-    var travelTracker by remember(view, following, drivingView) { mutableStateOf(TravelHeadingTracker()) }
-    var arrowBearing by remember(view, drivingView) { mutableStateOf<Double?>(null) }
+    var previousTarget by remember(view, following, archive, recenterRequest, drivingView, cameraHint != null) { mutableStateOf<GpsFix?>(null) }
+    var travelTracker by remember(view, drivingView, live != null) { mutableStateOf(TravelHeadingTracker()) }
+    var arrowBearing by remember(view, drivingView, live != null) { mutableStateOf<Double?>(null) }
+    var automaticBearing by remember(live) { mutableStateOf(live?.automaticDrivingHeading(SystemClock.elapsedRealtime())) }
+    LaunchedEffect(live) {
+        if (live != null && automaticBearing != null) {
+            delay((live.elapsedMs + DRIVING_MARKER_MAX_AGE_MS - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+            automaticBearing = null
+        }
+    }
+    var roadMatch by remember(view, archive, layer) { mutableStateOf(RoadMatch()) }
+    var evaluatedFix by remember(view, archive, layer) { mutableStateOf<GpsFix?>(null) }
+    LaunchedEffect(map, tilesReady, archive, live) {
+        if (live == null) {
+            roadMatch = RoadMatch()
+            evaluatedFix = null
+            return@LaunchedEffect
+        }
+        val fix = live
+        val instance = map
+        val confirmedRoad = roadMatch.candidate?.takeIf { roadMatch.confirmed && fix.elapsedMs - roadMatch.timestamp in 1..ROAD_MATCH_MAX_AGE_MS }
+        val course = fix.roadMatchCourse(SystemClock.elapsedRealtime(), evaluatedFix, confirmedRoad)
+        val candidate = if (tilesReady && archive != null && instance != null && course != null) {
+            uniqueRoadProjection(fix, course, instance.nearbyRoads(fix, view.width, view.height), confirmedRoad)
+        } else {
+            null
+        }
+        roadMatch = roadMatch.advance(fix, candidate)
+        evaluatedFix = fix
+        if (candidate != null) {
+            delay((fix.elapsedMs + ROAD_MATCH_MAX_AGE_MS - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+            roadMatch = RoadMatch(fix.elapsedMs)
+        }
+    }
+    val matchedRoad = roadMatch.candidate?.takeIf { roadMatch.confirmed && roadMatch.timestamp == evaluatedFix?.elapsedMs }
+    val markerBearing = automaticBearing ?: matchedRoad?.heading ?: travelTracker.heading.takeIf { drivingView }
     val centered = following && previousTarget != null && live != null
-    LaunchedEffect(map, styleReady, picked, live, drivingView, following, arrowBearing) {
+    LaunchedEffect(map, styleReady, picked) {
         val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
         style.setPointLayer("picked-point", 0xFF234E91.toInt(), 8f, listOfNotNull(picked))
-        val locations = listOfNotNull(live).filterNot { drivingView && following && arrowBearing != null }
-        style.setPointLayer("live-position", 0xFF007AFF.toInt(), 8f, locations, stroke = 3f)
     }
-    LaunchedEffect(map, cameraInitialized, following, cameraHint, archive, recenterRequest, drivingView) {
-        val fix = cameraHint?.takeIf { following && cameraInitialized && usableCameraFix(it, SystemClock.elapsedRealtime()) } ?: return@LaunchedEffect
+    LaunchedEffect(map, northResetRequest, northUp) {
+        if (!northUp || northResetRequest == 0) return@LaunchedEffect
+        map?.let { instance ->
+            val current = instance.cameraPosition
+            instance.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(current).bearing(0.0).build()))
+        }
+    }
+    LaunchedEffect(map, cameraInitialized, following, cameraHint, archive, recenterRequest, drivingView, northUp) {
+        val fix = cameraHint?.takeIf { usableCameraFix(it, SystemClock.elapsedRealtime()) } ?: return@LaunchedEffect
+        if (drivingView) travelTracker = travelTracker.advance(fix)
+        if (!following || !cameraInitialized) return@LaunchedEffect
         val target = LatLng(fix.latitude, fix.longitude)
         map?.let {
             if (archive != null && mapRegionFor(archive)?.bounds?.includes(fix.latitude, fix.longitude) != true) {
@@ -238,12 +278,15 @@ internal fun OfflineFieldMap(
             val previous = previousTarget
             val current = it.cameraPosition
             if (previous != null && fix.elapsedMs <= previous.elapsedMs) return@let
-            if (drivingView) travelTracker = travelTracker.advance(fix)
             val desired = travelTracker.heading ?: arrowBearing
-            val bearing = if (drivingView) desired ?: current.bearing else followBearing(previous, fix, current.bearing)
+            val bearing = when {
+                northUp -> 0.0
+                drivingView -> desired ?: current.bearing
+                else -> followBearing(previous, fix, current.bearing)
+            }
             val tilt = drivingViewTilt(drivingView, archive != null)
-            val turned = drivingView && desired != null && headingChangeDegrees(arrowBearing ?: current.bearing, bearing) >= 3.0
-            if (drivingView && desired != null) arrowBearing = bearing
+            val turned = !northUp && drivingView && desired != null && headingChangeDegrees(arrowBearing ?: current.bearing, bearing) >= 2.0
+            if (drivingView && desired != null) arrowBearing = desired
             if (!shouldMoveCamera(previous, fix) && !turned) return@let
             val position = CameraPosition.Builder(current).target(target).zoom(zoom).bearing(bearing).tilt(tilt).build()
             val update = CameraUpdateFactory.newCameraPosition(position)
@@ -256,7 +299,7 @@ internal fun OfflineFieldMap(
                     latestRecentered(recenterRequest)
                 }
             } else {
-                val duration = (fix.elapsedMs - previous.elapsedMs).coerceIn(250, 1100).toInt()
+                val duration = followAnimationMs(previous, fix)
                 it.easeCamera(update, duration, false)
             }
             previousTarget = fix
@@ -308,28 +351,16 @@ internal fun OfflineFieldMap(
             }
         }
         if (live != null && instance != null && styleReady) {
-            Canvas(Modifier.fillMaxSize()) {
-                cameraFrame
-                val projection = instance.projection
-                val point = projection.toScreenLocation(LatLng(live.latitude, live.longitude))
-                val metersPerPixel = projection.getMetersPerPixelAtLatitude(live.latitude)
-                val radius = (live.accuracyM / metersPerPixel).toFloat()
-                val anchor = androidx.compose.ui.geometry.Offset(point.x, point.y)
-                drawCircle(Color(0x402798FF), maxOf(19f * density, radius), anchor)
-                arrowBearing?.takeIf { drivingView && following }?.let { heading ->
-                    rotate((heading - instance.cameraPosition.bearing).toFloat(), anchor) {
-                        val arrow = Path().apply {
-                            moveTo(anchor.x, anchor.y - 15.dp.toPx())
-                            lineTo(anchor.x + 10.dp.toPx(), anchor.y + 10.dp.toPx())
-                            lineTo(anchor.x, anchor.y + 5.dp.toPx())
-                            lineTo(anchor.x - 10.dp.toPx(), anchor.y + 10.dp.toPx())
-                            close()
-                        }
-                        drawPath(arrow, Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
-                        drawPath(arrow, Color(0xFF007AFF))
-                    }
-                }
-            }
+            val markerFix = evaluatedFix ?: live
+            LiveMapMarker(
+                instance,
+                markerFix,
+                markerBearing,
+                drivingView,
+                road = matchedRoad,
+                gyroAnchorMs = live.elapsedMs.takeIf { automaticBearing != null },
+                cameraFrame = { cameraFrame },
+            )
         }
     }
 }
@@ -354,7 +385,7 @@ internal fun LiveMapAttribution(modifier: Modifier = Modifier) {
     }
 }
 
-private fun Style.setPointLayer(id: String, color: Int, radius: Float, locations: List<GpsFix>, stroke: Float = 2f) {
+private fun Style.setPointLayer(id: String, color: Int, radius: Float, locations: List<GpsFix>) {
     val data = FeatureCollection.fromFeatures(locations.map { fix -> Feature.fromGeometry(Point.fromLngLat(fix.longitude, fix.latitude)) })
     val existing = getSourceAs<GeoJsonSource>(id)
     if (existing != null) {
@@ -362,5 +393,5 @@ private fun Style.setPointLayer(id: String, color: Int, radius: Float, locations
         return
     }
     addSource(GeoJsonSource(id, data))
-    addLayer(CircleLayer(id, id).withProperties(circleColor(color), circleRadius(radius), circleStrokeColor(0xFFFFFFFF.toInt()), circleStrokeWidth(stroke)))
+    addLayer(CircleLayer(id, id).withProperties(circleColor(color), circleRadius(radius), circleStrokeColor(0xFFFFFFFF.toInt()), circleStrokeWidth(2f)))
 }

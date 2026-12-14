@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
@@ -383,6 +384,14 @@ private val GoodStyle = ResultStyle(
     Color(0xFF263C34),
     Color(0xFFA7E3C8),
 )
+private val MediumStyle = ResultStyle(
+    Icons.Default.Remove,
+    "−",
+    Color(0xFFE5EFFB),
+    Color(0xFF245990),
+    Color(0xFF28394C),
+    Color(0xFFB8D9FA),
+)
 private val WeakStyle = ResultStyle(
     Icons.Default.Warning,
     "△",
@@ -417,6 +426,7 @@ internal fun ResultBadge(style: ResultStyle) {
 internal val Result.style: ResultStyle
     get() = when (this) {
         Result.GOOD -> GoodStyle
+        Result.MEDIUM -> MediumStyle
         Result.WEAK -> WeakStyle
         Result.NO_CONTACT -> NoContactStyle
     }

@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
@@ -14,7 +15,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,15 +24,12 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -199,7 +196,9 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     }
     paint.color = Color.rgb(222, 228, 235)
     canvas.drawRect(40f, 1100f, 1040f, 1102f, paint)
-    text(context.getString(R.string.image_disclaimer), start, 1142f, 23f, soft)
+    if (plotted.any { it.check.fix?.pickedOnMap == true }) {
+        text(context.getString(R.string.image_manual_points_note), start, 1142f, 23f, soft)
+    }
     if (basemap != null) {
         // Leave the whole map unobstructed and print the license URL on the export itself.
         text(OSM_PNG_CREDIT, start, 1176f, 20f, soft)
@@ -214,6 +213,8 @@ internal fun ImageExportScreen(
     archive: File? = null,
     mapLayer: MapLayer = MapLayer.STREET,
     sharing: Boolean = false,
+    saving: Boolean = false,
+    saveFailed: Boolean = false,
     onShare: (Bitmap) -> Unit,
     onExport: (Bitmap) -> Unit,
 ) {
@@ -241,34 +242,68 @@ internal fun ImageExportScreen(
         rendered = requestedLayers to bitmap
     }
     var showLayers by remember { mutableStateOf(false) }
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        SignalMapTheme(dark = MaterialTheme.colorScheme.background.luminance() < 0.5f) {
-            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
-                GlassToolbar(
-                    title = { Text(stringResource(R.string.image_title), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
-                    navigation = {
-                        GlassIconButton(onClick = onDismiss) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back))
-                        }
-                    },
-                    actions = {
-                        GlassIconButton(onClick = { showLayers = true }) {
-                            Icon(Icons.Outlined.Layers, stringResource(R.string.image_layers))
-                        }
-                        GlassIconButton(onClick = { preview?.let(onShare) }, enabled = canExport) {
-                            Icon(Icons.Outlined.Share, stringResource(R.string.share_png))
-                        }
-                    },
+    val back = { if (showLayers) showLayers = false else onDismiss() }
+    BackHandler(onBack = back)
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
+        GlassToolbar(
+            title = {
+                Text(
+                    stringResource(if (showLayers) R.string.image_layers else R.string.image_title),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
-                Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
-                    if (preview == null) CircularProgressIndicator(Modifier.size(Dimens.previewProgress)) else SurveyPreview(preview)
+            },
+            navigation = {
+                GlassIconButton(onClick = back) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back))
                 }
-                Column(Modifier.fillMaxWidth().padding(Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
-                    if (requestedMapFailed) Text(stringResource(R.string.osm_export_fallback))
-                    Text(stringResource(R.string.image_privacy), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            },
+            actions = {
+                if (!showLayers) {
+                    GlassIconButton(onClick = { preview?.let(onShare) }, enabled = canExport) {
+                        Icon(Icons.Outlined.Share, stringResource(R.string.share_png))
+                    }
+                }
+            },
+        )
+        if (showLayers) {
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(Dimens.spaceL),
+                verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
+            ) {
+                GlassPanel(Modifier.fillMaxWidth(), GlassControlShape) {
+                    Column {
+                        Result.entries.forEach { result ->
+                            LayerToggle(result.label, result in layers.statuses) { enabled ->
+                                layers = layers.copy(statuses = if (enabled) layers.statuses + result else layers.statuses - result)
+                            }
+                        }
+                        GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
+                        if (archive != null) LayerToggle(R.string.osm_export_layer, mapOption) { mapOption = it }
+                        LayerToggle(R.string.image_grid, layers.grid) { layers = layers.copy(grid = it) }
+                        LayerToggle(R.string.image_rssi, layers.rssi) { layers = layers.copy(rssi = it) }
+                        LayerToggle(R.string.image_coordinate_layer, layers.coordinates) { layers = layers.copy(coordinates = it) }
+                    }
+                }
+            }
+            GlassAction(
+                onClick = { showLayers = false },
+                modifier = Modifier.fillMaxWidth().padding(Dimens.spaceM),
+            ) { Text(stringResource(R.string.image_preview)) }
+        } else {
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
+                if (preview == null) CircularProgressIndicator(Modifier.size(Dimens.previewProgress)) else SurveyPreview(preview)
+            }
+            Column(Modifier.fillMaxWidth().padding(Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
+                if (requestedMapFailed) Text(stringResource(R.string.osm_export_fallback))
+                if (saveFailed) Text(stringResource(R.string.image_error), color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.image_privacy), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    GlassTextAction(onClick = { showLayers = true }) { Text(stringResource(R.string.image_layers)) }
                     GlassAction(
                         onClick = {
                             preview?.let {
@@ -276,37 +311,9 @@ internal fun ImageExportScreen(
                                 onExport(it)
                             }
                         },
-                        enabled = canExport,
-                        modifier = Modifier.fillMaxWidth(),
+                        enabled = canExport && !saving,
+                        modifier = Modifier.weight(1f),
                     ) { Text(stringResource(R.string.image_save)) }
-                }
-            }
-        }
-        if (showLayers) {
-            GlassSheet(onDismiss = { showLayers = false }, expandOnOpen = true) {
-                Column(
-                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Dimens.spaceL),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
-                ) {
-                    Text(stringResource(R.string.image_layers), style = MaterialTheme.typography.titleLarge)
-                    Text(stringResource(R.string.image_disclaimer), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    GlassPanel(Modifier.fillMaxWidth(), GlassControlShape) {
-                        Column {
-                            Result.entries.forEach { result ->
-                                LayerToggle(result.label, result in layers.statuses) { enabled ->
-                                    layers = layers.copy(statuses = if (enabled) layers.statuses + result else layers.statuses - result)
-                                }
-                            }
-                            GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
-                            if (archive != null) LayerToggle(R.string.osm_export_layer, mapOption) { mapOption = it }
-                            LayerToggle(R.string.image_grid, layers.grid) { layers = layers.copy(grid = it) }
-                            LayerToggle(R.string.image_rssi, layers.rssi) { layers = layers.copy(rssi = it) }
-                            LayerToggle(R.string.image_coordinate_layer, layers.coordinates) { layers = layers.copy(coordinates = it) }
-                        }
-                    }
-                    GlassAction(onClick = { showLayers = false }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.image_preview))
-                    }
                 }
             }
         }
