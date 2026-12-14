@@ -1,0 +1,80 @@
+name: Home search Android QA
+on:
+  pull_request:
+    branches: [feat/restore-home-search]
+permissions:
+  contents: read
+jobs:
+  home-search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Fetch exact source snapshot
+        env:
+          SOURCE_REPOSITORY: ${{ github.repository }}
+          SOURCE_COMMIT: ${{ github.sha }}
+        run: |
+          [[ "$SOURCE_COMMIT" =~ ^[a-f0-9]{40}([a-f0-9]{24})?$ ]]
+          archive="$(mktemp)"
+          trap 'rm -f "$archive"' EXIT
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://api.github.com/repos/${SOURCE_REPOSITORY}/tarball/${SOURCE_COMMIT}" --output "$archive"
+          tar -xzf "$archive" --strip-components=1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build isolated QA APKs
+        run: |
+          echo '497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c
+          ./gradlew --no-daemon spotlessCheck assembleDebug assembleDebugAndroidTest -PsignalMapIsolatedQa=true
+      - name: Exercise the restored search and capture real Android screens
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          image='system-images;android-35;google_apis;x86_64'
+          cmdline="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$cmdline/sdkmanager" --install emulator "$image"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/signalmap-avds"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/signalmap-android"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          printf 'no\n' | "$cmdline/avdmanager" create avd --force --name signalmap-search \
+            --package "$image" --path "$ANDROID_AVD_HOME/signalmap-search.avd"
+          test -f "$ANDROID_AVD_HOME/signalmap-search.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx signalmap-search
+          "$ANDROID_HOME/emulator/emulator" -avd signalmap-search -no-window -no-audio -no-boot-anim \
+            -gpu swiftshader_indirect -no-snapshot -camera-back none -camera-front none \
+            > "$RUNNER_TEMP/signalmap-emulator.log" 2>&1 &
+          emulator_pid=$!
+          trap 'kill "$emulator_pid" 2>/dev/null || true; tail -80 "$RUNNER_TEMP/signalmap-emulator.log"' EXIT
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          timeout 240 bash -c 'until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do
+            kill -0 "$1" || exit 1
+            sleep 3
+          done' _ "$emulator_pid"
+          adb shell input keyevent 82
+          adb install -r app/build/outputs/apk/debug/app-debug.apk
+          adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          pkg=dev.sudopy.signalmap.glassqa
+          timeout 240 adb shell am instrument -w -r -e class 'dev.sudopy.signalmap.MapsIntegrationTest#mapSearchCentersOnBundledPlace' \
+            "$pkg.test/androidx.test.runner.AndroidJUnitRunner" \
+            | tee "$RUNNER_TEMP/signalmap-search-runtime.log"
+          grep -F 'OK (1 test)' "$RUNNER_TEMP/signalmap-search-runtime.log"
+          ! grep -Eq 'INSTRUMENTATION_STATUS_CODE: -[34]' "$RUNNER_TEMP/signalmap-search-runtime.log"
+          for screen in home results log-check; do
+            adb exec-out run-as "$pkg" cat "cache/search-$screen.png" > "$RUNNER_TEMP/search-$screen.png"
+            test -s "$RUNNER_TEMP/search-$screen.png"
+          done
+      - name: Save Android screenshots and instrumentation output
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signalmap-home-search-qa
+          path: |
+            ${{ runner.temp }}/signalmap-search-runtime.log
+            ${{ runner.temp }}/search-*.png
+          if-no-files-found: warn

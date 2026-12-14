@@ -1,5 +1,6 @@
 package dev.sudopy.signalmap
 
+import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.ViewGroup
 import androidx.compose.ui.graphics.toArgb
@@ -37,6 +38,7 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
+import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicReference
 
@@ -52,6 +54,7 @@ class MapsIntegrationTest {
             }
             val search = context.getString(R.string.search_map)
             val place = runBlocking { MapNames.load(context) }.first { it.rank == 0 && it.aliases.contains("Eilat") }
+            captureSearchScreen("home")
             rule.onNodeWithContentDescription(search).performClick()
             val input = rule.onNodeWithTag("map-search-input").assertIsFocused()
             rule.onNodeWithTag("log-check").assertIsDisplayed()
@@ -63,6 +66,7 @@ class MapsIntegrationTest {
             rule.waitUntil(10_000) { rule.onAllNodes(result).fetchSemanticsNodes().isNotEmpty() }
             val firstMatch = rule.onAllNodes(result)[0]
             assertTrue(firstMatch.fetchSemanticsNode().boundsInRoot.bottom <= input.fetchSemanticsNode().boundsInRoot.top)
+            captureSearchScreen("results")
             firstMatch.performClick()
             input.assertDoesNotExist()
             rule.waitUntil(20_000) {
@@ -85,6 +89,25 @@ class MapsIntegrationTest {
                 assertEquals(place.latitude, target.latitude, 0.00001)
                 assertEquals(place.longitude, target.longitude, 0.00001)
             }
+            rule.onNodeWithTag("log-check").performClick()
+            rule.onNodeWithTag("log-check-screen").assertIsDisplayed()
+            captureSearchScreen("log-check")
+            rule.onNodeWithTag("log-check-back").performClick()
+            rule.onNodeWithTag("log-check-screen").assertDoesNotExist()
+        }
+    }
+
+    private fun captureSearchScreen(name: String) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        rule.waitForIdle()
+        instrumentation.waitForIdleSync()
+        val image = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        try {
+            File(instrumentation.targetContext.cacheDir, "search-$name.png").outputStream().use {
+                check(image.compress(Bitmap.CompressFormat.PNG, 100, it))
+            }
+        } finally {
+            image.recycle()
         }
     }
 
