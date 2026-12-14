@@ -54,6 +54,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.core.location.LocationManagerCompat
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModelProvider
@@ -470,42 +471,42 @@ class MainActivity : AppCompatActivity() {
                 })
             },
             bottomBar = {
-                Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
-                    if (mapVisible) {
-                        val visibleRegion = mapRegionFor(mapArchive).takeUnless { showRecenterOverview }
-                        val suggestion = if (mapPermission && systemLocation) {
-                            suggestedOfflineRegion(cameraFix, visibleRegion, SystemClock.elapsedRealtime())
-                        } else {
-                            null
-                        }
-                        val installed = suggestion?.installedFile(mapPackDirectory)
-                        OfflineMapsBar(
-                            progress = packDownloadingId?.let { packProgress },
-                            downloadingRegion = PublishedMapRegions.firstOrNull { it.id == packDownloadingId }?.let { stringResource(it.label) },
-                            onOpen = { packSheet = true },
-                            shortcutLabel = suggestion?.takeIf { packDownloadingId == null }?.let {
-                                stringResource(
-                                    when {
-                                        installed != null -> R.string.osm_use_nearby_region
-                                        packFailedId == it.id -> R.string.osm_retry_nearby_region
-                                        else -> R.string.osm_download_nearby_region
-                                    },
-                                    stringResource(it.label),
-                                )
-                            },
-                            onShortcut = {
-                                if (installed != null) activateMapPack(installed) else suggestion?.let(::downloadMapPack)
-                            },
-                            status = when {
-                                packDownloadingId != null -> stringResource(R.string.osm_region_downloading)
-                                packFailedId != null -> stringResource(R.string.osm_region_download_failed)
-                                visibleRegion != null -> stringResource(visibleRegion.label)
-                                else -> stringResource(R.string.osm_map_overview_short)
-                            },
-                        )
+                val offlineMaps: @Composable () -> Unit = {
+                    val visibleRegion = mapRegionFor(mapArchive).takeUnless { showRecenterOverview }
+                    val suggestion = if (mapPermission && systemLocation) {
+                        suggestedOfflineRegion(cameraFix, visibleRegion, SystemClock.elapsedRealtime())
+                    } else {
+                        null
                     }
+                    val installed = suggestion?.installedFile(mapPackDirectory)
+                    OfflineMapsBar(
+                        progress = packDownloadingId?.let { packProgress },
+                        downloadingRegion = PublishedMapRegions.firstOrNull { it.id == packDownloadingId }?.let { stringResource(it.label) },
+                        onOpen = { packSheet = true },
+                        shortcutLabel = suggestion?.takeIf { packDownloadingId == null }?.let {
+                            stringResource(
+                                when {
+                                    installed != null -> R.string.osm_use_nearby_region
+                                    packFailedId == it.id -> R.string.osm_retry_nearby_region
+                                    else -> R.string.osm_download_nearby_region
+                                },
+                                stringResource(it.label),
+                            )
+                        },
+                        onShortcut = {
+                            if (installed != null) activateMapPack(installed) else suggestion?.let(::downloadMapPack)
+                        },
+                        status = when {
+                            packDownloadingId != null -> stringResource(R.string.osm_region_downloading)
+                            packFailedId != null -> stringResource(R.string.osm_region_download_failed)
+                            visibleRegion != null -> stringResource(visibleRegion.label)
+                            else -> stringResource(R.string.osm_map_overview_short)
+                        },
+                    )
+                }
+                val checkDock: @Composable () -> Unit = {
                     GlassPanel(
-                        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceS),
+                        Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceS),
                         overContent = mapVisible,
                     ) {
                         Column(Modifier.fillMaxWidth().padding(Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
@@ -578,6 +579,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 }
+                SurveyBottomBar(offlineMaps = offlineMaps.takeIf { mapVisible }, checkDock = checkDock)
             },
         ) { insets ->
             if (mapVisible) {
@@ -910,9 +912,10 @@ class MainActivity : AppCompatActivity() {
             Modifier.fillMaxWidth().height(insets.calculateTopPadding())
                 .background(Brush.verticalGradient(listOf(shade.copy(alpha = 0.88f), Color.Transparent))),
         )
-        Box(Modifier.fillMaxSize().padding(insets)) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(insets)) {
+            val compactMap = maxHeight < Dimens.touchTarget * 3
             LiveMapAttribution(Modifier.align(Alignment.BottomStart).padding(start = Dimens.spaceM))
-            MapOverlays(pinned.size, unpinned, loaded, timedOut, onRetry = {
+            MapOverlays(pinned.size, unpinned, loaded, timedOut, compactMap, onRetry = {
                 timedOut = false
                 retry++
             })
@@ -942,30 +945,46 @@ class MainActivity : AppCompatActivity() {
                     Text(stringResource(locationNotice), Modifier.padding(Dimens.spaceM).semantics { liveRegion = LiveRegionMode.Polite })
                 }
             }
-            Box(Modifier.align(Alignment.TopEnd).padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXs)) {
-                GlassIconButton(onClick = { layerPicker = true }, overContent = true) {
-                    Icon(Icons.Outlined.Layers, stringResource(mapLayer.label))
-                }
-                GlassMenu(layerPicker, onDismiss = { layerPicker = false }) {
-                    GlassChoiceItem(stringResource(R.string.map_driving_view), drivingView) {
-                        drivingView = !drivingView
-                        preferences.edit().putBoolean("driving-view", drivingView).apply()
-                        layerPicker = false
-                        followMe()
+            val recenter: @Composable () -> Unit = {
+                RecenterMapButton(
+                    following = following && mapPermission && systemLocation && (cameraFix != null || pendingRecenterFix),
+                    onFollow = ::followMe,
+                    onUnfollow = ::stopFollowing,
+                )
+            }
+            Row(
+                Modifier.align(Alignment.TopEnd).padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXs),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
+            ) {
+                if (compactMap) recenter()
+                Box {
+                    GlassIconButton(onClick = { layerPicker = true }, overContent = true) {
+                        Icon(Icons.Outlined.Layers, stringResource(mapLayer.label))
                     }
-                    HorizontalDivider()
-                    MapLayer.entries.forEach { layer ->
-                        GlassChoiceItem(stringResource(layer.label), mapLayer == layer) {
-                            layerOverride = layer
+                    GlassMenu(layerPicker, onDismiss = { layerPicker = false }) {
+                        GlassChoiceItem(stringResource(R.string.map_driving_view), drivingView) {
+                            drivingView = !drivingView
+                            preferences.edit().putBoolean("driving-view", drivingView).apply()
                             layerPicker = false
+                            followMe()
+                        }
+                        HorizontalDivider()
+                        MapLayer.entries.forEach { layer ->
+                            GlassChoiceItem(stringResource(layer.label), mapLayer == layer) {
+                                layerOverride = layer
+                                layerPicker = false
+                            }
                         }
                     }
                 }
             }
+            if (!compactMap) {
+                Box(Modifier.align(Alignment.BottomEnd).padding(Dimens.spaceL)) { recenter() }
+            }
         }
     }
 
-    @Composable private fun MapOverlays(pinnedCount: Int, unpinned: Int, mapLoaded: Boolean, loadingTimedOut: Boolean, onRetry: () -> Unit) {
+    @Composable private fun MapOverlays(pinnedCount: Int, unpinned: Int, mapLoaded: Boolean, loadingTimedOut: Boolean, compactMap: Boolean, onRetry: () -> Unit) {
         if (!mapLoaded) {
             Box(Modifier.fillMaxSize().padding(Dimens.spaceL), contentAlignment = Alignment.TopCenter) {
                 if (loadingTimedOut) {
@@ -976,7 +995,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (mapLoaded && (unpinned > 0 || survey.hasOlderPins)) {
-            Box(Modifier.fillMaxSize().padding(start = Dimens.spaceM, end = Dimens.toolbarHeight + Dimens.spaceM), contentAlignment = Alignment.TopStart) {
+            val endPadding = if (compactMap) Dimens.touchTarget * 2 + Dimens.spaceL + Dimens.spaceS else Dimens.toolbarHeight + Dimens.spaceM
+            Box(Modifier.fillMaxSize().padding(start = Dimens.spaceM, end = endPadding), contentAlignment = Alignment.TopStart) {
                 GlassPanel(shape = GlassControlShape, overContent = true) {
                     Column(Modifier.padding(Dimens.spaceM)) {
                         if (survey.hasOlderPins) {
@@ -995,12 +1015,25 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        Box(Modifier.fillMaxSize().padding(Dimens.spaceL), contentAlignment = Alignment.BottomEnd) {
-            RecenterMapButton(
-                following = following && mapPermission && systemLocation && (cameraFix != null || pendingRecenterFix),
-                onFollow = ::followMe,
-                onUnfollow = ::stopFollowing,
-            )
+    }
+}
+
+@Composable
+internal fun SurveyBottomBar(offlineMaps: (@Composable () -> Unit)?, checkDock: @Composable () -> Unit) {
+    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
+    ) {
+        if (offlineMaps != null && maxWidth >= 600.dp && maxWidth > screenHeight) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                Box(Modifier.weight(1f).padding(bottom = Dimens.spaceS)) { offlineMaps() }
+                Box(Modifier.weight(1f)) { checkDock() }
+            }
+        } else {
+            Column {
+                offlineMaps?.invoke()
+                checkDock()
+            }
         }
     }
 }

@@ -39,17 +39,25 @@ import kotlin.math.sqrt
 private val PositionBlue = Color(0xFF007AFF)
 
 @Composable
-internal fun LiveMapMarker(map: MapLibreMap, fix: GpsFix, heading: Double?, drivingView: Boolean, gyroAnchorMs: Long?, cameraFrame: () -> Int) {
+internal fun LiveMapMarker(
+    map: MapLibreMap,
+    fix: GpsFix,
+    heading: Double?,
+    drivingView: Boolean,
+    road: RoadProjection?,
+    gyroAnchorMs: Long?,
+    cameraFrame: () -> Int,
+) {
     var position by remember(map) { mutableStateOf(LatLng(fix.latitude, fix.longitude)) }
     var previousFix by remember(map) { mutableStateOf(fix) }
     val animatedHeading = remember(map, heading != null) { Animatable((heading ?: 0.0).toFloat()) }
     val gyroTurn = rememberGyroTurn(gyroAnchorMs)
-    LaunchedEffect(map, fix) {
+    LaunchedEffect(map, fix, road?.point) {
         val previous = previousFix
-        if (fix.elapsedMs <= previous.elapsedMs) return@LaunchedEffect
+        if (fix.elapsedMs < previous.elapsedMs) return@LaunchedEffect
         previousFix = fix
         val start = position
-        val end = LatLng(fix.latitude, fix.longitude)
+        val end = LatLng(road?.point?.latitude() ?: fix.latitude, road?.point?.longitude() ?: fix.longitude)
         if (start == end) return@LaunchedEffect
         if (fix.elapsedMs - previous.elapsedMs > DRIVING_MARKER_MAX_AGE_MS) {
             position = end
@@ -72,7 +80,7 @@ internal fun LiveMapMarker(map: MapLibreMap, fix: GpsFix, heading: Double?, driv
         cameraFrame()
         val projection = map.projection
         val point = projection.toScreenLocation(position)
-        val radius = (fix.accuracyM / projection.getMetersPerPixelAtLatitude(position.latitude)).toFloat()
+        val radius = ((fix.accuracyM + (road?.distance ?: 0.0)) / projection.getMetersPerPixelAtLatitude(position.latitude)).toFloat()
         val anchor = Offset(point.x, point.y)
         drawCircle(Color(0x402798FF), maxOf(19.dp.toPx(), radius), anchor)
         val screenHeading = if (heading == null) 0f else animatedHeading.value + gyroTurn.value - map.cameraPosition.bearing.toFloat()

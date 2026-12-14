@@ -1,10 +1,13 @@
 package dev.sudopy.signalmap
 
+import android.content.res.Configuration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -81,6 +84,25 @@ class MapControlsTest {
         assertTrue(button.fetchSemanticsNode().boundsInRoot.top >= map.bottom)
         button.performTouchInput { click(center) }
         rule.runOnIdle { assertEquals(1, taps) }
+    }
+
+    @Test
+    fun wideScreenBottomControlsStayInSeparateColumns() {
+        rule.setContent {
+            val compactHeight = Configuration(LocalConfiguration.current).apply { screenHeightDp = 360 }
+            CompositionLocalProvider(LocalConfiguration provides compactHeight) {
+                Box(Modifier.requiredWidth(700.dp)) {
+                    SurveyBottomBar(
+                        offlineMaps = { Box(Modifier.size(100.dp, 48.dp).testTag("wide-offline")) },
+                        checkDock = { Box(Modifier.size(100.dp, 48.dp).testTag("wide-check")) },
+                    )
+                }
+            }
+        }
+        val offline = rule.onNodeWithTag("wide-offline").fetchSemanticsNode()
+        val check = rule.onNodeWithTag("wide-check").fetchSemanticsNode()
+        assertTrue(kotlin.math.abs(offline.positionInRoot.y - check.positionInRoot.y) < offline.size.height)
+        assertTrue(kotlin.math.abs(offline.positionInRoot.x - check.positionInRoot.x) >= offline.size.width)
     }
 
     @Test

@@ -224,6 +224,29 @@ internal fun OfflineFieldMap(
         }
     }
     val markerBearing = automaticBearing ?: travelTracker.heading.takeIf { drivingView }
+    var roadMatch by remember(view, archive, layer) { mutableStateOf(RoadMatch()) }
+    var evaluatedFix by remember(view, archive, layer) { mutableStateOf<GpsFix?>(null) }
+    LaunchedEffect(map, tilesReady, archive, live) {
+        if (live == null) {
+            roadMatch = RoadMatch()
+            evaluatedFix = null
+            return@LaunchedEffect
+        }
+        val fix = live
+        val instance = map
+        val course = fix.roadMatchCourse(SystemClock.elapsedRealtime())
+        val candidate = if (tilesReady && archive != null && instance != null && course != null) {
+            uniqueRoadProjection(fix, course, instance.nearbyRoads(fix, view.width, view.height))
+        } else {
+            null
+        }
+        roadMatch = roadMatch.advance(fix, candidate)
+        evaluatedFix = fix
+        if (candidate != null) {
+            delay((fix.elapsedMs + ROAD_MATCH_MAX_AGE_MS - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+            roadMatch = RoadMatch(fix.elapsedMs)
+        }
+    }
     val centered = following && previousTarget != null && live != null
     LaunchedEffect(map, styleReady, picked) {
         val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
@@ -312,11 +335,13 @@ internal fun OfflineFieldMap(
             }
         }
         if (live != null && instance != null && styleReady) {
+            val markerFix = evaluatedFix ?: live
             LiveMapMarker(
                 instance,
-                live,
+                markerFix,
                 markerBearing,
                 drivingView,
+                road = roadMatch.candidate?.takeIf { roadMatch.confirmed && roadMatch.timestamp == markerFix.elapsedMs },
                 gyroAnchorMs = live.elapsedMs.takeIf { automaticBearing != null },
                 cameraFrame = { cameraFrame },
             )
