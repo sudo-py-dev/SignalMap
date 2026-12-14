@@ -990,18 +990,25 @@ class MainActivity : AppCompatActivity() {
     }
 
     @Composable private fun PickedPointRow(onClear: () -> Unit) {
-        Row(
-            Modifier.fillMaxWidth().testTag("picked-point"),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
-            verticalAlignment = Alignment.CenterVertically,
+        Surface(
+            shape = GlassControlShape,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = glassRim(),
         ) {
-            Icon(Icons.Outlined.PinDrop, null, tint = MaterialTheme.colorScheme.primary)
-            Text(
-                stringResource(R.string.map_point_picked),
-                Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.titleSmall,
-            )
-            GlassTextAction(onClick = onClear) { Text(stringResource(R.string.map_use_my_location)) }
+            Row(
+                Modifier.fillMaxWidth().testTag("picked-point").padding(start = Dimens.spaceM, end = Dimens.spaceXs),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.PinDrop, null, tint = MaterialTheme.colorScheme.primary)
+                Text(
+                    stringResource(R.string.map_point_picked),
+                    Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                GlassTextAction(onClick = onClear) { Text(stringResource(R.string.map_use_my_location)) }
+            }
         }
     }
 
