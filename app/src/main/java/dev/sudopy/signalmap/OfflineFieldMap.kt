@@ -14,7 +14,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -24,6 +26,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -93,6 +96,7 @@ internal fun OfflineFieldMap(
     initialCamera: CameraPosition? = null,
     onSaveCamera: (CameraPosition) -> Unit = {},
     onRecentered: (Int) -> Unit = {},
+    drivingView: Boolean = false,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -212,17 +216,18 @@ internal fun OfflineFieldMap(
             style.setPointLayer(id, result.style.ink.toArgb(), 7f, pinned.filter { it.result == result }.mapNotNull { it.fix })
         }
     }
-    var previousTarget by remember(view, following, archive, recenterRequest) { mutableStateOf<GpsFix?>(null) }
+    var previousTarget by remember(view, following, archive, recenterRequest, drivingView) { mutableStateOf<GpsFix?>(null) }
+    var travelTracker by remember(view, following, drivingView) { mutableStateOf(TravelHeadingTracker()) }
+    var arrowBearing by remember(view, drivingView) { mutableStateOf<Double?>(null) }
     val centered = following && previousTarget != null && live != null
-    LaunchedEffect(map, styleReady, picked, live) {
+    LaunchedEffect(map, styleReady, picked, live, drivingView, following, arrowBearing) {
         val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
         style.setPointLayer("picked-point", 0xFF234E91.toInt(), 8f, listOfNotNull(picked))
-        val locations = listOfNotNull(live)
+        val locations = listOfNotNull(live).filterNot { drivingView && following && arrowBearing != null }
         style.setPointLayer("live-position", 0xFF007AFF.toInt(), 8f, locations, stroke = 3f)
     }
-    LaunchedEffect(map, cameraInitialized, following, cameraHint, archive, recenterRequest) {
+    LaunchedEffect(map, cameraInitialized, following, cameraHint, archive, recenterRequest, drivingView) {
         val fix = cameraHint?.takeIf { following && cameraInitialized && usableCameraFix(it, SystemClock.elapsedRealtime()) } ?: return@LaunchedEffect
-        if (!shouldMoveCamera(previousTarget, fix)) return@LaunchedEffect
         val target = LatLng(fix.latitude, fix.longitude)
         map?.let {
             if (archive != null && mapRegionFor(archive)?.bounds?.includes(fix.latitude, fix.longitude) != true) {
@@ -231,8 +236,16 @@ internal fun OfflineFieldMap(
             }
             val zoom = if (archive != null) maxOf(it.cameraPosition.zoom, 15.0) else 4.0
             val previous = previousTarget
-            val bearing = followBearing(previous, fix, it.cameraPosition.bearing)
-            val position = CameraPosition.Builder(it.cameraPosition).target(target).zoom(zoom).bearing(bearing).build()
+            val current = it.cameraPosition
+            if (previous != null && fix.elapsedMs <= previous.elapsedMs) return@let
+            if (drivingView) travelTracker = travelTracker.advance(fix)
+            val desired = travelTracker.heading ?: arrowBearing
+            val bearing = if (drivingView) desired ?: current.bearing else followBearing(previous, fix, current.bearing)
+            val tilt = drivingViewTilt(drivingView, archive != null)
+            val turned = drivingView && desired != null && headingChangeDegrees(arrowBearing ?: current.bearing, bearing) >= 3.0
+            if (drivingView && desired != null) arrowBearing = bearing
+            if (!shouldMoveCamera(previous, fix) && !turned) return@let
+            val position = CameraPosition.Builder(current).target(target).zoom(zoom).bearing(bearing).tilt(tilt).build()
             val update = CameraUpdateFactory.newCameraPosition(position)
             if (previous == null) {
                 it.moveCamera(update)
@@ -301,7 +314,21 @@ internal fun OfflineFieldMap(
                 val point = projection.toScreenLocation(LatLng(live.latitude, live.longitude))
                 val metersPerPixel = projection.getMetersPerPixelAtLatitude(live.latitude)
                 val radius = (live.accuracyM / metersPerPixel).toFloat()
-                drawCircle(Color(0x402798FF), maxOf(19f * density, radius), androidx.compose.ui.geometry.Offset(point.x, point.y))
+                val anchor = androidx.compose.ui.geometry.Offset(point.x, point.y)
+                drawCircle(Color(0x402798FF), maxOf(19f * density, radius), anchor)
+                arrowBearing?.takeIf { drivingView && following }?.let { heading ->
+                    rotate((heading - instance.cameraPosition.bearing).toFloat(), anchor) {
+                        val arrow = Path().apply {
+                            moveTo(anchor.x, anchor.y - 15.dp.toPx())
+                            lineTo(anchor.x + 10.dp.toPx(), anchor.y + 10.dp.toPx())
+                            lineTo(anchor.x, anchor.y + 5.dp.toPx())
+                            lineTo(anchor.x - 10.dp.toPx(), anchor.y + 10.dp.toPx())
+                            close()
+                        }
+                        drawPath(arrow, Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
+                        drawPath(arrow, Color(0xFF007AFF))
+                    }
+                }
             }
         }
     }

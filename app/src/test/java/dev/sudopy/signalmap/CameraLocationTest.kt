@@ -10,6 +10,29 @@ class CameraLocationTest {
     private val now = 100_000L
     private val fix = GpsFix(32.1, 34.7, 8f, now)
 
+    @Test fun drivingViewTiltsOnlyWithARegionAndGetsHeadingFromReliableTravel() {
+        assertEquals(45.0, drivingViewTilt(enabled = true, hasDetailedMap = true), 0.01)
+        assertEquals(0.0, drivingViewTilt(enabled = true, hasDetailedMap = false), 0.01)
+        assertEquals(0.0, drivingViewTilt(enabled = false, hasDetailedMap = true), 0.01)
+        assertEquals(4.0, headingChangeDegrees(358.0, 2.0), 0.01)
+        assertEquals(90.0, travelHeading(null, fix.copy(course = 90f, speedMps = 12f))!!, 0.01)
+        assertNull(travelHeading(null, fix.copy(course = 90f, speedMps = 0f)))
+        assertNull(travelHeading(null, fix.copy(course = 90f, speedMps = 12f, accuracyM = 120f)))
+    }
+
+    @Test fun drivingHeadingAccumulatesBusMovementWithoutProviderBearingAndHoldsAtStops() {
+        val start = fix.copy(accuracyM = 40f, speedMps = 12f)
+        var tracker = TravelHeadingTracker().advance(start)
+        tracker = tracker.advance(start.copy(longitude = start.longitude + 0.0003, elapsedMs = now + 2_000))
+        assertNull(tracker.heading)
+        tracker = tracker.advance(start.copy(longitude = start.longitude + 0.001, elapsedMs = now + 8_000))
+        assertEquals(90.0, tracker.heading!!, 0.05)
+        tracker = tracker.advance(start.copy(speedMps = 0f, course = 180f, elapsedMs = now + 9_000))
+        assertEquals(90.0, tracker.heading!!, 0.05)
+        assertFalse(usableFix(start, now, now))
+        assertNull(TravelHeadingTracker().advance(start.copy(accuracyM = 150f)).baseline)
+    }
+
     @Test fun followsDrivingCourseWithoutRotatingAtStops() {
         val driving = fix.copy(speedMps = 5f, course = 4f, latitude = 32.10004, elapsedMs = now + 1000)
         assertTrue(shouldMoveCamera(fix, driving))

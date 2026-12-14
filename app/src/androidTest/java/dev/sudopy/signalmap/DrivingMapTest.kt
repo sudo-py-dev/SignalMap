@@ -35,6 +35,39 @@ class DrivingMapTest {
     @get:Rule val rule = createComposeRule()
 
     @Test
+    fun drivingViewTurnsAndKeepsHeadingAtAStop() {
+        val start = GpsFix(32.79396, 35.53152, 40f, SystemClock.elapsedRealtime() - 10_000L, speedMps = 12f)
+        val location = mutableStateOf(start)
+        val map = AtomicReference<MapLibreMap>()
+        lateinit var root: ViewGroup
+        rule.setContent {
+            root = LocalView.current.rootView as ViewGroup
+            SignalMapTheme(false) {
+                OfflineFieldMap(
+                    null, MapLayer.STREET, emptyList(), null, location.value, location.value, true, 0,
+                    onPan = {}, onPick = { _, _ -> }, onLoaded = {}, onSavedPoint = {}, onClearPick = {},
+                    drivingView = true,
+                )
+            }
+        }
+        rule.waitUntil(15_000) { rule.onAllNodes(hasTestTag("map-tiles-ready")).fetchSemanticsNodes().isNotEmpty() }
+        rule.runOnIdle {
+            root.descendants.filterIsInstance<MapView>().first().getMapAsync { map.set(it) }
+        }
+        rule.waitUntil(5_000) { map.get() != null }
+        rule.runOnIdle { location.value = start.copy(longitude = 35.53252, elapsedMs = start.elapsedMs + 8_000L) }
+        rule.waitUntil(5_000) { rule.runOnUiThread { abs(map.get().cameraPosition.bearing - 90.0) < 0.1 } }
+        val parked = start.copy(longitude = 35.5329, elapsedMs = SystemClock.elapsedRealtime(), speedMps = 0f, course = 180f)
+        rule.runOnIdle { location.value = parked }
+        rule.waitUntil(5_000) {
+            rule.runOnUiThread {
+                val position = map.get().cameraPosition
+                abs(requireNotNull(position.target).longitude - parked.longitude) < 0.00001 && abs(position.bearing - 90.0) < 0.1
+            }
+        }
+    }
+
+    @Test
     fun ordinaryRecenterTapMovesRealCameraBackToVisibleFix() {
         val fix = GpsFix(32.79396, 35.53152, 8f, SystemClock.elapsedRealtime())
         val following = mutableStateOf(false)
