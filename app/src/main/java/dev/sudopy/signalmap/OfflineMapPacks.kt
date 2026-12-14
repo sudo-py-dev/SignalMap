@@ -21,7 +21,13 @@ internal data class OfflineMapPack(val id: String, val sizeBytes: Long, val sha2
 }
 
 /** Store no partial file as a usable map. Downloads and imported files share this verifier. */
-internal fun installOfflineMapPack(directory: File, pack: OfflineMapPack, source: InputStream, progress: (Int) -> Unit = {}): File {
+internal fun installOfflineMapPack(
+    directory: File,
+    pack: OfflineMapPack,
+    source: InputStream,
+    checkActive: () -> Unit = {},
+    progress: (Int) -> Unit = {},
+): File {
     check(directory.isDirectory || directory.mkdirs()) { "Cannot open local map storage" }
     val target = File(directory, "${pack.id}.pmtiles")
     val pending = File.createTempFile("map-pack-", ".partial", directory)
@@ -38,6 +44,7 @@ internal fun installOfflineMapPack(directory: File, pack: OfflineMapPack, source
                 var bytes = header.size.toLong()
                 var reported = 0
                 while (true) {
+                    checkActive()
                     val read = input.read(buffer)
                     if (read == -1) break
                     bytes += read
@@ -55,6 +62,7 @@ internal fun installOfflineMapPack(directory: File, pack: OfflineMapPack, source
         }
         val actual = digest.digest().joinToString("") { "%02x".format(it) }
         check(actual == pack.sha256) { "Map pack checksum does not match" }
+        checkActive()
         Files.move(pending.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         progress(100)
         return target

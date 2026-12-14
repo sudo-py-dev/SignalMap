@@ -31,6 +31,20 @@ class OfflineMapPacksTest {
         assertFalse(temporary.root.listFiles().orEmpty().any { it.name.endsWith(".partial") })
     }
 
+    @Test fun interruptedWriteDoesNotReplaceExistingPack() {
+        val pack = fixture.pack()
+        val original = installOfflineMapPack(temporary.root, pack, fixture.inputStream())
+        var checks = 0
+        val outcome = runCatching {
+            installOfflineMapPack(temporary.root, pack, fixture.inputStream(), checkActive = {
+                if (++checks == 3) throw java.util.concurrent.CancellationException()
+            })
+        }
+        assertTrue(outcome.exceptionOrNull() is java.util.concurrent.CancellationException)
+        assertArrayEquals(fixture, original.readBytes())
+        assertFalse(temporary.root.listFiles().orEmpty().any { it.extension == "partial" })
+    }
+
     @Test fun rejectsOversizedTruncatedOrWrongType() {
         val pack = fixture.pack()
         for (invalid in listOf(fixture + byteArrayOf(1), fixture.copyOf(70), ByteArray(fixture.size))) {

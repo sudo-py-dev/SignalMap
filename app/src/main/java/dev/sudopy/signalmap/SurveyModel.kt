@@ -23,14 +23,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
 
 class SurveyModel(application: Application) : AndroidViewModel(application) {
     internal val store = CheckStore.shared(application)
@@ -77,16 +75,6 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
     internal var imageRows by mutableStateOf<List<Check>?>(null)
     internal var imageSaveFailed by mutableStateOf(false)
     internal var imageSaved by mutableStateOf(false)
-    internal var packDownloadingId by mutableStateOf<String?>(null)
-        private set
-    internal var packProgress by mutableIntStateOf(0)
-        private set
-    internal var packFailedId by mutableStateOf<String?>(null)
-    internal var downloadedPack by mutableStateOf<File?>(null)
-
-    internal fun clearMapPackError() {
-        packFailedId = null
-    }
 
     internal fun saveImage(uri: Uri, bitmap: Bitmap) {
         viewModelScope.launch {
@@ -104,29 +92,6 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
                 imageSaveFailed = true
             } finally {
                 pendingImage = null
-            }
-        }
-    }
-
-    internal fun downloadMapPack(directory: File, region: MapRegion) {
-        if (packDownloadingId != null || downloadedPack != null) return
-        packProgress = 0
-        packDownloadingId = region.id
-        packFailedId = null
-        viewModelScope.launch {
-            try {
-                downloadedPack = withContext(Dispatchers.IO) {
-                    val downloadContext = coroutineContext
-                    downloadOfflineMapPack(directory, region.download) {
-                        downloadContext.ensureActive()
-                        packProgress = it
-                    }
-                }
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                packFailedId = region.id
-            } finally {
-                packDownloadingId = null
             }
         }
     }
