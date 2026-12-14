@@ -171,4 +171,7 @@
     <string name="settings_about">حول التطبيق</string>
     <string name="settings_version">الإصدار</string>
     <string name="settings_map">الخريطة</string>
+
+    <string name="search_map">البحث في الخريطة</string>
+    <string name="no_matching_places">لا توجد أماكن مطابقة.</string>
 </resources>

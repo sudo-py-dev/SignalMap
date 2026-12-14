@@ -165,4 +165,7 @@
     <string name="settings_about">מידע על האפליקציה</string>
     <string name="settings_version">גרסה</string>
     <string name="settings_map">מפה</string>
+
+    <string name="search_map">חיפוש במפה</string>
+    <string name="no_matching_places">לא נמצאו מקומות תואמים.</string>
 </resources>

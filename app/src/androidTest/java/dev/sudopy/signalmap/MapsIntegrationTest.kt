@@ -4,6 +4,8 @@ import android.os.SystemClock
 import android.view.ViewGroup
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.core.view.descendants
@@ -38,6 +41,53 @@ import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicReference
 
 class MapsIntegrationTest {
+    @Test
+    fun mapSearchCentersOnBundledPlace() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val later = context.getString(R.string.location_later)
+            rule.waitUntil(15_000) { rule.onAllNodes(hasTestTag("log-check"), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) {
+                rule.onNodeWithText(later).performClick()
+            }
+            val search = context.getString(R.string.search_map)
+            val place = runBlocking { MapNames.load(context) }.first { it.rank == 0 && it.aliases.contains("Eilat") }
+            rule.onNodeWithContentDescription(search).performClick()
+            val input = rule.onNodeWithTag("map-search-input").assertIsFocused()
+            rule.onNodeWithTag("log-check").assertIsDisplayed()
+            val fieldHeight = input.fetchSemanticsNode().boundsInRoot.height
+            input.performTextReplacement("A long place name ".repeat(5))
+            assertEquals(fieldHeight, input.fetchSemanticsNode().boundsInRoot.height, 0.5f)
+            input.performTextReplacement("Eila")
+            val result = hasTestTag("map-search-result") and hasText(place.text)
+            rule.waitUntil(10_000) { rule.onAllNodes(result).fetchSemanticsNodes().isNotEmpty() }
+            val firstMatch = rule.onAllNodes(result)[0]
+            assertTrue(firstMatch.fetchSemanticsNode().boundsInRoot.bottom <= input.fetchSemanticsNode().boundsInRoot.top)
+            firstMatch.performClick()
+            input.assertDoesNotExist()
+            rule.waitUntil(20_000) {
+                rule.onAllNodes(hasTestTag("map-tiles-ready")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
+            val map = AtomicReference<MapLibreMap>()
+            scenario.onActivity { activity ->
+                (activity.window.decorView as ViewGroup).descendants.filterIsInstance<MapView>().first()
+                    .getMapAsync { map.set(it) }
+            }
+            rule.waitUntil(5_000) { map.get() != null }
+            rule.waitUntil(5_000) {
+                rule.runOnIdle {
+                    val latitude = map.get().cameraPosition.target?.latitude
+                    latitude != null && kotlin.math.abs(latitude - place.latitude) < 0.00001
+                }
+            }
+            rule.runOnIdle {
+                val target = requireNotNull(map.get().cameraPosition.target)
+                assertEquals(place.latitude, target.latitude, 0.00001)
+                assertEquals(place.longitude, target.longitude, 0.00001)
+            }
+        }
+    }
+
     @Test
     fun liveLayerAndDrivingViewPersistAfterClosingAndLaunchingAgain() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
