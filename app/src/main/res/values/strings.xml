@@ -64,6 +64,8 @@
     <string name="precise_note">Enable precise location to drop a pin. Otherwise, this check is saved without one.</string>
     <string name="saved_checks">Saved checks</string>
     <string name="no_checks">No checks yet.</string>
+    <string name="search_checks">Search saved checks</string>
+    <string name="no_matching_checks">No matching checks.</string>
     <string name="no_gps_pin">No GPS pin</string>
     <string name="point_location">%1$.5f, %2$.5f (±%3$.0f m)</string>
     <string name="gps_accuracy">GPS accuracy ±%1$d m</string>

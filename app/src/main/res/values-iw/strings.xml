@@ -60,6 +60,8 @@
     <string name="precise_note">כדי להוסיף סיכה למפה, צריך להפעיל מיקום מדויק. אחרת הבדיקה תישמר בלי סיכה.</string>
     <string name="saved_checks">בדיקות שמורות</string>
     <string name="no_checks">עדיין אין בדיקות.</string>
+    <string name="search_checks">חיפוש בבדיקות שמורות</string>
+    <string name="no_matching_checks">לא נמצאו בדיקות תואמות.</string>
     <string name="no_gps_pin">אין סיכת GPS</string>
     <string name="point_location">%1$.5f, %2$.5f (±%3$.0f מטר)</string>
     <string name="gps_accuracy">דיוק GPS: ±%1$d מטר</string>

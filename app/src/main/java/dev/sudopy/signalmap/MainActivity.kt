@@ -23,9 +23,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.AddLocationAlt
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LocationSearching
@@ -33,8 +32,10 @@ import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.PinDrop
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -500,16 +501,6 @@ class MainActivity : AppCompatActivity() {
                         projectPickerOpen = true
                     }
                 }, actions = {
-                    GlassIconButton(
-                        onClick = { showSavedChecks = !showSavedChecks },
-                        enabled = !busy && !changingProject,
-                        overContent = mapVisible,
-                    ) {
-                        Icon(
-                            if (showSavedChecks) Icons.Outlined.Map else Icons.AutoMirrored.Outlined.List,
-                            stringResource(if (showSavedChecks) R.string.return_to_map else R.string.saved_checks),
-                        )
-                    }
                     MoreMenu(
                         enabled = !busy && !changingProject,
                         overContent = mapVisible,
@@ -608,39 +599,75 @@ class MainActivity : AppCompatActivity() {
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
-                            GlassAction(
-                                onClick = {
-                                    view.signalHaptic()
-                                    if (stopped) {
-                                        status = 0
-                                        survey.startSurvey()
-                                    } else {
-                                        options = true
-                                    }
-                                },
-                                enabled = ready && !busy && !changingProject,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.primaryControl).testTag("log-check"),
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                if (busy) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(Dimens.inlineProgress),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        strokeWidth = Dimens.progressStroke,
+                                GlassIconButton(
+                                    onClick = { showSavedChecks = !showSavedChecks },
+                                    enabled = !busy && !changingProject,
+                                    overContent = mapVisible,
+                                ) {
+                                    Icon(
+                                        if (showSavedChecks) Icons.Outlined.Map else Icons.Outlined.Search,
+                                        stringResource(if (showSavedChecks) R.string.return_to_map else R.string.saved_checks),
                                     )
-                                } else {
-                                    Icon(if (stopped) Icons.Outlined.PlayArrow else Icons.Outlined.AddLocationAlt, null)
                                 }
-                                Spacer(Modifier.width(Dimens.spaceS))
-                                Text(
-                                    stringResource(
-                                        when {
-                                            survey.deleting -> R.string.removing_check
-                                            busy -> R.string.saving
-                                            stopped -> R.string.survey_start
-                                            else -> R.string.log_check
+                                if (ready && !busy && !changingProject && !stopped) {
+                                    Box {
+                                        GlassIconButton(
+                                            onClick = { options = true },
+                                            overContent = mapVisible,
+                                            modifier = Modifier.testTag("log-check"),
+                                        ) {
+                                            Icon(Icons.Outlined.Add, stringResource(R.string.log_check))
+                                        }
+                                        if (options) {
+                                            LogCheckMenu(
+                                                preciseLocation = hasPrecise(),
+                                                onDismiss = { options = false },
+                                                onEnableLocation = {
+                                                    options = false
+                                                    showLocationIntro = true
+                                                },
+                                                onLog = ::log,
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    GlassAction(
+                                        onClick = {
+                                            view.signalHaptic()
+                                            status = 0
+                                            survey.startSurvey()
                                         },
-                                    ),
-                                )
+                                        enabled = ready && !busy && !changingProject,
+                                        modifier = Modifier.padding(start = Dimens.spaceS).weight(1f)
+                                            .heightIn(min = Dimens.primaryControl).testTag("log-check"),
+                                    ) {
+                                        if (busy) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(Dimens.inlineProgress),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                strokeWidth = Dimens.progressStroke,
+                                            )
+                                        } else {
+                                            Icon(if (stopped) Icons.Outlined.PlayArrow else Icons.Outlined.Add, null)
+                                        }
+                                        Spacer(Modifier.width(Dimens.spaceS))
+                                        Text(
+                                            stringResource(
+                                                when {
+                                                    survey.deleting -> R.string.removing_check
+                                                    busy -> R.string.saving
+                                                    stopped -> R.string.survey_start
+                                                    else -> R.string.log_check
+                                                },
+                                            ),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -670,17 +697,6 @@ class MainActivity : AppCompatActivity() {
         }
         if (showLocationIntro) LocationIntro()
         if (projectPickerOpen) ProjectSheet(survey, onDismiss = { projectPickerOpen = false })
-        if (options) {
-            LogCheckScreen(
-                preciseLocation = hasPrecise(),
-                onBack = { options = false },
-                onEnableLocation = {
-                    options = false
-                    showLocationIntro = true
-                },
-                onLog = ::log,
-            )
-        }
         removalCandidate?.let { check ->
             RemoveCheckDialog(check, onDismiss = { removalCandidate = null }) {
                 removalCandidate = null
@@ -754,6 +770,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     @Composable private fun PointList(rows: List<Check>, missingMap: Boolean) {
+        var query by rememberSaveable(survey.project.id) { mutableStateOf("") }
+        val term = query.trim()
+        val context = LocalContext.current
+        val labels = Result.entries.associateWith { stringResource(it.label) }
+        val matches = if (term.isEmpty()) rows else rows.filter { check ->
+            labels.getValue(check.result).contains(term, ignoreCase = true) ||
+                check.signalLabel(context)?.contains(term, ignoreCase = true) == true
+        }
         LazyColumn(
             contentPadding = PaddingValues(start = Dimens.spaceL, top = Dimens.spaceM, end = Dimens.spaceL, bottom = Dimens.spaceS),
             verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
@@ -765,6 +789,12 @@ class MainActivity : AppCompatActivity() {
                         Modifier.semantics { heading() },
                         style = MaterialTheme.typography.headlineSmall,
                     )
+                    GlassField(
+                        value = query,
+                        onValueChange = { query = it.take(128) },
+                        label = { Text(stringResource(R.string.search_checks)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     if (missingMap) {
                         Text(
                             stringResource(R.string.osm_pack_missing),
@@ -774,14 +804,17 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
-            if (rows.isEmpty() && survey.ready) {
+            if (matches.isEmpty() && survey.ready && !survey.hasOlder) {
                 item {
                     GlassPanel(Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.no_checks), Modifier.padding(Dimens.spaceL))
+                        Text(
+                            stringResource(if (term.isEmpty()) R.string.no_checks else R.string.no_matching_checks),
+                            Modifier.padding(Dimens.spaceL),
+                        )
                     }
                 }
             }
-            items(rows, key = { it.id }) { check ->
+            items(matches, key = { it.id }) { check ->
                 GlassPanel(Modifier.fillMaxWidth()) {
                     Row(
                         Modifier.padding(Dimens.spaceL),

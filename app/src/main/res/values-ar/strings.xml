@@ -60,6 +60,8 @@
     <string name="precise_note">فعّل الموقع الدقيق لإضافة علامة. وإلا فسيُحفظ الاختبار من دونها.</string>
     <string name="saved_checks">الاختبارات المحفوظة</string>
     <string name="no_checks">لا توجد اختبارات بعد.</string>
+    <string name="search_checks">البحث في الاختبارات المحفوظة</string>
+    <string name="no_matching_checks">لا توجد اختبارات مطابقة.</string>
     <string name="no_gps_pin">بلا علامة موقع</string>
     <string name="point_location">%1$.5f، %2$.5f (±%3$.0f م)</string>
     <string name="gps_accuracy">دقة الموقع ±%1$d م</string>

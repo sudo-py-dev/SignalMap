@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.espresso.Espresso.pressBack
 import org.junit.Rule
 import org.junit.Test
 
@@ -66,11 +67,14 @@ class CheckSheetTest {
         if (later.fetchSemanticsNodeOrNullForTest() != null) later.performClick()
         rule.waitUntil(10_000L) { rule.onAllNodes(hasTestTag("log-check") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("log-check").assertIsDisplayed().performClick()
-        rule.onNodeWithTag("log-check-screen").assertIsDisplayed()
+        rule.onNodeWithTag("log-check-menu").assertIsDisplayed()
         rule.onNodeWithTag("NO_CONTACT").performScrollTo().assertIsDisplayed().assertIsEnabled()
-        rule.onNodeWithTag("log-check-back").assertIsDisplayed().performClick()
-        rule.onNodeWithTag("log-check-screen").assertDoesNotExist()
+        pressBack()
+        rule.onNodeWithTag("log-check-menu").assertDoesNotExist()
         rule.onNodeWithTag("log-check").assertIsDisplayed().assertIsEnabled()
+        rule.onNodeWithContentDescription(rule.activity.getString(R.string.saved_checks)).performClick()
+        rule.onNodeWithText(rule.activity.getString(R.string.search_checks)).assertIsDisplayed()
+        rule.onNodeWithTag("log-check-menu").assertDoesNotExist()
     }
 
     private fun waitForSurvey() {
