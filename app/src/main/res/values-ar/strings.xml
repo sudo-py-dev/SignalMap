@@ -50,6 +50,11 @@
     <string name="project_new_hint">سمِّ المكان أو المسار الذي تختبره.</string>
     <string name="export_csv">تصدير CSV</string>
     <string name="share_csv">مشاركة CSV</string>
+    <string name="import_csv">استيراد CSV</string>
+    <string name="csv_importing">جارٍ استيراد الاختبارات إلى هذا المشروع…</string>
+    <string name="csv_imported">تم استيراد اختبارات CSV إلى هذا المشروع.</string>
+    <string name="csv_import_empty">لا توجد اختبارات جديدة للاستيراد.</string>
+    <string name="csv_import_failed">تعذّر استيراد الملف. اختر ملف CSV صالحًا مصدّرًا من SignalMap.</string>
     <string name="share_png">مشاركة PNG</string>
     <string name="share_error">تعذّرت مشاركة الملف. حاول مرة أخرى.</string>
     <string name="loading">جارٍ تحميل الاختبارات المحفوظة…</string>

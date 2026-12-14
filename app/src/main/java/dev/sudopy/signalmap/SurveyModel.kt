@@ -2,6 +2,7 @@ package dev.sudopy.signalmap
 
 import android.Manifest
 import android.app.Application
+import android.content.ContentResolver
 import android.content.Context
 import android.content.pm.PackageManager
 import android.database.sqlite.SQLiteConstraintException
@@ -23,17 +24,20 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.InputStreamReader
 
 class SurveyModel(application: Application) : AndroidViewModel(application) {
     internal val store = CheckStore.shared(application)
     private val projectPreferences = application.getSharedPreferences("survey_projects", Context.MODE_PRIVATE)
     private var started = false
+    private var pendingCsvImport: Pair<Uri, Long>? = null
     private val historyRows = mutableStateListOf<Check>()
     internal val history: List<Check> get() = historyRows
     internal var pins by mutableStateOf(emptyList<Check>())
@@ -63,6 +67,8 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
     internal var deleting by mutableStateOf(false)
         private set
     internal var status by mutableStateOf<Notice?>(null)
+        private set
+    internal var csvImportOutcome by mutableStateOf<Int?>(null)
         private set
     internal var savedCheckId by mutableStateOf<Long?>(null)
         private set
@@ -118,8 +124,14 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
                 val selection = loaded.selection
                 applySurvey(selection.project, selection.survey, loaded.session, stopped && selection.project.id == selectedId)
                 ready = true
+                pendingCsvImport?.let { (uri, projectId) ->
+                    pendingCsvImport = null
+                    importCsv(uri, projectId)
+                }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
+                if (pendingCsvImport != null) csvImportOutcome = R.string.csv_import_failed
+                pendingCsvImport = null
                 status = Notice(R.string.open_error)
             }
         }
@@ -220,6 +232,54 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
         surveyStopped = true
         rememberProject()
         status = Notice(R.string.survey_ended)
+    }
+
+    internal fun importCsv(uri: Uri, projectId: Long) {
+        if (!ready) {
+            if (status?.message == R.string.open_error) {
+                csvImportOutcome = R.string.csv_import_failed
+            } else {
+                pendingCsvImport = uri to projectId
+            }
+            return
+        }
+        if (changingProject || busy || deleting || project.id != projectId) {
+            csvImportOutcome = R.string.csv_import_failed
+            return
+        }
+        val selected = project
+        val activeSession = session
+        csvImportOutcome = null
+        busy = true
+        status = Notice(R.string.csv_importing)
+        olderJob?.cancel()
+        olderJob = null
+        viewModelScope.launch {
+            try {
+                val imported = withContext(Dispatchers.IO) {
+                    require(uri.scheme == ContentResolver.SCHEME_CONTENT)
+                    val resolver = getApplication<Application>().contentResolver
+                    val stream = requireNotNull(resolver.openInputStream(uri))
+                    val importContext = coroutineContext
+                    val checkActive = { importContext.ensureActive() }
+                    val rows = InputStreamReader(stream, Charsets.UTF_8.newDecoder()).use { readCheckCsv(it, checkActive) }
+                    val count = store.mergeCsvChecks(rows, projectId, checkActive)
+                    count to loadSurvey(projectId, activeSession)
+                }
+                applySurvey(selected, imported.second, activeSession, surveyStopped)
+                csvImportOutcome = if (imported.first > 0) R.string.csv_imported else R.string.csv_import_empty
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                csvImportOutcome = R.string.csv_import_failed
+            } finally {
+                status = null
+                busy = false
+            }
+        }
+    }
+
+    internal fun consumeCsvImportOutcome() {
+        csvImportOutcome = null
     }
 
     internal fun startSurvey() {

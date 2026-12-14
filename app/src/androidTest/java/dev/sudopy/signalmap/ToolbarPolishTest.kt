@@ -69,7 +69,9 @@ class ToolbarPolishTest {
     fun moreDropdownOpensInRtlAndHidesUnavailableActions() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         var settingsOpens = 0
+        var imports = 0
         val settings = context.getString(R.string.settings)
+        val importCsv = context.getString(R.string.import_csv)
         rule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 SignalMapTheme(dark = true) {
@@ -86,18 +88,24 @@ class ToolbarPolishTest {
                         onImage = {},
                         onCsv = {},
                         onShare = {},
+                        onImportCsv = { imports++ },
                     )
                 }
             }
         }
         rule.onNodeWithText(settings).assertDoesNotExist()
+        rule.onNodeWithText(importCsv).assertDoesNotExist()
         rule.onNodeWithContentDescription(context.getString(R.string.more)).performClick()
         rule.onNodeWithText(context.getString(R.string.enable_location)).assertExists()
         rule.onNodeWithText(context.getString(R.string.end_survey)).assertDoesNotExist()
         rule.onNodeWithText(context.getString(R.string.share_png)).assertDoesNotExist()
         rule.onNodeWithText(context.getString(R.string.share_csv)).assertDoesNotExist()
+        rule.onNodeWithText(importCsv).performClick()
+        rule.onNodeWithText(importCsv).assertDoesNotExist()
+        rule.onNodeWithContentDescription(context.getString(R.string.more)).performClick()
         rule.onNodeWithText(settings).performClick()
         rule.onNodeWithText(settings).assertDoesNotExist()
         rule.runOnIdle { assertEquals(1, settingsOpens) }
+        rule.runOnIdle { assertEquals(1, imports) }
     }
 }

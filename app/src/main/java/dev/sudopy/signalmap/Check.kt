@@ -46,8 +46,10 @@ internal fun usableFix(fix: GpsFix, tapMs: Long, nowMs: Long): Boolean = fix.lat
 
 internal suspend fun Flow<GpsFix>.firstUsableFix(tap: Long, now: () -> Long): GpsFix? = firstOrNull { usableFix(it, tap, now()) }
 
+internal const val CHECK_CSV_HEADER = "survey_id,checked_at_utc,result,latitude,longitude,accuracy_m,gps_status,range_mode,rssi_dbm,rssi_raw"
+
 internal fun writeCsvRows(checks: Sequence<Check>, out: Appendable) {
-    out.appendLine("survey_id,checked_at_utc,result,latitude,longitude,accuracy_m,gps_status,range_mode,rssi_dbm,rssi_raw")
+    out.appendLine(CHECK_CSV_HEADER)
     checks.forEach { check ->
         val fix = check.fix
         out.appendLine(
