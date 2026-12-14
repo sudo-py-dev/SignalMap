@@ -3,6 +3,7 @@ package dev.sudopy.signalmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Image
@@ -32,6 +33,7 @@ internal fun MoreMenu(
     surveyCanEnd: Boolean,
     imageAvailable: Boolean,
     csvAvailable: Boolean,
+    onSavedChecks: () -> Unit,
     onSettings: () -> Unit,
     onLocation: () -> Unit,
     onEndSurvey: () -> Unit,
@@ -47,6 +49,7 @@ internal fun MoreMenu(
             Icon(Icons.Outlined.MoreVert, stringResource(R.string.more))
         }
         GlassMenu(expanded = expanded, onDismiss = dismiss, clearGlass = true) {
+            MoreMenuItem(Icons.AutoMirrored.Outlined.List, R.string.saved_checks, dismiss, onSavedChecks)
             MoreMenuItem(Icons.Outlined.Settings, R.string.settings, dismiss, onSettings)
             if (locationNeeded) MoreMenuItem(Icons.Outlined.MyLocation, R.string.enable_location, dismiss, onLocation)
             if (surveyCanEnd) MoreMenuItem(Icons.Outlined.Flag, R.string.end_survey, dismiss, onEndSurvey)

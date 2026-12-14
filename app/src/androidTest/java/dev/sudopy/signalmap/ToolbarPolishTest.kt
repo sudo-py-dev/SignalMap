@@ -80,6 +80,7 @@ class ToolbarPolishTest {
                         surveyCanEnd = false,
                         imageAvailable = false,
                         csvAvailable = false,
+                        onSavedChecks = {},
                         onSettings = { settingsOpens++ },
                         onLocation = {},
                         onEndSurvey = {},

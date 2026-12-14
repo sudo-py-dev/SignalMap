@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.core.view.descendants
@@ -38,6 +39,44 @@ import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicReference
 
 class MapsIntegrationTest {
+    @Test
+    fun mapSearchCentersOnBundledPlace() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val later = context.getString(R.string.location_later)
+            if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) {
+                rule.onNodeWithText(later).performClick()
+            }
+            val search = context.getString(R.string.search_map)
+            val place = runBlocking { MapNames.load(context) }.first { it.rank == 0 && it.aliases.contains("Eilat") }
+            rule.onNodeWithContentDescription(search).performClick()
+            rule.onNodeWithText(search).performTextInput("Eila")
+            val result = hasTestTag("map-search-result") and hasText(place.text)
+            rule.waitUntil(10_000) { rule.onAllNodes(result).fetchSemanticsNodes().isNotEmpty() }
+            rule.onAllNodes(result)[0].performClick()
+            rule.waitUntil(20_000) {
+                rule.onAllNodes(hasTestTag("map-tiles-ready")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
+            val map = AtomicReference<MapLibreMap>()
+            scenario.onActivity { activity ->
+                (activity.window.decorView as ViewGroup).descendants.filterIsInstance<MapView>().first()
+                    .getMapAsync { map.set(it) }
+            }
+            rule.waitUntil(5_000) { map.get() != null }
+            rule.waitUntil(5_000) {
+                rule.runOnIdle {
+                    val latitude = map.get().cameraPosition.target?.latitude
+                    latitude != null && kotlin.math.abs(latitude - place.latitude) < 0.00001
+                }
+            }
+            rule.runOnIdle {
+                val target = requireNotNull(map.get().cameraPosition.target)
+                assertEquals(place.latitude, target.latitude, 0.00001)
+                assertEquals(place.longitude, target.longitude, 0.00001)
+            }
+        }
+    }
+
     @Test
     fun liveLayerAndDrivingViewPersistAfterClosingAndLaunchingAgain() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -122,7 +161,8 @@ class MapsIntegrationTest {
             }
             rule.runOnIdle { assertEquals(32.79, requireNotNull(initial.cameraPosition.target).latitude, 0.00001) }
             for (toolbar in listOf(true, false)) {
-                rule.onNodeWithContentDescription(label(R.string.saved_checks)).performClick()
+                rule.onNodeWithContentDescription(label(R.string.more)).performClick()
+                rule.onNodeWithText(label(R.string.saved_checks)).performClick()
                 val back = rule.onNodeWithContentDescription(label(R.string.return_to_map)).assertExists()
                 if (toolbar) back.performClick() else scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
                 val restored = currentMap()
@@ -202,7 +242,7 @@ class MapsIntegrationTest {
         }
         val map = runBlocking(Dispatchers.Main) { snapshotSurveyBasemap(context, archive, MapLayer.STREET, checks) }
         requireNotNull(map)
-        assertTrue(map.points.size == 3)
+        assertEquals(checks.size, map.points.size)
         val image = renderSurveyImage(context, checks, ImageLayers(grid = false), map)
         // The white glyph can cover the center, so sample the colored ring above it.
         checks.forEach { check ->

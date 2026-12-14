@@ -4,7 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -64,7 +66,23 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     val bitmap = Bitmap.createBitmap(1080, 1200, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    canvas.drawColor(Color.WHITE)
+    paint.shader = LinearGradient(0f, 0f, 1080f, 1200f, Color.rgb(236, 243, 251), Color.rgb(208, 222, 238), Shader.TileMode.CLAMP)
+    canvas.drawPaint(paint)
+    paint.shader = null
+    fun glass(left: Float, top: Float, right: Float, bottom: Float, radius: Float) {
+        paint.color = Color.WHITE
+        paint.shader = LinearGradient(
+            left, top, right, bottom,
+            Color.argb(245, 255, 255, 255), Color.argb(198, 237, 244, 252), Shader.TileMode.CLAMP,
+        )
+        canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint)
+        paint.shader = null
+        paint.color = Color.argb(210, 255, 255, 255)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2f
+        canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint)
+        paint.style = Paint.Style.FILL
+    }
     val rtl = context.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
     fun text(value: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean = false, right: Boolean = rtl) {
         paint.color = color
@@ -80,11 +98,12 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     val start = if (rtl) 1040f else 40f
     val selected = rows.filter { it.result in layers.statuses }
     val plotted = projectChecks(selected)
-    text(context.getString(R.string.image_title), start, 69f, 46f, ink, true)
-    text(context.getString(R.string.image_counts, plotted.size, selected.count { it.fix == null }), start, 113f, 26f, soft)
-    val north = 1080f - start + if (rtl) 42f else -42f
-    paint.color = Color.rgb(241, 244, 248)
-    canvas.drawCircle(north, 78f, 42f, paint)
+    val headerStart = if (rtl) 1016f else 64f
+    glass(40f, 24f, 1040f, 125f, 28f)
+    text(context.getString(R.string.image_title), headerStart, 69f, 44f, ink, true)
+    text(context.getString(R.string.image_counts, plotted.size, selected.count { it.fix == null }), headerStart, 105f, 25f, soft)
+    val north = if (rtl) 89f else 991f
+    glass(north - 38f, 37f, north + 38f, 113f, 38f)
     text("N", north - 8f, 69f, 22f, ink, true, false)
     paint.color = ink
     canvas.drawPath(
@@ -141,8 +160,7 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
         val width = paint.measureText(value) + 22f
         val left = (if (x > 540f) x - width - 30f else x + 30f).coerceIn(80f, 1000f - width)
         val center = y.coerceIn(220f, 963f)
-        paint.color = Color.argb(242, 255, 255, 255)
-        canvas.drawRoundRect(left, center - 17f, left + width, center + 17f, 10f, 10f, paint)
+        glass(left, center - 17f, left + width, center + 17f, 12f)
         text(value, left + 11f, center + 7f, 20f, ink, true, false)
     }
     plotted.forEach { point ->
@@ -169,6 +187,11 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
         }
     }
     canvas.restore()
+    paint.color = Color.argb(220, 255, 255, 255)
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 2f
+    canvas.drawRoundRect(40f, 143f, 1040f, 143f + 795f * 1000f / 940f, 30f, 30f, paint)
+    paint.style = Paint.Style.FILL
     val direction = if (rtl) -1 else 1
     val counts = plotted.groupingBy { it.check.result }.eachCount()
     val numbers = java.text.NumberFormat.getIntegerInstance(context.resources.configuration.locales[0])
@@ -176,10 +199,8 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     statuses.forEachIndexed { index, result ->
         val width = 1000f / statuses.size
         val edge = start + direction * index * width
-        if (index > 0) {
-            paint.color = Color.rgb(222, 228, 235)
-            canvas.drawRect(edge - 1f, 1026f, edge + 1f, 1066f, paint)
-        }
+        val otherEdge = edge + direction * width
+        glass(minOf(edge, otherEdge) + 4f, 1006f, maxOf(edge, otherEdge) - 4f, 1086f, 22f)
         val count = numbers.format(counts[result] ?: 0)
         val label = context.getString(result.label)
         paint.typeface = Typeface.DEFAULT_BOLD
@@ -194,14 +215,12 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
         text(label, x + direction * 32f, 1056f, 28f, soft)
         text(count, x + direction * (50f + labelWidth), 1057f, 32f, ink, true)
     }
-    paint.color = Color.rgb(222, 228, 235)
-    canvas.drawRect(40f, 1100f, 1040f, 1102f, paint)
     if (plotted.any { it.check.fix?.pickedOnMap == true }) {
         text(context.getString(R.string.image_manual_points_note), start, 1142f, 23f, soft)
     }
     if (basemap != null) {
         // Leave the whole map unobstructed and print the license URL on the export itself.
-        text(OSM_PNG_CREDIT, start, 1176f, 20f, soft)
+        text(OSM_PNG_CREDIT, start, 1176f, 18f, soft)
     }
     return bitmap
 }

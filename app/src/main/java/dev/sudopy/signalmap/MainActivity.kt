@@ -72,6 +72,7 @@ class MainActivity : AppCompatActivity() {
     private val survey by lazy { ViewModelProvider(this)[SurveyModel::class.java] }
     private var options by mutableStateOf(false)
     private var showSavedChecks by mutableStateOf(false)
+    private var mapSearchTarget by mutableStateOf<MapName?>(null)
     private var status by mutableIntStateOf(0)
     private var settings by mutableStateOf(false)
     private var mapForeground by mutableStateOf(false)
@@ -432,7 +433,7 @@ class MainActivity : AppCompatActivity() {
         val stopped = survey.surveyStopped
         val rows = survey.history
         BackHandler(enabled = showSavedChecks) { showSavedChecks = false }
-        val liveRows = survey.session?.let { survey.sessionCount }
+        var mapSearchOpen by rememberSaveable { mutableStateOf(false) }
         val mapVisible = !showSavedChecks
         LaunchedEffect(survey.project.id) {
             status = 0
@@ -508,6 +509,7 @@ class MainActivity : AppCompatActivity() {
                         surveyCanEnd = ready && survey.session != null,
                         imageAvailable = survey.pins.isNotEmpty() && !imageLoading,
                         csvAvailable = rows.isNotEmpty() && pendingCsvProject == null,
+                        onSavedChecks = { showSavedChecks = true },
                         onSettings = { settings = true },
                         onLocation = { showLocationIntro = true },
                         onEndSurvey = {
@@ -562,109 +564,93 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
                 val checkDock: @Composable () -> Unit = {
-                    GlassPanel(
-                        Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceS),
-                        overContent = mapVisible,
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
                     ) {
-                        Column(Modifier.fillMaxWidth().padding(Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
-                            val picked = pickedPoint
-                            if (mapVisible && picked != null && !busy && !stopped) {
-                                PickedPointRow(onClear = {
-                                    pickedPoint = null
-                                    following = true
-                                    recenterRequest++
-                                })
-                            }
-                            run {
-                                val notice = survey.status
-                                val line = when {
-                                    busy && notice != null -> stringResource(notice.message)
-                                    !ready && notice != null -> stringResource(notice.message)
-                                    changingProject -> stringResource(R.string.project_opening)
-                                    imageLoading || sharing -> stringResource(R.string.loading)
-                                    stopped -> stringResource(R.string.survey_ended)
-                                    status != 0 -> stringResource(status)
-                                    notice?.result != null -> stringResource(notice.message, stringResource(notice.result.label))
-                                    notice != null -> stringResource(notice.message)
-                                    !ready -> stringResource(R.string.loading)
-                                    liveRows != null -> pluralStringResource(R.plurals.survey_checks, liveRows, liveRows)
-                                    mapVisible -> stringResource(R.string.map_tap_hint)
-                                    else -> stringResource(R.string.instruction)
+                        val picked = pickedPoint
+                        if (mapVisible && picked != null && !busy && !stopped) {
+                            GlassPanel(Modifier.fillMaxWidth(), overContent = true) {
+                                Box(Modifier.padding(horizontal = Dimens.spaceM)) {
+                                    PickedPointRow(onClear = {
+                                        pickedPoint = null
+                                        following = true
+                                        recenterRequest++
+                                    })
                                 }
+                            }
+                        }
+                        val error = survey.status?.message?.takeIf {
+                            it == R.string.open_error || it == R.string.save_error || it == R.string.remove_check_error
+                        } ?: status.takeIf { it != 0 }
+                        if (error != null) {
+                            GlassPanel(Modifier.align(Alignment.CenterHorizontally), overContent = mapVisible) {
                                 Text(
-                                    line,
-                                    Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                                    stringResource(error),
+                                    Modifier.padding(Dimens.spaceM).semantics { liveRegion = LiveRegionMode.Polite },
                                     textAlign = TextAlign.Center,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
+                        }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            GlassIconButton(
+                                onClick = {
+                                    if (showSavedChecks) showSavedChecks = false else mapSearchOpen = true
+                                },
+                                enabled = !busy && !changingProject,
+                                overContent = mapVisible,
                             ) {
-                                GlassIconButton(
-                                    onClick = { showSavedChecks = !showSavedChecks },
-                                    enabled = !busy && !changingProject,
-                                    overContent = mapVisible,
-                                ) {
-                                    Icon(
-                                        if (showSavedChecks) Icons.Outlined.Map else Icons.Outlined.Search,
-                                        stringResource(if (showSavedChecks) R.string.return_to_map else R.string.saved_checks),
-                                    )
-                                }
-                                if (ready && !busy && !changingProject && !stopped) {
-                                    Box {
-                                        GlassIconButton(
-                                            onClick = { options = true },
-                                            overContent = mapVisible,
-                                            modifier = Modifier.testTag("log-check"),
-                                        ) {
-                                            Icon(Icons.Outlined.Add, stringResource(R.string.log_check))
-                                        }
-                                        if (options) {
-                                            LogCheckMenu(
-                                                preciseLocation = hasPrecise(),
-                                                onDismiss = { options = false },
-                                                onEnableLocation = {
-                                                    options = false
-                                                    showLocationIntro = true
-                                                },
-                                                onLog = ::log,
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    GlassAction(
-                                        onClick = {
-                                            view.signalHaptic()
-                                            status = 0
-                                            survey.startSurvey()
-                                        },
-                                        enabled = ready && !busy && !changingProject,
-                                        modifier = Modifier.padding(start = Dimens.spaceS).weight(1f)
-                                            .heightIn(min = Dimens.primaryControl).testTag("log-check"),
+                                Icon(
+                                    if (showSavedChecks) Icons.Outlined.Map else Icons.Outlined.Search,
+                                    stringResource(if (showSavedChecks) R.string.return_to_map else R.string.search_map),
+                                )
+                            }
+                            if (ready && !busy && !changingProject && !stopped) {
+                                Box {
+                                    GlassIconButton(
+                                        onClick = { options = true },
+                                        overContent = mapVisible,
+                                        modifier = Modifier.testTag("log-check"),
                                     ) {
-                                        if (busy) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(Dimens.inlineProgress),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                strokeWidth = Dimens.progressStroke,
-                                            )
-                                        } else {
-                                            Icon(if (stopped) Icons.Outlined.PlayArrow else Icons.Outlined.Add, null)
-                                        }
-                                        Spacer(Modifier.width(Dimens.spaceS))
-                                        Text(
-                                            stringResource(
-                                                when {
-                                                    survey.deleting -> R.string.removing_check
-                                                    busy -> R.string.saving
-                                                    stopped -> R.string.survey_start
-                                                    else -> R.string.log_check
-                                                },
-                                            ),
+                                        Icon(Icons.Outlined.Add, stringResource(R.string.log_check))
+                                    }
+                                    if (options) {
+                                        LogCheckMenu(
+                                            preciseLocation = hasPrecise(),
+                                            onDismiss = { options = false },
+                                            onEnableLocation = {
+                                                options = false
+                                                showLocationIntro = true
+                                            },
+                                            onLog = ::log,
+                                        )
+                                    }
+                                }
+                            } else {
+                                GlassIconButton(
+                                    onClick = {
+                                        status = 0
+                                        survey.startSurvey()
+                                    },
+                                    enabled = ready && !busy && !changingProject,
+                                    overContent = mapVisible,
+                                    modifier = Modifier.testTag("log-check"),
+                                ) {
+                                    if (busy) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(Dimens.inlineProgress),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            strokeWidth = Dimens.progressStroke,
+                                        )
+                                    } else {
+                                        Icon(
+                                            if (stopped) Icons.Outlined.PlayArrow else Icons.Outlined.Add,
+                                            stringResource(if (stopped) R.string.survey_start else R.string.log_check),
                                         )
                                     }
                                 }
@@ -696,6 +682,20 @@ class MainActivity : AppCompatActivity() {
             )
         }
         if (showLocationIntro) LocationIntro()
+        if (mapSearchOpen) {
+            val active = mapRegionFor(mapArchive)
+            val installed = PublishedMapRegions.filter { it.installedFile(mapPackDirectory) != null }
+                .sortedByDescending { it == active }
+            MapSearchDialog(installed, onDismiss = { mapSearchOpen = false }) { result ->
+                val archive = result.region?.installedFile(mapPackDirectory)
+                if (result.region == null || archive != null) {
+                    stopFollowing()
+                    if (archive == null) showRecenterOverview = true else activateMapPack(archive)
+                    mapSearchTarget = result.name
+                }
+                mapSearchOpen = false
+            }
+        }
         if (projectPickerOpen) ProjectSheet(survey, onDismiss = { projectPickerOpen = false })
         removalCandidate?.let { check ->
             RemoveCheckDialog(check, onDismiss = { removalCandidate = null }) {
@@ -770,14 +770,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     @Composable private fun PointList(rows: List<Check>, missingMap: Boolean) {
-        var query by rememberSaveable(survey.project.id) { mutableStateOf("") }
-        val term = query.trim()
-        val context = LocalContext.current
-        val labels = Result.entries.associateWith { stringResource(it.label) }
-        val matches = if (term.isEmpty()) rows else rows.filter { check ->
-            labels.getValue(check.result).contains(term, ignoreCase = true) ||
-                check.signalLabel(context)?.contains(term, ignoreCase = true) == true
-        }
         LazyColumn(
             contentPadding = PaddingValues(start = Dimens.spaceL, top = Dimens.spaceM, end = Dimens.spaceL, bottom = Dimens.spaceS),
             verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
@@ -789,12 +781,6 @@ class MainActivity : AppCompatActivity() {
                         Modifier.semantics { heading() },
                         style = MaterialTheme.typography.headlineSmall,
                     )
-                    GlassField(
-                        value = query,
-                        onValueChange = { query = it.take(128) },
-                        label = { Text(stringResource(R.string.search_checks)) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                     if (missingMap) {
                         Text(
                             stringResource(R.string.osm_pack_missing),
@@ -804,17 +790,14 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
-            if (matches.isEmpty() && survey.ready && !survey.hasOlder) {
+            if (rows.isEmpty() && survey.ready) {
                 item {
                     GlassPanel(Modifier.fillMaxWidth()) {
-                        Text(
-                            stringResource(if (term.isEmpty()) R.string.no_checks else R.string.no_matching_checks),
-                            Modifier.padding(Dimens.spaceL),
-                        )
+                        Text(stringResource(R.string.no_checks), Modifier.padding(Dimens.spaceL))
                     }
                 }
             }
-            items(matches, key = { it.id }) { check ->
+            items(rows, key = { it.id }) { check ->
                 GlassPanel(Modifier.fillMaxWidth()) {
                     Row(
                         Modifier.padding(Dimens.spaceL),
@@ -924,6 +907,8 @@ class MainActivity : AppCompatActivity() {
                 drivingView = drivingView,
                 northUp = northUp,
                 northResetRequest = northResetRequest,
+                searchTarget = mapSearchTarget,
+                onSearchCentered = { mapSearchTarget = null },
                 onRecentered = { request ->
                     if (request == recenterRequest) acknowledgedRecenterRequest = request
                 },

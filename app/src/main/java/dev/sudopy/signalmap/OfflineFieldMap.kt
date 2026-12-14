@@ -51,7 +51,7 @@ import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
 internal const val OSM_COPYRIGHT_URL = "https://www.openstreetmap.org/copyright"
 internal const val OSM_LIVE_CREDIT = "© OpenStreetMap"
-internal const val OSM_PNG_CREDIT = "© OpenStreetMap contributors · $OSM_COPYRIGHT_URL"
+internal const val OSM_PNG_CREDIT = "$OSM_LIVE_CREDIT · $OSM_COPYRIGHT_URL"
 
 internal fun offlineStyle(context: Context, layer: MapLayer, file: File?): String {
     val style = JSONObject(context.assets.open(layer.styleAsset).bufferedReader().use { it.readText() })
@@ -96,6 +96,8 @@ internal fun OfflineFieldMap(
     drivingView: Boolean = false,
     northUp: Boolean = false,
     northResetRequest: Int = 0,
+    searchTarget: MapName? = null,
+    onSearchCentered: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -263,6 +265,19 @@ internal fun OfflineFieldMap(
             val current = instance.cameraPosition
             instance.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(current).bearing(0.0).build()))
         }
+    }
+    LaunchedEffect(map, styleReady, searchTarget) {
+        val instance = map ?: return@LaunchedEffect
+        val target = searchTarget ?: return@LaunchedEffect
+        if (!styleReady) return@LaunchedEffect
+        val zoom = when {
+            archive == null -> 7.0
+            target.rank >= 4 -> 17.0
+            else -> 13.0
+        }
+        instance.cancelTransitions()
+        instance.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(target.latitude, target.longitude), zoom))
+        onSearchCentered()
     }
     LaunchedEffect(map, cameraInitialized, following, cameraHint, archive, recenterRequest, drivingView, northUp) {
         val fix = cameraHint?.takeIf { usableCameraFix(it, SystemClock.elapsedRealtime()) } ?: return@LaunchedEffect

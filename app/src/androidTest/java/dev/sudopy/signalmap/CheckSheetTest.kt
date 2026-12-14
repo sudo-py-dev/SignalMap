@@ -72,8 +72,8 @@ class CheckSheetTest {
         pressBack()
         rule.onNodeWithTag("log-check-menu").assertDoesNotExist()
         rule.onNodeWithTag("log-check").assertIsDisplayed().assertIsEnabled()
-        rule.onNodeWithContentDescription(rule.activity.getString(R.string.saved_checks)).performClick()
-        rule.onNodeWithText(rule.activity.getString(R.string.search_checks)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(rule.activity.getString(R.string.search_map)).performClick()
+        rule.onNodeWithText(rule.activity.getString(R.string.search_map)).assertIsDisplayed()
         rule.onNodeWithTag("log-check-menu").assertDoesNotExist()
     }
 

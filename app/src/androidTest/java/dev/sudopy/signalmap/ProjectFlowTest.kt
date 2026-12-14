@@ -40,7 +40,8 @@ class ProjectFlowTest {
                 if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) {
                     rule.onNodeWithText(later).performClick()
                 }
-                rule.onNodeWithContentDescription(context.getString(R.string.saved_checks)).performClick()
+                rule.onNodeWithContentDescription(context.getString(R.string.more)).performClick()
+                rule.onNodeWithText(context.getString(R.string.saved_checks)).performClick()
                 val reading = context.getString(R.string.rssi_value, -117)
                 rule.onNodeWithText(reading).assertExists()
                 rule.onNodeWithTag("project-picker").performClick()
