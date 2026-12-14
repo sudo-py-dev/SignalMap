@@ -12,7 +12,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import org.junit.Rule
 import org.junit.Test
@@ -36,41 +35,42 @@ class CheckSheetTest {
         null
     }
 
-    @Test fun shortRangeIsDefaultAndLongRangeDoesNotRequireRssi() {
-        waitForSurvey()
-        val later = rule.onNodeWithText(rule.activity.getString(R.string.location_later))
-        if (later.fetchSemanticsNodeOrNullForTest() != null) later.performClick()
-        rule.waitUntil(10_000L) { rule.onAllNodes(hasTestTag("log-check") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithTag("log-check").assertIsDisplayed().performClick()
-        rule.onNodeWithTag("optional-rssi").assertDoesNotExist()
+    @Test fun optionalRadioFieldsValidateAndSurviveRecreation() {
+        openLogCheck()
         rule.onNodeWithTag("GOOD").assertIsEnabled()
-        rule.onNodeWithTag("MEDIUM").performScrollTo().assertIsDisplayed().assertIsEnabled()
-        rule.onNodeWithTag("long-range").performClick()
-        rule.onNodeWithTag("optional-rssi").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithTag("GOOD").assertIsEnabled()
-        rule.onNodeWithTag("optional-rssi").performTextInput("bogus")
-        rule.onNodeWithTag("GOOD").assertIsNotEnabled()
-        val field = rule.onNodeWithTag("optional-rssi")
-        field.performTextReplacement("00000105x")
-        rule.onNodeWithTag("GOOD").assertIsNotEnabled()
-        field.performTextReplacement("١٧٢")
+        rule.onNodeWithTag("radio-extra-details").performClick()
+        rule.onNodeWithTag("radio-details-done").assertIsEnabled()
+        rule.onNodeWithTag("radio-station").performScrollTo().performTextReplacement("Tel Aviv, Test")
+        rule.onNodeWithTag("optional-rssi").performScrollTo().performTextReplacement("bad")
+        rule.onNodeWithTag("radio-details-done").assertIsNotEnabled()
+        rule.onNodeWithTag("optional-rssi").performScrollTo().performTextReplacement("١٧٢")
+        rule.onNodeWithTag("radio-snr").performScrollTo().performTextReplacement("-2.5")
+        rule.onNodeWithTag("radio-frequency").performScrollTo().performTextReplacement("433.92")
         rule.activityRule.scenario.recreate()
         waitForSurvey()
+        rule.onNodeWithTag("radio-station").assertTextContains("Tel Aviv, Test")
         rule.onNodeWithTag("optional-rssi").assertTextContains("١٧٢")
+        rule.onNodeWithTag("radio-snr").assertTextContains("-2.5")
+        rule.onNodeWithTag("radio-frequency").assertTextContains("433.92")
+        rule.onNodeWithTag("radio-details-done").assertIsEnabled().performClick()
         rule.onNodeWithTag("GOOD").assertIsEnabled()
     }
 
     @Test fun logCheckShowsLastOutcomeAndBackReturnsToSurvey() {
+        openLogCheck()
+        rule.onNodeWithTag("home-log-check-dialog").assertIsDisplayed()
+        rule.onNodeWithTag("NO_CONTACT").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        rule.onNodeWithText(rule.activity.getString(R.string.cancel)).assertIsDisplayed().performClick()
+        rule.onNodeWithTag("home-log-check-dialog").assertDoesNotExist()
+        rule.onNodeWithTag("log-check").assertIsDisplayed().assertIsEnabled()
+    }
+
+    private fun openLogCheck() {
         waitForSurvey()
         val later = rule.onNodeWithText(rule.activity.getString(R.string.location_later))
         if (later.fetchSemanticsNodeOrNullForTest() != null) later.performClick()
         rule.waitUntil(10_000L) { rule.onAllNodes(hasTestTag("log-check") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("log-check").assertIsDisplayed().performClick()
-        rule.onNodeWithTag("log-check-screen").assertIsDisplayed()
-        rule.onNodeWithTag("NO_CONTACT").performScrollTo().assertIsDisplayed().assertIsEnabled()
-        rule.onNodeWithTag("log-check-back").assertIsDisplayed().performClick()
-        rule.onNodeWithTag("log-check-screen").assertDoesNotExist()
-        rule.onNodeWithTag("log-check").assertIsDisplayed().assertIsEnabled()
     }
 
     private fun waitForSurvey() {

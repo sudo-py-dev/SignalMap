@@ -1,0 +1,143 @@
+package dev.sudopy.signalmap
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PinDrop
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import dev.sudopy.signalmap.SignalMapDimensions as Dimens
+
+@Composable
+internal fun MapSearchBar(
+    installed: List<MapRegion>,
+    onSelect: (MapSearchResult) -> Unit,
+    trailingAction: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    var query by rememberSaveable { mutableStateOf("") }
+    val term = query.trim()
+    val names by produceState<List<MapName>?>(null, context) {
+        value = MapNames.load(context)
+    }
+    val matches by produceState<Pair<String, List<MapSearchResult>>?>(null, names, installed, term) {
+        val available = names ?: return@produceState
+        if (term.length >= 2) {
+            value = term to withContext(Dispatchers.Default) { searchMapNames(available, term, installed) }
+        }
+    }
+    val results = matches?.takeIf { term.length >= 2 && it.first == term }?.second
+
+    LaunchedEffect(focus) {
+        focus.requestFocus()
+        keyboard?.show()
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
+        if (results != null) {
+            GlassPanel(
+                Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 240.dp),
+                shape = GlassControlShape,
+                overContent = true,
+            ) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    if (results.isEmpty()) {
+                        Text(stringResource(R.string.no_matching_places), Modifier.padding(Dimens.spaceM))
+                    } else {
+                        results.forEach { result ->
+                            DropdownMenuItem(
+                                text = { Text(result.name.text) },
+                                leadingIcon = { Icon(Icons.Outlined.PinDrop, contentDescription = null) },
+                                modifier = Modifier.testTag("map-search-result"),
+                                onClick = {
+                                    keyboard?.hide()
+                                    onSelect(result)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GlassMapSearchInput(
+                value = query,
+                onValueChange = { query = it.take(120).replace('\n', ' ').replace('\r', ' ') },
+                modifier = Modifier.weight(1f).focusRequester(focus).testTag("map-search-input"),
+            )
+            trailingAction()
+        }
+    }
+}
+
+@Composable
+private fun GlassMapSearchInput(value: String, onValueChange: (String) -> Unit, modifier: Modifier) {
+    val label = stringResource(R.string.search_map)
+    val colors = MaterialTheme.colorScheme
+    val textStyle = MaterialTheme.typography.bodyLarge
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.semantics { contentDescription = label },
+        singleLine = true,
+        textStyle = textStyle.copy(color = colors.onSurface),
+        cursorBrush = SolidColor(colors.primary),
+        decorationBox = { input ->
+            GlassPanel(Modifier.fillMaxWidth(), shape = GlassActionShape, overContent = true) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget)
+                        .padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Outlined.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(Dimens.selectionIcon),
+                        tint = colors.onSurfaceVariant,
+                    )
+                    Box(Modifier.weight(1f)) {
+                        if (value.isEmpty()) {
+                            Text(
+                                label,
+                                Modifier.clearAndSetSemantics {},
+                                color = colors.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = textStyle,
+                            )
+                        }
+                        input()
+                    }
+                }
+            }
+        },
+    )
+}
