@@ -170,4 +170,20 @@
 
     <string name="search_map">Search map</string>
     <string name="no_matching_places">No matching places.</string>
+
+    <string name="radio_details">Extra details</string>
+    <string name="radio_details_done">Done</string>
+
+    <string name="radio_station_optional">Station name (optional)</string>
+    <string name="radio_station_error">Use up to %1$d characters on one line.</string>
+    <string name="radio_station_value">Station: %1$s</string>
+    <string name="dialog_rssi_help">Copy the reading from your radio, e.g. %1$s. Leave blank if unavailable.</string>
+    <string name="dialog_rssi_error">Use a whole number like %1$s, or clear the field.</string>
+    <string name="radio_snr_optional">SNR (dB, optional)</string>
+    <string name="radio_snr_help">Signal-to-noise ratio shown on your radio.</string>
+    <string name="radio_snr_error">Enter a number in dB or leave blank.</string>
+    <string name="radio_frequency_optional">Frequency (MHz, optional)</string>
+    <string name="radio_frequency_error">Enter a positive frequency in MHz or leave blank.</string>
+    <string name="radio_snr_value">SNR %1$s dB</string>
+    <string name="radio_frequency_value">%1$s MHz</string>
 </resources>

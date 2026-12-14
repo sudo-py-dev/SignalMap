@@ -426,11 +426,11 @@ class MainActivity : AppCompatActivity() {
         permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
 
-    private fun log(result: Result, rawRssi: Int?, longRange: Boolean) {
+    private fun log(result: Result, radio: RadioMeasurements, longRange: Boolean?) {
         if (survey.busy || !survey.ready || survey.changingProject || survey.surveyStopped) return
         options = false
         status = 0
-        survey.log(result, rawRssi, longRange, picked = pickedPoint)
+        survey.log(result, radio, longRange, picked = pickedPoint)
         pickedPoint = null
     }
 
@@ -642,11 +642,8 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
                 val checkDock: @Composable () -> Unit = {
-                    GlassPanel(
-                        Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceS),
-                        overContent = mapVisible,
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
+                    CheckDockBackdrop(mapVisible) {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
                             val picked = pickedPoint
                             if (mapVisible && picked != null && !busy && !stopped) {
                                 PickedPointRow(onClear = {
@@ -672,13 +669,26 @@ class MainActivity : AppCompatActivity() {
                                     mapVisible -> stringResource(R.string.map_tap_hint)
                                     else -> stringResource(R.string.instruction)
                                 }
-                                Text(
-                                    line,
-                                    Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                                    textAlign = TextAlign.Center,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
+                                val statusLabel: @Composable (Modifier) -> Unit = { modifier ->
+                                    Text(
+                                        line,
+                                        modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                        textAlign = TextAlign.Center,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                }
+                                if (mapVisible) {
+                                    if (!searchingMap) {
+                                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                            GlassPanel(shape = GlassControlShape, overContent = true) {
+                                                statusLabel(Modifier.padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceS))
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    statusLabel(Modifier.fillMaxWidth())
+                                }
                             }
                             if (mapVisible) {
                                 val checkAction: @Composable () -> Unit = {
@@ -815,9 +825,9 @@ class MainActivity : AppCompatActivity() {
         if (showLocationIntro) LocationIntro()
         if (projectPickerOpen) ProjectSheet(survey, onDismiss = { projectPickerOpen = false })
         if (options) {
-            LogCheckScreen(
+            HomeLogCheckDialog(
                 preciseLocation = hasPrecise(),
-                onBack = { options = false },
+                onDismiss = { options = false },
                 onEnableLocation = {
                     options = false
                     showLocationIntro = true
@@ -936,7 +946,7 @@ class MainActivity : AppCompatActivity() {
                         ResultBadge(check.result.style)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
                             Text(stringResource(check.result.label), style = MaterialTheme.typography.titleMedium)
-                            check.signalLabel(LocalContext.current)?.let { Text(it) }
+                            check.measurementLabels(LocalContext.current).forEach { Text(it) }
                             val metadata = MaterialTheme.colorScheme.onSurfaceVariant
                             Text(
                                 DateFormat.getDateTimeInstance().format(Date(check.checkedAtMs)),
@@ -1164,6 +1174,16 @@ class MainActivity : AppCompatActivity() {
 }
 
 @Composable
+private fun CheckDockBackdrop(overMap: Boolean, content: @Composable () -> Unit) {
+    val inset = Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS)
+    if (overMap) {
+        Box(inset) { content() }
+    } else {
+        GlassPanel(inset) { Box(Modifier.padding(Dimens.spaceM)) { content() } }
+    }
+}
+
+@Composable
 internal fun SurveyBottomBar(offlineMaps: (@Composable () -> Unit)?, modifier: Modifier = Modifier, checkDock: @Composable () -> Unit) {
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
     BoxWithConstraints(
@@ -1193,7 +1213,7 @@ internal fun RemoveCheckDialog(check: Check, onDismiss: () -> Unit, onConfirm: (
                 Text(stringResource(check.result.label), style = MaterialTheme.typography.titleMedium)
                 Text(DateFormat.getDateTimeInstance().format(Date(check.checkedAtMs)))
                 check.fix?.let { Text(stringResource(R.string.image_coordinates, it.latitude, it.longitude)) }
-                check.signalLabel(LocalContext.current)?.let { Text(it) }
+                check.measurementLabels(LocalContext.current).forEach { Text(it) }
                 Text(stringResource(R.string.remove_check_warning))
             }
         },

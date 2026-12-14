@@ -13,6 +13,47 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class CheckStoreTest {
+    @Test fun v5ProjectsUpgradeAndFourRadioValuesSurviveReopenAndCsv() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "radio-upgrade-${UUID.randomUUID()}.db"
+        try {
+            val projectId = 20L
+            val historic = Check(0, 1, Result.GOOD, 123, mapPoint(32.1, 34.7), longRange = true, rawRssi = 172)
+            context.openOrCreateDatabase(name, 0, null).use { legacy ->
+                legacy.execSQL("CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT COLLATE NOCASE UNIQUE)")
+                legacy.execSQL("INSERT INTO projects VALUES ($projectId, 'Existing survey')")
+                legacy.execSQL(
+                    "CREATE TABLE checks (id INTEGER PRIMARY KEY, survey INTEGER NOT NULL, result TEXT NOT NULL, at_ms INTEGER NOT NULL, " +
+                        "lat REAL, lon REAL, accuracy REAL, rssi_dbm INTEGER, long_range INTEGER NOT NULL DEFAULT 0, " +
+                        "project_id INTEGER NOT NULL, map_point INTEGER NOT NULL DEFAULT 0, rssi_raw INTEGER)",
+                )
+                legacy.execSQL("CREATE INDEX checks_project_history ON checks (project_id, id)")
+                legacy.execSQL("INSERT INTO checks VALUES (1, 1, 'GOOD', 123, 32.1, 34.7, NULL, NULL, 1, $projectId, 1, 172)")
+                legacy.version = 5
+            }
+            val added = Check(0, 2, Result.MEDIUM, 456, null, longRange = null, rawRssi = -108, snrDb = -3.25, frequencyMhz = 433.92, station = "Test, Station")
+            CheckStore(context, name).use { migrated ->
+                assertEquals(historic, migrated.load(projectId).single().copy(id = 0))
+                val legacy = StringBuilder().also { migrated.writeCsv(it, projectId) }
+                assertEquals(CHECK_CSV_HEADER, legacy.lineSequence().first())
+                migrated.save(added, projectId)
+            }
+            CheckStore(context, name).use { reopened ->
+                assertEquals(listOf(historic, added), reopened.load(projectId).map { it.copy(id = 0) })
+                val exported = StringBuilder().also { reopened.writeCsv(it, projectId) }
+                assertEquals(EXTENDED_CHECK_CSV_HEADER, exported.lineSequence().first())
+                val read = readCheckCsv(exported.toString().reader())
+                assertEquals(listOf(historic, added), read)
+                val target = reopened.createProject("Round trip")
+                assertEquals(2, reopened.mergeCsvChecks(read, target.id))
+                assertEquals(0, reopened.mergeCsvChecks(read, target.id))
+                assertEquals(read, reopened.load(target.id).map { it.copy(id = 0) })
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun importsIntoSelectedProjectWithoutDuplicatingExistingChecks() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "checks-import-test-${UUID.randomUUID()}.db"

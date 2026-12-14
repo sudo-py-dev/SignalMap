@@ -26,17 +26,27 @@ class CsvImportTest {
         assertEquals(-105, readCheckCsv(row.reader()).single().rssiDbm)
     }
 
-    @Test fun rejectsMalformedRowsAndDoesNotSilentlyDropUnsupportedRadioFields() {
+    @Test fun rejectsMalformedRowsAndInvalidRadioFields() {
         val row = "1,1970-01-01T00:00:00Z,GOOD,,,,no_fix,short,,"
         assertEquals(emptyList<Check>(), readCheckCsv("$CHECK_CSV_HEADER\r\n\r\n".reader()))
         for (invalid in listOf(row.replace("GOOD", "UNKNOWN"), row.replace("no_fix", "map_point"), row + "135", row + "\"unclosed", row + "a".repeat(1024))) {
             assertThrows(IllegalArgumentException::class.java) { readCheckCsv("$CHECK_CSV_HEADER\n$row\n$invalid".reader()) }
         }
-        val extended = "$CHECK_CSV_HEADER,snr_db,frequency_mhz,station_name"
-        assertThrows(IllegalArgumentException::class.java) { readCheckCsv("$extended\n$row,3.25,,".reader()) }
-        assertThrows(IllegalArgumentException::class.java) { readCheckCsv("$extended\n$row,,,\"A,B\"".reader()) }
+        val extended = EXTENDED_CHECK_CSV_HEADER
+        val radioRow = row.replace("short", "")
+        assertThrows(IllegalArgumentException::class.java) { readCheckCsv("$extended\n$radioRow,NaN,,".reader()) }
+        assertThrows(IllegalArgumentException::class.java) { readCheckCsv("$extended\n$radioRow,,-1,".reader()) }
         assertEquals(1, readCheckCsv("$extended\n$row,,,".reader()).size)
         assertThrows(IllegalArgumentException::class.java) { readCheckCsv("name,time,status\n".reader()) }
+    }
+
+    @Test fun extendedExportsRoundTripQuotedAndSpreadsheetPrefixedStations() {
+        val rows = listOf("A, \"B\"", "=station", "'=station", "תחנה").mapIndexed { index, station ->
+            Check(0, 1, Result.GOOD, index.toLong(), null, longRange = null, rawRssi = -105, snrDb = -2.5, frequencyMhz = 433.92, station = station)
+        }
+        val output = StringBuilder().also { writeCsvRows(rows.asSequence(), it, extended = true) }
+        assertEquals(EXTENDED_CHECK_CSV_HEADER, output.lineSequence().first())
+        assertEquals(rows, readCheckCsv(output.toString().reader()))
     }
 
     @Test fun rejectsBadUtf8AndHonorsCancellation() {

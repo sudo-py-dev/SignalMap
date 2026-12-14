@@ -174,4 +174,20 @@
 
     <string name="search_map">البحث في الخريطة</string>
     <string name="no_matching_places">لا توجد أماكن مطابقة.</string>
+
+    <string name="radio_details">تفاصيل إضافية</string>
+    <string name="radio_details_done">تم</string>
+
+    <string name="radio_station_optional">اسم المحطة (اختياري)</string>
+    <string name="radio_station_error">استخدم حتى %1$d حرفًا في سطر واحد.</string>
+    <string name="radio_station_value">المحطة: %1$s</string>
+    <string name="dialog_rssi_help">انسخ القراءة من جهاز اللاسلكي، مثل %1$s. اترك الحقل فارغًا إذا لم تظهر قراءة.</string>
+    <string name="dialog_rssi_error">أدخل عددًا صحيحًا مثل %1$s أو امسح الحقل.</string>
+    <string name="radio_snr_optional">SNR (dB، اختياري)</string>
+    <string name="radio_snr_help">نسبة الإشارة إلى الضوضاء المعروضة على جهاز اللاسلكي.</string>
+    <string name="radio_snr_error">أدخل قيمة بوحدة dB أو اترك الحقل فارغًا.</string>
+    <string name="radio_frequency_optional">التردد (MHz، اختياري)</string>
+    <string name="radio_frequency_error">أدخل ترددًا موجبًا بوحدة MHz أو اترك الحقل فارغًا.</string>
+    <string name="radio_snr_value">نسبة الإشارة إلى الضوضاء %1$s dB</string>
+    <string name="radio_frequency_value">%1$s MHz</string>
 </resources>
