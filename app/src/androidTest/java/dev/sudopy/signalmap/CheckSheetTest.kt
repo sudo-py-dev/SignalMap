@@ -60,6 +60,19 @@ class CheckSheetTest {
         rule.onNodeWithTag("GOOD").assertIsEnabled()
     }
 
+    @Test fun logCheckShowsLastOutcomeAndBackReturnsToSurvey() {
+        waitForSurvey()
+        val later = rule.onNodeWithText(rule.activity.getString(R.string.location_later))
+        if (later.fetchSemanticsNodeOrNullForTest() != null) later.performClick()
+        rule.waitUntil(10_000L) { rule.onAllNodes(hasTestTag("log-check") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("log-check").assertIsDisplayed().performClick()
+        rule.onNodeWithTag("log-check-screen").assertIsDisplayed()
+        rule.onNodeWithTag("NO_CONTACT").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        rule.onNodeWithTag("log-check-back").assertIsDisplayed().performClick()
+        rule.onNodeWithTag("log-check-screen").assertDoesNotExist()
+        rule.onNodeWithTag("log-check").assertIsDisplayed().assertIsEnabled()
+    }
+
     private fun waitForSurvey() {
         rule.waitUntil(10_000L) {
             rule.onAllNodes(hasTestTag("log-check")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
