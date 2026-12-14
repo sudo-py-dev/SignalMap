@@ -18,7 +18,7 @@
     <string name="remove_check_error">לא ניתן למחוק את הבדיקה. נסו שוב.</string>
     <string name="good">טוב</string>
     <string name="medium">בינוני</string>
-    <string name="weak">חלש</string>
+    <string name="weak">גרוע</string>
     <string name="no_contact">אין קשר</string>
     <string name="gps_ready">אפשר להשתמש ב-GPS.</string>
     <string name="precise_off">מיקום מדויק כבוי. עדיין אפשר לשמור בדיקות בלי סיכות.</string>
@@ -75,13 +75,8 @@
         <item quantity="two">שתי בדיקות בלי סיכת GPS</item>
         <item quantity="other">%1$d בדיקות בלי סיכת GPS</item>
     </plurals>
-    <string name="long_range">מכשיר קשר לטווח ארוך</string>
-    <string name="radio_low">תדר נמוך</string>
-    <string name="radio_both">שתי הבדיקות</string>
-    <string name="radio_details">פרטי מכשיר קשר לטווח ארוך</string>
-    <string name="radio_low_result">תוצאת בדיקה בתדר נמוך</string>
-    <string name="radio_long_result">תוצאת בדיקה לטווח ארוך</string>
-    <string name="radio_choose_result">בחירת תוצאה</string>
+    <string name="radio_details">פרטים נוספים</string>
+    <string name="radio_details_done">סיום</string>
     <string name="radio_station_optional">שם התחנה (לא חובה)</string>
     <string name="radio_station_error">אפשר להזין עד %1$d תווים בשורה אחת.</string>
     <string name="radio_station_value">תחנה: %1$s</string>
@@ -91,8 +86,6 @@
     <string name="raw_rssi_value">RSSI: %1$d</string>
     <string name="rssi_help">יש להעתיק את הקריאה ממכשיר הקשר, למשל %1$s. אם אין קריאה, אפשר להשאיר את השדה ריק.</string>
     <string name="rssi_error">יש להזין מספר שלם, למשל %1$s, או לנקות את השדה.</string>
-    <string name="radio_more">מדידות נוספות</string>
-    <string name="radio_less">הסתרת שדות נוספים</string>
     <string name="radio_snr_optional">SNR (dB, לא חובה)</string>
     <string name="radio_snr_help">יחס האות לרעש שמוצג במכשיר הקשר.</string>
     <string name="radio_snr_error">יש להזין ערך ב־dB או להשאיר ריק.</string>

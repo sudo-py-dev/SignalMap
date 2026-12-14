@@ -371,11 +371,11 @@ class MainActivity : AppCompatActivity() {
         permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
 
-    private fun log(drafts: List<CheckDraft>) {
+    private fun log(result: Result, radio: RadioMeasurements) {
         if (survey.busy || !survey.ready || survey.changingProject || survey.surveyStopped) return
         options = false
         status = 0
-        survey.log(drafts, picked = pickedPoint)
+        survey.log(result, radio, picked = pickedPoint)
         pickedPoint = null
     }
 

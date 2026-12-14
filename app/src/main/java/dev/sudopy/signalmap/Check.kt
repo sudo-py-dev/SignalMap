@@ -33,22 +33,26 @@ data class Check(
     val checkedAtMs: Long,
     val fix: GpsFix?,
     val rssiDbm: Int? = null,
-    val longRange: Boolean = false,
+    val longRange: Boolean? = false,
     val rawRssi: Int? = null,
     val snrDb: Double? = null,
     val frequencyMhz: Double? = null,
     val station: String? = null,
 ) {
     init {
-        require(rawRssi == null || (longRange && rssiDbm == null))
-        require(snrDb == null || (longRange && snrDb.isFinite()))
-        require(frequencyMhz == null || (longRange && frequencyMhz.isFinite() && frequencyMhz > 0))
-        require(station == null || (longRange && station == radioStationName(station)))
+        require(rawRssi == null || (longRange != false && rssiDbm == null))
+        require(snrDb == null || (longRange != false && snrDb.isFinite()))
+        require(frequencyMhz == null || (longRange != false && frequencyMhz.isFinite() && frequencyMhz > 0))
+        require(station == null || (longRange != false && station == radioStationName(station)))
     }
 }
 
-internal data class RadioMeasurements(val rssi: Int?, val snrDb: Double?, val frequencyMhz: Double?, val station: String?)
-internal data class CheckDraft(val result: Result, val radio: RadioMeasurements? = null)
+internal data class RadioMeasurements(
+    val rssi: Int?,
+    val snrDb: Double?,
+    val frequencyMhz: Double?,
+    val station: String?,
+)
 
 internal const val RADIO_STATION_LIMIT = 60
 
@@ -75,7 +79,12 @@ internal fun writeCsvRows(checks: Sequence<Check>, out: Appendable) {
                     fix.pickedOnMap -> "map_point"
                     else -> "fixed"
                 },
-                if (check.longRange) "long" else "short", check.rssiDbm, check.rawRssi,
+                when (check.longRange) {
+                    true -> "long"
+                    false -> "short"
+                    null -> null
+                },
+                check.rssiDbm, check.rawRssi,
                 check.snrDb, check.frequencyMhz, check.station?.let(::csvStation),
             )
                 .joinToString(",") { it?.toString().orEmpty() },

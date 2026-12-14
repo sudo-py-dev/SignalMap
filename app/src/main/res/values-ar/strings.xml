@@ -18,7 +18,7 @@
     <string name="remove_check_error">تعذّر حذف الفحص. حاول مرة أخرى.</string>
     <string name="good">جيد</string>
     <string name="medium">متوسط</string>
-    <string name="weak">ضعيف</string>
+    <string name="weak">سيئ</string>
     <string name="no_contact">لا اتصال</string>
     <string name="gps_ready">نظام تحديد المواقع جاهز.</string>
     <string name="precise_off">الموقع الدقيق غير مفعّل. يمكنك حفظ الاختبارات من دون علامات.</string>
@@ -81,13 +81,8 @@
         <item quantity="many">%1$d اختبارًا بلا علامات موقع</item>
         <item quantity="other">%1$d اختبار بلا علامات موقع</item>
     </plurals>
-    <string name="long_range">لاسلكي بعيد المدى</string>
-    <string name="radio_low">تردد منخفض</string>
-    <string name="radio_both">كلا الاختبارين</string>
-    <string name="radio_details">تفاصيل اللاسلكي بعيد المدى</string>
-    <string name="radio_low_result">نتيجة اختبار التردد المنخفض</string>
-    <string name="radio_long_result">نتيجة اختبار اللاسلكي بعيد المدى</string>
-    <string name="radio_choose_result">اختر النتيجة</string>
+    <string name="radio_details">تفاصيل إضافية</string>
+    <string name="radio_details_done">تم</string>
     <string name="radio_station_optional">اسم المحطة (اختياري)</string>
     <string name="radio_station_error">استخدم حتى %1$d حرفًا في سطر واحد.</string>
     <string name="radio_station_value">المحطة: %1$s</string>
@@ -97,8 +92,6 @@
     <string name="raw_rssi_value">RSSI: %1$d</string>
     <string name="rssi_help">انسخ القراءة من جهاز اللاسلكي، مثل %1$s. اترك الحقل فارغًا إذا لم تظهر قراءة.</string>
     <string name="rssi_error">أدخل عددًا صحيحًا مثل %1$s أو امسح الحقل.</string>
-    <string name="radio_more">قياسات إضافية</string>
-    <string name="radio_less">إخفاء الحقول الإضافية</string>
     <string name="radio_snr_optional">SNR (dB، اختياري)</string>
     <string name="radio_snr_help">نسبة الإشارة إلى الضوضاء المعروضة على جهاز اللاسلكي.</string>
     <string name="radio_snr_error">أدخل قيمة بوحدة dB أو اترك الحقل فارغًا.</string>

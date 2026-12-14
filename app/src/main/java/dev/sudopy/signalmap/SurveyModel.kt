@@ -232,9 +232,8 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
     /**
      * Saves a check at [picked] when chosen on the map, otherwise uses the direct GPS provider.
      */
-    internal fun log(drafts: List<CheckDraft>, picked: GpsFix? = null) {
+    internal fun log(result: Result, radio: RadioMeasurements, picked: GpsFix? = null) {
         if (busy || !ready || changingProject || surveyStopped) return
-        require(drafts.size in 1..2)
         busy = true
         val at = System.currentTimeMillis()
         val surveyId = session ?: at
@@ -253,29 +252,29 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
             try {
                 val fix = picked ?: if (precise) findUsableLocation(context, tap) else null
                 val saved = withContext(Dispatchers.IO) {
-                    val checks = drafts.map { (result, radio) ->
+                    store.save(
                         Check(
                             0, surveyId, result, at, fix,
-                            longRange = radio != null,
-                            rawRssi = radio?.rssi,
-                            snrDb = radio?.snrDb,
-                            frequencyMhz = radio?.frequencyMhz,
-                            station = radio?.station,
-                        )
-                    }
-                    store.saveTogether(checks, projectId).asReversed()
+                            longRange = null,
+                            rawRssi = radio.rssi,
+                            snrDb = radio.snrDb,
+                            frequencyMhz = radio.frequencyMhz,
+                            station = radio.station,
+                        ),
+                        projectId,
+                    )
                 }
-                historyRows.addAll(0, saved)
+                historyRows.add(0, saved)
                 session = surveyId
-                sessionCount += saved.size
+                sessionCount++
                 if (fix == null) {
-                    unpinned += saved.size
+                    unpinned++
                 } else {
-                    hasOlderPins = hasOlderPins || pins.size + saved.size > MAP_LIMIT
-                    pins = (saved + pins).take(MAP_LIMIT)
+                    hasOlderPins = hasOlderPins || pins.size == MAP_LIMIT
+                    pins = (listOf(saved) + pins).take(MAP_LIMIT)
                 }
                 status = Notice(if (fix != null) R.string.radio_point_saved else R.string.radio_check_saved_without_pin)
-                savedCheck = saved.first()
+                savedCheck = saved
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 status = Notice(R.string.save_error)

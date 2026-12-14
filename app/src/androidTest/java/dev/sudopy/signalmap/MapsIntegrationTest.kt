@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -312,22 +313,18 @@ class MapsIntegrationTest {
                 rule.onNodeWithTag("map-tiles-ready").performTouchInput { click(center) }
                 rule.waitUntil(5_000L) { rule.onAllNodes(hasTestTag("picked-point")).fetchSemanticsNodes().isNotEmpty() }
                 rule.onNodeWithTag("log-check").performClick()
-                rule.onNodeWithTag("both-frequencies").performClick()
+                rule.onNodeWithTag("radio-extra-details").performClick()
                 rule.onNodeWithTag("radio-station").performTextInput("Golan")
                 rule.onNodeWithTag("optional-rssi").performTextInput("50")
-                rule.onNodeWithTag("radio-choose-result").performClick()
-                rule.onNodeWithTag(Result.MEDIUM.name).performClick()
+                rule.onNodeWithTag("radio-details-done").performClick()
                 rule.onNodeWithTag(Result.GOOD.name).performClick()
-                rule.waitUntil(10_000L) { store.history(null, 2).count { it.id > before } == 2 }
-                val (long, low) = store.history(null, 2)
-                assertEquals(Result.GOOD, long.result)
-                assertEquals(Result.MEDIUM, low.result)
-                assertEquals("Golan", long.station)
-                assertEquals(50, long.rawRssi)
-                assertTrue(long.longRange)
-                assertFalse(low.longRange)
-                assertTrue(long.fix?.pickedOnMap == true)
-                assertEquals(long.fix, low.fix)
+                rule.waitUntil(10_000L) { store.history(null, 1).singleOrNull()?.id?.let { it > before } == true }
+                val saved = store.history(null, 1).single()
+                assertEquals(Result.GOOD, saved.result)
+                assertEquals("Golan", saved.station)
+                assertEquals(50, saved.rawRssi)
+                assertNull(saved.longRange)
+                assertTrue(saved.fix?.pickedOnMap == true)
                 val notice = context.getString(R.string.radio_point_saved)
                 rule.waitUntil(5_000L) { rule.onAllNodes(hasText(notice)).fetchSemanticsNodes().isNotEmpty() }
                 rule.waitUntil(5_000L) { rule.onAllNodes(hasTestTag("picked-point")).fetchSemanticsNodes().isEmpty() }

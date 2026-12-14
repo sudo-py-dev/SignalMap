@@ -81,7 +81,12 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
             put("snr_db", check.snrDb)
             put("frequency_mhz", check.frequencyMhz)
             put("station_name", check.station)
-            put("long_range", if (check.longRange) 1 else 0)
+            // The legacy column is NOT NULL, so use -1 for checks without a range choice.
+            put("long_range", when (check.longRange) {
+                true -> 1
+                false -> 0
+                null -> -1
+            })
             check.fix?.let {
                 put("lat", it.latitude)
                 put("lon", it.longitude)
@@ -91,18 +96,6 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
         }
         val id = writableDatabase.insertOrThrow("checks", null, values)
         return check.copy(id = id)
-    }
-
-    fun saveTogether(checks: List<Check>, projectId: Long): List<Check> {
-        val database = writableDatabase
-        database.beginTransaction()
-        try {
-            val saved = checks.map { save(it, projectId) }
-            database.setTransactionSuccessful()
-            return saved
-        } finally {
-            database.endTransaction()
-        }
     }
 
     fun load(projectId: Long = DEFAULT_PROJECT_ID): List<Check> = query("WHERE project_id = ? ORDER BY id", arrayOf(projectId.toString()))
@@ -154,7 +147,11 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
         getLong(3),
         if (isNull(4)) null else GpsFix(getDouble(4), getDouble(5), getFloat(6), 0, pickedOnMap = getInt(9) != 0),
         if (isNull(7)) null else getInt(7),
-        getInt(8) != 0,
+        when (getInt(8)) {
+            1 -> true
+            0 -> false
+            else -> null
+        },
         if (isNull(10)) null else getInt(10),
         if (isNull(11)) null else getDouble(11),
         if (isNull(12)) null else getDouble(12),
