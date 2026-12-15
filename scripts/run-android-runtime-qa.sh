@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Run against a disposable emulator with the isolated debug and test APKs installed.
+set -euo pipefail
+pkg=dev.sudopy.signalmap.glassqa
+runner="$pkg.test/androidx.test.runner.AndroidJUnitRunner"
+prefix=dev.sudopy.signalmap
+out=${RUNNER_TEMP:?}/offline-runtime
+mkdir -p "$out"
+
+run_test() {
+    local name=$1 expected=$2 classes=$3
+    timeout 240 adb shell am instrument -w -r -e class "$classes" "$runner" | tee "$out/$name.log"
+    grep -F "OK ($expected tests)" "$out/$name.log" || { [[ "$expected" == 1 ]] && grep -F 'OK (1 test)' "$out/$name.log"; }
+    ! grep -Eq 'INSTRUMENTATION_STATUS_CODE: -[234]|INSTRUMENTATION_FAILED' "$out/$name.log"
+}
+copy_png() {
+    adb exec-out run-as "$pkg" cat "cache/$1.png" > "$out/$1.png"
+    test -s "$out/$1.png"
+}
+reset_app() {
+    adb shell am force-stop "$pkg"
+    adb shell pm clear "$pkg" | grep -Fx 'Success'
+}
+
+case "${1:?Expected interfaces, offline, or png}" in
+    interfaces)
+        reset_app
+        run_test csv 4 "$prefix.CsvPickerTest,$prefix.CheckStoreTest#importsIntoSelectedProjectWithoutDuplicatingExistingChecks,$prefix.CheckStoreTest#rollsBackTheWholeImportWhenOneInsertFails,$prefix.CheckStoreTest#importRejectsMissingProjectAndRollsBackCancellation"
+        reset_app
+        run_test map-layer-reload 1 "$prefix.MapsIntegrationTest#liveMapRemainsReadyAfterChangingLayers"
+        copy_png search-map-layer-reload
+        reset_app
+        run_test search-radio 3 "$prefix.MapsIntegrationTest#mapSearchCentersOnBundledPlace,$prefix.CheckStoreTest#v5ProjectsUpgradeAndFourRadioValuesSurviveReopenAndCsv,$prefix.CheckSheetTest#optionalRadioFieldsValidateAndSurviveRecreation"
+        for screen in home results log-check radio-details; do copy_png "search-$screen"; done
+        reset_app
+        run_test settings 8 "$prefix.ToolbarPolishTest,$prefix.ThemePickerFeedbackTest,$prefix.SettingsScreenTest,$prefix.MoreSettingsVisualTest"
+        copy_png more-he
+        copy_png settings-he-dark
+        ;;
+    offline)
+        result=0
+        for phase in layer background resume; do
+            if timeout 305 bash scripts/run-offline-runtime-qa.sh "$phase"; then
+                echo "$phase: PASS" | tee -a "$out/results.txt" "${GITHUB_STEP_SUMMARY:?}"
+            else
+                echo "$phase: FAIL" | tee -a "$out/results.txt" "${GITHUB_STEP_SUMMARY:?}"
+                result=1
+            fi
+            adb logcat -d -s AndroidRuntime:E SignalMapOfflineQa:I '*:S' > "$out/$phase-device.log" || true
+        done
+        exit "$result"
+        ;;
+    png)
+        reset_app
+        archive="$RUNNER_TEMP/israel-coast.pmtiles"
+        curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/sudo-py-dev/SignalMap/releases/download/map-data-israel-regions-20261212/israel-coast-20261212.pmtiles \
+            --output "$archive"
+        printf '%s  %s\n' ec78799346ba95f61086ff6facccc07e506727259e39e8972192823b7643fb13 "$archive" | sha256sum -c
+        adb shell run-as "$pkg" mkdir -p files/offline-maps
+        adb shell -T "run-as $pkg sh -c 'cat > files/offline-maps/israel-coast.pmtiles'" < "$archive"
+        run_test offline-layer-reload 1 "$prefix.MapsIntegrationTest#liveMapRemainsReadyAfterChangingLayers"
+        copy_png search-map-layer-reload
+        run_test png 1 "$prefix.SurveyPngQaTest"
+        copy_png survey-street
+        copy_png survey-dark
+        ;;
+    *) exit 2 ;;
+esac

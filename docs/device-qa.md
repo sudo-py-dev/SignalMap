@@ -1,0 +1,19 @@
+# Device QA checklist
+
+Test the overview first, then install a published pack for the test area and test in airplane mode. The opt-in device test uses `signalMapVerifyOfflineMap=true`.
+
+- On the home map, compare the overview, offline download, installed map, search with keyboard, and a selected point away from GPS. Repeat in portrait and landscape, at large text, and in Hebrew or Arabic. Search, Layers, and Recenter stay together, the round **+** action is announced as **Log check**, and OpenStreetMap attribution stays clear. Pick a spot after deleting a check and verify that only the current selection is shown. Check that its pin shape is distinguishable from the GPS dot.
+
+- Check Android 8+ and a current version, first launch, rotation and TalkBack. Verify the primary button and statuses are announced, selection does not rely on color, and feedback is announced once.
+- Use English, Hebrew and Arabic in light, dark and system modes. Verify Settings back direction and rows, bottom sheet controls, keyboard resizing, missing-pin count and an RTL label with signed dBm. Restart and verify both preferences persist. Check large font.
+- Deny location, allow approximate only, turn GPS off, try indoors, then give an accurate outdoor fix. Check that only accurate fixes get pins, all checks remain saved, and an unpinned result is never reported as no radio contact.
+- Short range: choose each status with no RSSI field. Long range: save blank and negative RSSI, reject invalid values, and check that disabling the option omits its value. Also test Android's hardware/back gesture.
+- Upgrade a build with stored v1 rows. Confirm records remain and default to short range with no RSSI. Export CSV and confirm stored range, RSSI, GPS state, and status remain independent. A clean install starts with no checks. Verify no sample checks, pins, or demo menu appear, and export uses only real data.
+- Export a PNG with different status layers, grid and RSSI options. Compare preview and saved output; cancel the picker, rotate during export, check Hebrew labels, and verify that coordinate labels are off by default. Confirm the offline OpenStreetMap background and attribution appear when enabled and available. Verify dots and grid fallback without a pack or outside coverage. No inferred coverage area should appear.
+- For a signed minified APK, repeat GPS logging, upgrade/persistence, offline maps and export checks. Verify the APK's certificate and checksum before installing.
+- First use: verify the explanation appears once, then allow precise, give approximate only, deny, and choose Not now in separate clean installs. Confirm all cases preserve saved checks; denial must not automatically prompt again. Turn off Location in device settings and confirm the distinct system-settings action, then reenable and permit precise separately. Verify that location presence and recentering never save a check, and the blue dot does not stay active in the background.
+- Use a 320 dp-wide device or emulator at Android large text (200%) in Hebrew and English. Verify the explanation scrolls as needed, both stacked actions remain reachable, and labels wrap without clipping.
+
+- Open saved checks from the map toolbar, rotate, then use Back to return to the map. When a local map fails to render, verify that the loading notice becomes a recovery card and that Retry and Saved checks remain reachable.
+- Upgrade a database with saved checks and confirm they appear in General. Create two projects and verify that pins, saved checks, CSV, and PNG stay within the selected project. End a survey and verify logging stays paused after restarting the app.
+- Verify tap and toggle feedback when opening menus or choosing options. Confirm a distinct haptic after a check is saved, including a check without a GPS pin. Turn off system touch feedback and confirm it stays off. Test on a recent device and Android 8–10.
