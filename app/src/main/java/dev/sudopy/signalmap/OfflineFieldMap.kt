@@ -57,7 +57,9 @@ import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
 internal const val OSM_COPYRIGHT_URL = "https://www.openstreetmap.org/copyright"
 internal const val OSM_LIVE_CREDIT = "© OpenStreetMap"
-internal const val OSM_PNG_CREDIT = "© OpenStreetMap contributors · $OSM_COPYRIGHT_URL"
+
+// A saved image can't link, so OSM's attribution guidelines want the copyright address printed on it.
+internal const val OSM_PNG_CREDIT = "$OSM_LIVE_CREDIT · openstreetmap.org/copyright"
 
 internal fun offlineStyle(context: Context, layer: MapLayer, file: File?): String {
     val style = JSONObject(context.assets.open(layer.styleAsset).bufferedReader().use { it.readText() })
