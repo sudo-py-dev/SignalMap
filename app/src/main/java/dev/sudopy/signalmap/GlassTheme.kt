@@ -22,10 +22,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.DropdownMenu
@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
 
@@ -82,6 +83,7 @@ internal object SignalMapDimensions {
     val switchHeight = 30.dp
     val switchThumb = 22.dp
     val selectionIcon = 20.dp
+    val rowArrow = 24.dp
     val backdropBlur = 24.dp
     val badge = 36.dp
     val elevationLow = 2.dp
@@ -122,9 +124,15 @@ internal object SignalMapMarker {
     val taillight = Color(0xFFAA263F)
     val picked = Color(0xFF234E91)
     val rim = Color.White
-    val dotRadius = 3f
-    val dotOutline = 1f
-    val pickedRadius = 4f
+
+    // Live-map sizes by zoom (zoom to size in dp), eased linearly between stops: small enough not to cover the
+    // map in the overview, full clean dots at street level.
+    val dotRadius = listOf(8f to 2.5f, 12f to 4f, 15f to 6.5f, 18f to 10f)
+    val dotOutline = listOf(8f to 0.75f, 12f to 1f, 16f to 2f)
+
+    // Always a bit larger than the dots, with a thick white ring, so a picked spot stands out on the dark map too.
+    val pickedRadius = listOf(8f to 5f, 12f to 6f, 15f to 9f, 18f to 13f)
+    val pickedOutline = listOf(8f to 2f, 15f to 3f)
     val dotRing = 9.5.dp
     val dotCore = 7.dp
     val arrowTip = 17.dp
@@ -165,6 +173,9 @@ internal object MapLabelStyle {
     val surveyStreetSize = 17f
     val surveyDistrictSize = 19f
     val surveyPlaceSize = 23f
+
+    // Most main-road names added to a wide export, nearest to the checks first.
+    val surveyMainRoadLimit = 12
     val haloLight = Color.White
     val haloDark = Color(0xFF19212E)
     val inkLight = Color(0xFF1F2A38)
@@ -228,6 +239,18 @@ internal object SurveyExport {
     val dotRing = Color.White
     val dotShadow = Color(0x550F2034)
     val annotationFill = Color(0xF2FFFFFF)
+
+    // Weak-spot layers, in the same 1080-wide layout units.
+    val coverageCell = 6f
+    val coverageMinRadius = 36f
+    val coverageMaxRadius = 140f
+    val coverageAlpha = 0.5f
+    val routeStroke = 5f
+    val routeCasing = 3f
+    val routeMaxGapMs = 10 * 60_000L
+    val weakAreaPadding = 14f
+    val weakAreaStroke = 3f
+    val weakAreaDash = 10f
 }
 
 /** Glass control surfaces and the success role used by switches. */
@@ -376,6 +399,10 @@ internal fun GlassPanel(
     }
 }
 
+/** The glass tint used behind frosted controls. */
+@Composable
+internal fun glassOverlay(): Color = LocalGlassFinish.current.overlay
+
 @Composable
 internal fun GlassIconButton(
     onClick: () -> Unit,
@@ -414,9 +441,8 @@ internal fun GlassSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalBottomSheet(
-        dragHandle = {
-            BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f))
-        },
+        // No grab bar: it is visual noise. Swipe down, tapping outside and back still close the sheet.
+        dragHandle = null,
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = expandOnOpen),
         shape = GlassSheetShape,
@@ -459,14 +485,14 @@ internal fun GlassDialog(
 internal fun GlassMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
-    clearGlass: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     MaterialTheme(
         // The popup owns the rounded surface; do not draw a separate border on its content.
+        // Menus are solid so map lines never run behind their text.
         colorScheme = colors.copy(
-            surface = if (clearGlass) LocalGlassFinish.current.overlay else colors.surfaceContainer,
+            surface = colors.surfaceContainer,
             surfaceTint = Color.Transparent,
         ),
         shapes = MaterialTheme.shapes.copy(extraSmall = GlassControlShape),
@@ -538,7 +564,7 @@ internal data class ResultStyle(
 )
 
 private val GoodStyle = ResultStyle(
-    Icons.Default.Check,
+    Icons.Outlined.Check,
     "✓",
     Color(0xFFE0F3E8),
     Color(0xFF087853),
@@ -546,7 +572,7 @@ private val GoodStyle = ResultStyle(
     Color(0xFFA7E3C8),
 )
 private val MediumStyle = ResultStyle(
-    Icons.Default.Remove,
+    Icons.Outlined.Remove,
     "−",
     Color(0xFFE5EFFB),
     Color(0xFF245990),
@@ -554,7 +580,7 @@ private val MediumStyle = ResultStyle(
     Color(0xFFB8D9FA),
 )
 private val WeakStyle = ResultStyle(
-    Icons.Default.Warning,
+    Icons.Outlined.WarningAmber,
     "△",
     Color(0xFFFFF0D6),
     Color(0xFF945700),
@@ -562,7 +588,7 @@ private val WeakStyle = ResultStyle(
     Color(0xFFF0C98F),
 )
 private val NoContactStyle = ResultStyle(
-    Icons.Default.Close,
+    Icons.Outlined.Close,
     "×",
     Color(0xFFFFE8EA),
     Color(0xFFB52F38),
@@ -570,15 +596,16 @@ private val NoContactStyle = ResultStyle(
     Color(0xFFFFB8C3),
 )
 
+/** The colored result mark. The same colors and icons everywhere a result is shown or chosen. */
 @Composable
-internal fun ResultBadge(style: ResultStyle) {
+internal fun ResultBadge(style: ResultStyle, size: Dp = SignalMapDimensions.statusIcon) {
     val dark = LocalGlassFinish.current == DarkFinish
     Surface(
         shape = GlassControlShape,
         color = if (dark) style.darkFill else style.fill,
         contentColor = if (dark) style.darkInk else style.ink,
     ) {
-        Box(Modifier.size(SignalMapDimensions.statusIcon), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(size), contentAlignment = Alignment.Center) {
             Icon(style.icon, contentDescription = null)
         }
     }
