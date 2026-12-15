@@ -81,7 +81,10 @@
     <string name="raw_rssi_value">RSSI: %1$d</string>
     <string name="rssi_value">RSSI: %1$d dBm</string>
     <string name="image_title">SignalMap survey</string>
-    <string name="image_manual_points_note">Points placed manually on the map may be less accurate.</string>
+    <plurals name="image_manual_points">
+        <item quantity="one">One of %2$d points was placed by hand on the map and may be less accurate.</item>
+        <item quantity="other">%1$d of %2$d points were placed by hand on the map and may be less accurate.</item>
+    </plurals>
     <string name="image_coordinates">%1$.5f, %2$.5f</string>
     <string name="image_counts">%1$d plotted • %2$d checks without GPS</string>
     <string name="image_preview">Preview of the map image</string>

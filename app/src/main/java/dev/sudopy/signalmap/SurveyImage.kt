@@ -273,8 +273,10 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
         text(item.count, countX, e.legendCenterY + e.legendSize * 0.35f, e.legendSize * shrink, ink, true)
         cursor += direction * (w + e.legendSpacing * shrink)
     }
-    if (plotted.any { it.check.fix?.pickedOnMap == true }) {
-        text(context.getString(R.string.image_manual_points_note), start, e.noteBaseline, e.footnoteSize, soft)
+    // Only when the image really has hand-placed points, and say how many, so the note is never a blanket claim.
+    val manual = plotted.count { it.check.fix?.pickedOnMap == true }
+    if (manual > 0) {
+        text(context.resources.getQuantityString(R.plurals.image_manual_points, manual, manual, plotted.size), start, e.noteBaseline, e.footnoteSize, soft)
     }
     if (basemap != null) {
         // Leave the whole map unobstructed and print the license URL on the export itself.

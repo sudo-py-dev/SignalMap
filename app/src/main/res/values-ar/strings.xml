@@ -85,7 +85,14 @@
     <string name="raw_rssi_value">RSSI: %1$d</string>
     <string name="rssi_value">قوة الإشارة: %1$d dBm</string>
     <string name="image_title">مسح SignalMap</string>
-    <string name="image_manual_points_note">قد تكون النقاط المحددة يدويًا على الخريطة أقل دقة.</string>
+    <plurals name="image_manual_points">
+        <item quantity="zero">لا توجد نقاط محددة يدويًا من أصل %2$d.</item>
+        <item quantity="one">نقطة واحدة من أصل %2$d حُدّدت يدويًا على الخريطة وقد تكون أقل دقة.</item>
+        <item quantity="two">نقطتان من أصل %2$d حُدّدتا يدويًا على الخريطة وقد تكونان أقل دقة.</item>
+        <item quantity="few">%1$d نقاط من أصل %2$d حُدّدت يدويًا على الخريطة وقد تكون أقل دقة.</item>
+        <item quantity="many">%1$d نقطة من أصل %2$d حُدّدت يدويًا على الخريطة وقد تكون أقل دقة.</item>
+        <item quantity="other">%1$d نقطة من أصل %2$d حُدّدت يدويًا على الخريطة وقد تكون أقل دقة.</item>
+    </plurals>
     <string name="image_coordinates">%1$.5f، %2$.5f</string>
     <string name="image_counts">%1$d نقطة مرسومة • %2$d اختبار بلا موقع</string>
     <string name="image_preview">معاينة صورة الخريطة</string>
