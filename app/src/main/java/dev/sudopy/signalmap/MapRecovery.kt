@@ -57,17 +57,24 @@ internal fun MapRecovery(onRetry: () -> Unit, onHistory: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            GlassTextAction(onClick = {
-                view.signalHaptic()
-                onRetry()
-            }) {
-                Text(stringResource(R.string.map_retry))
-            }
-            GlassTextAction(onClick = {
-                view.signalHaptic()
-                onHistory()
-            }) {
-                Text(stringResource(R.string.saved_checks))
+            // The same main/secondary button pair used in the dialogs.
+            Row(Modifier.fillMaxWidth().padding(top = Dimens.spaceXs), horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
+                GlassOutlinedAction(
+                    onClick = {
+                        view.signalHaptic()
+                        onHistory()
+                    },
+                    modifier = Modifier.weight(1f),
+                    height = Dimens.touchTarget,
+                ) { Text(stringResource(R.string.saved_checks), maxLines = 1) }
+                GlassAction(
+                    onClick = {
+                        view.signalHaptic()
+                        onRetry()
+                    },
+                    modifier = Modifier.weight(1f),
+                    height = Dimens.touchTarget,
+                ) { Text(stringResource(R.string.map_retry), maxLines = 1) }
             }
         }
     }

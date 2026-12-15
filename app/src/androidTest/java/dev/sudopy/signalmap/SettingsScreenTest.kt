@@ -30,7 +30,8 @@ class SettingsScreenTest {
         rule.onNodeWithText(context.getString(R.string.hebrew)).assertExists()
         rule.onNodeWithText(context.getString(R.string.app_language)).performClick()
         rule.onNodeWithText(context.getString(R.string.language_automatic)).performClick()
-        rule.onNodeWithText(context.getString(R.string.language_device_hint)).assertExists()
+        // "Same as phone" says it in one line; there is no separate hint any more.
+        rule.onNodeWithText(context.getString(R.string.language_automatic)).assertExists()
     }
 
     @Test
@@ -58,7 +59,7 @@ class SettingsScreenTest {
         rule.onNodeWithText(context.getString(R.string.osm_default_layer)).performClick()
         rule.onNodeWithText(context.getString(R.string.layer_follow_theme)).performClick()
         rule.onNodeWithText(context.getString(R.string.layer_follow_theme)).assertExists()
-        rule.onNodeWithText(context.getString(R.string.osm_download_area)).performScrollTo().performClick()
+        rule.onNodeWithText(context.getString(R.string.osm_offline_maps)).performScrollTo().performClick()
         rule.runOnIdle { assertEquals(1, packOpens) }
     }
 
