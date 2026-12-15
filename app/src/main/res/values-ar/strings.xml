@@ -4,7 +4,6 @@
     <string name="settings">الإعدادات</string>
     <string name="appearance">المظهر</string>
     <string name="theme_title">المظهر اللوني</string>
-    <string name="language">اللغة</string>
     <string name="app_language">لغة التطبيق</string>
     <string name="system">حسب إعدادات النظام</string>
     <string name="light">فاتح</string>
@@ -61,13 +60,11 @@
     <string name="instruction">اختبر الاتصال اللاسلكي ثم سجّل النتيجة.</string>
     <string name="saving">جارٍ الحفظ…</string>
     <string name="log_check">تسجيل اختبار</string>
-    <string name="check_question">كيف كان اختبار الاتصال اللاسلكي؟</string>
     <string name="precise_note">فعّل الموقع الدقيق لإضافة علامة. وإلا فسيُحفظ الاختبار من دونها.</string>
     <string name="saved_checks">الاختبارات المحفوظة</string>
     <string name="no_checks">لا توجد اختبارات بعد.</string>
     <string name="no_gps_pin">بلا علامة موقع</string>
     <string name="point_location">%1$.5f، %2$.5f (±%3$.0f م)</string>
-    <string name="gps_accuracy">دقة الموقع ±%1$d م</string>
     <plurals name="survey_checks">
         <item quantity="zero">لا اختبارات في هذا المسح</item>
         <item quantity="one">اختبار واحد في هذا المسح</item>
@@ -84,11 +81,8 @@
         <item quantity="many">%1$d اختبارًا بلا علامات موقع</item>
         <item quantity="other">%1$d اختبار بلا علامات موقع</item>
     </plurals>
-    <string name="long_range">اختبار بعيد المدى</string>
     <string name="rssi_optional">قيمة RSSI الخام (اختياري)</string>
     <string name="raw_rssi_value">RSSI: %1$d</string>
-    <string name="rssi_help">أدخل القراءة الظاهرة على جهاز اللاسلكي أو اترك الحقل فارغًا.</string>
-    <string name="rssi_error">أدخل عددًا صحيحًا أو اترك الحقل فارغًا.</string>
     <string name="rssi_value">قوة الإشارة: %1$d dBm</string>
     <string name="image_title">مسح SignalMap</string>
     <string name="image_manual_points_note">قد تكون النقاط المحددة يدويًا على الخريطة أقل دقة.</string>
@@ -111,7 +105,6 @@
     <string name="map_tap_hint">تُحفظ الاختبارات في موقعك. المس الخريطة لاختيار مكان آخر.</string>
     <string name="map_point_picked">الاختبار في المكان الذي اخترته</string>
     <string name="map_use_my_location">استخدم موقعي</string>
-    <string name="map_point_saved">تم اختياره على الخريطة</string>
     <string name="point_location_picked">%1$.5f، %2$.5f (تم اختياره على الخريطة)</string>
     <string name="location_intro">يُظهر الموقع الدقيق نقطة موقعك الزرقاء ويتيح لـ SignalMap وضع نتائج الاختبارات على الخريطة. يمكنك عرض الاختبارات وتسجيلها من دون علامة إذا تخطّيت هذه الخطوة.</string>
     <string name="turn_on_location">تشغيل الموقع على الجهاز</string>
@@ -137,13 +130,10 @@
     <string name="osm_retry_nearby_region">إعادة تنزيل %1$s</string>
     <string name="osm_download_area">تنزيل منطقة الخريطة</string>
     <string name="osm_pack_missing">ثبّت منطقة خريطة بلا اتصال لعرض الشوارع والمباني. تبقى الفحوص المحفوظة متاحة.</string>
-    <string name="osm_catalog_unavailable">لا توجد مناطق متاحة للتنزيل.</string>
     <string name="osm_pack_failed">تعذر تثبيت حزمة الخريطة. لم تتغير الخرائط الحالية أو الفحوص المحفوظة.</string>
     <string name="osm_export_layer">تضمين خلفية OpenStreetMap</string>
     <string name="osm_export_fallback">تعذر عرض منطقة الخريطة لهذه الفحوص. تعرض المعاينة النقاط والشبكة المحددة.</string>
-    <string name="osm_world_overview">خريطة عالمية مبسطة. نزّل منطقة لعرض الشوارع والمباني وتصدير الصور مع الخريطة.</string>
     <string name="osm_pack_ready">جاهزة بلا اتصال</string>
-    <string name="osm_pack_loading">جارٍ تثبيت منطقة الخريطة…</string>
     <string name="osm_region_north">شمال إسرائيل</string>
     <string name="osm_region_coast">الساحل الأوسط</string>
     <string name="osm_region_valleys">وسط البلاد الداخلي</string>

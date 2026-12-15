@@ -4,7 +4,6 @@
     <string name="settings">הגדרות</string>
     <string name="appearance">מראה</string>
     <string name="theme_title">ערכת נושא</string>
-    <string name="language">שפה</string>
     <string name="app_language">שפת האפליקציה</string>
     <string name="system">לפי הגדרות המכשיר</string>
     <string name="light">בהיר</string>
@@ -61,13 +60,11 @@
     <string name="instruction">בודקים את הקשר ואז מסמנים איך היה.</string>
     <string name="saving">שומרים…</string>
     <string name="log_check">רישום בדיקה</string>
-    <string name="check_question">איך הייתה בדיקת הקשר?</string>
     <string name="precise_note">כדי להוסיף סיכה למפה, צריך להפעיל מיקום מדויק. אחרת הבדיקה תישמר בלי סיכה.</string>
     <string name="saved_checks">בדיקות שמורות</string>
     <string name="no_checks">עדיין אין בדיקות.</string>
     <string name="no_gps_pin">אין סיכת GPS</string>
     <string name="point_location">%1$.5f, %2$.5f (±%3$.0f מטר)</string>
-    <string name="gps_accuracy">דיוק GPS: ±%1$d מטר</string>
     <plurals name="survey_checks">
         <item quantity="one">בדיקה אחת בסבב הזה</item>
         <item quantity="two">שתי בדיקות בסבב הזה</item>
@@ -78,11 +75,8 @@
         <item quantity="two">שתי בדיקות בלי סיכת GPS</item>
         <item quantity="other">%1$d בדיקות בלי סיכת GPS</item>
     </plurals>
-    <string name="long_range">בדיקה לטווח ארוך</string>
     <string name="rssi_optional">ערך RSSI גולמי (לא חובה)</string>
     <string name="raw_rssi_value">RSSI: %1$d</string>
-    <string name="rssi_help">אפשר להזין את הקריאה שמופיעה במכשיר הקשר או להשאיר ריק.</string>
-    <string name="rssi_error">יש להזין מספר שלם או להשאיר את השדה ריק.</string>
     <string name="rssi_value">עוצמת קליטה: %1$d dBm</string>
     <string name="image_title">סבב בדיקות SignalMap</string>
     <string name="image_manual_points_note">הנקודות סומנו ידנית על המפה ועשויות להיות פחות מדויקות.</string>
@@ -105,7 +99,6 @@
     <string name="map_tap_hint">בדיקות נשמרות איפה שאתם נמצאים. נגיעה במפה בוחרת נקודה אחרת.</string>
     <string name="map_point_picked">בודקים בנקודה שבחרתם</string>
     <string name="map_use_my_location">המיקום שלי</string>
-    <string name="map_point_saved">נבחר על המפה</string>
     <string name="point_location_picked">%1$.5f, %2$.5f (נבחר על המפה)</string>
     <string name="location_intro">מיקום מדויק מציג את הנקודה הכחולה שלך ומאפשר להוסיף בדיקות קשר למפה. אפשר לדלג, לצפות בבדיקות שמורות ולרשום בדיקה בלי סיכה.</string>
     <string name="turn_on_location">הפעלת המיקום במכשיר</string>
@@ -131,13 +124,10 @@
     <string name="osm_retry_nearby_region">הורדה חוזרת של מפת %1$s</string>
     <string name="osm_download_area">הורדת מפה לפי אזור</string>
     <string name="osm_pack_missing">כדי לראות רחובות ומבנים, הורידו מפה של האזור. הבדיקות השמורות זמינות גם בלי מפה.</string>
-    <string name="osm_catalog_unavailable">אין אזורים זמינים להורדה.</string>
     <string name="osm_pack_failed">לא ניתן להתקין את חבילת המפה. המפות הקיימות והבדיקות השמורות לא השתנו.</string>
     <string name="osm_export_layer">הכללת רקע OpenStreetMap</string>
     <string name="osm_export_fallback">לא ניתן להציג את אזור המפה לבדיקות אלה. התצוגה כוללת נקודות ואת הרשת שנבחרה.</string>
-    <string name="osm_world_overview">מפת עולם כללית. הורידו אזור כדי לראות רחובות ומבנים ולייצא תמונות עם מפה.</string>
     <string name="osm_pack_ready">שמורה במכשיר</string>
-    <string name="osm_pack_loading">המפה נטענת…</string>
     <string name="osm_region_north">צפון ישראל</string>
     <string name="osm_region_coast">מישור החוף המרכזי</string>
     <string name="osm_region_valleys">מרכז הארץ הפנימי</string>

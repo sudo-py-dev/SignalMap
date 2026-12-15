@@ -60,7 +60,7 @@ internal fun MapSearchBar(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
         if (results != null) {
             GlassPanel(
-                Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 240.dp),
+                Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = Dimens.suggestionsMaxHeight).testTag("map-search-suggestions"),
                 shape = GlassControlShape,
                 overContent = true,
             ) {

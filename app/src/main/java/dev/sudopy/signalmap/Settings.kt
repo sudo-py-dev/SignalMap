@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -104,7 +105,7 @@ internal fun SettingsScreen(
     }) { insets ->
         Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.TopCenter) {
             Column(
-                Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(Dimens.spaceL),
+                Modifier.testTag("settings-content").widthIn(max = Dimens.contentMaxWidth).fillMaxSize().verticalScroll(rememberScrollState()).padding(Dimens.spaceL),
                 verticalArrangement = Arrangement.spacedBy(Dimens.spaceL),
             ) {
                 SettingsSection(R.string.appearance) {
@@ -259,15 +260,15 @@ internal fun ThemePicker(theme: ThemeChoice, onTheme: (ThemeChoice) -> Unit) {
                 val hovered by interaction.collectIsHoveredAsState()
                 val focused by interaction.collectIsFocusedAsState()
                 val selection = if (selected) {
-                    Modifier.background(colors.surface.copy(alpha = 0.85f), GlassPanelShape)
+                    Modifier.background(colors.surface.copy(alpha = SignalMapAlpha.panel), GlassPanelShape)
                         .border(glassRim(), GlassPanelShape)
                 } else {
                     Modifier
                 }
                 val feedback = when {
-                    pressed -> colors.onSurface.copy(alpha = 0.12f)
-                    focused -> colors.onSurface.copy(alpha = 0.10f)
-                    hovered -> colors.onSurface.copy(alpha = 0.08f)
+                    pressed -> colors.onSurface.copy(alpha = SignalMapAlpha.statePressed)
+                    focused -> colors.onSurface.copy(alpha = SignalMapAlpha.stateFocused)
+                    hovered -> colors.onSurface.copy(alpha = SignalMapAlpha.stateHovered)
                     else -> Color.Transparent
                 }
                 Box(Modifier.weight(1f).clip(GlassPanelShape).then(selection)) {

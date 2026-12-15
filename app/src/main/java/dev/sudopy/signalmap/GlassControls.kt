@@ -148,17 +148,13 @@ internal fun GlassAction(
     val colors = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val dark = colors.background.luminance() < 0.5f
-    val fill = if (dark) {
-        listOf(Color(0x40FFFFFF), Color(0x1FFFFFFF), Color(0x28FFFFFF))
-    } else {
-        listOf(Color(0xEDFFFFFF), Color(0xA6FFFFFF), Color(0xD2FFFFFF))
-    }
+    val fill = if (dark) SignalMapGlassFill.buttonDark else SignalMapGlassFill.buttonLight
     Button(
         onClick = onClick,
         interactionSource = source,
         modifier = modifier.heightIn(min = Dimens.primaryControl)
             .glassPress(source)
-            .shadow(if (enabled) 3.dp else 0.dp, GlassActionShape)
+            .shadow(if (enabled) Dimens.elevationMid else 0.dp, GlassActionShape)
             .background(Brush.linearGradient(fill), GlassActionShape),
         enabled = enabled,
         shape = GlassActionShape,
@@ -166,8 +162,8 @@ internal fun GlassAction(
         colors = ButtonDefaults.buttonColors(
             containerColor = Color.Transparent,
             contentColor = colors.onSurface,
-            disabledContainerColor = colors.surface.copy(alpha = 0.55f),
-            disabledContentColor = colors.onSurface.copy(alpha = 0.45f),
+            disabledContainerColor = colors.surface.copy(alpha = SignalMapAlpha.disabledSurface),
+            disabledContentColor = colors.onSurface.copy(alpha = SignalMapAlpha.disabledContent),
         ),
         content = content,
     )
@@ -216,11 +212,11 @@ internal fun GlassField(
         keyboardActions = keyboardActions,
         shape = GlassControlShape,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = colors.surface.copy(alpha = 0.64f),
-            unfocusedContainerColor = colors.surface.copy(alpha = 0.4f),
-            errorContainerColor = colors.surface.copy(alpha = 0.4f),
+            focusedContainerColor = colors.surface.copy(alpha = SignalMapAlpha.fieldFocused),
+            unfocusedContainerColor = colors.surface.copy(alpha = SignalMapAlpha.fieldIdle),
+            errorContainerColor = colors.surface.copy(alpha = SignalMapAlpha.fieldIdle),
             focusedBorderColor = colors.tertiary,
-            unfocusedBorderColor = colors.outline.copy(alpha = 0.45f),
+            unfocusedBorderColor = colors.outline.copy(alpha = SignalMapAlpha.outline),
             errorBorderColor = colors.error,
             focusedLabelColor = colors.onSurface,
         ),
@@ -230,19 +226,19 @@ internal fun GlassField(
 @Composable
 internal fun GlassSwitchMark(checked: Boolean) {
     val colors = MaterialTheme.colorScheme
-    val tint = Color(0xFF248950)
+    val tint = SignalMapGlassFill.success
     val travel = Dimens.switchWidth - Dimens.switchThumb - Dimens.spaceXs - Dimens.spaceXs
     val offset by animateDpAsState(if (checked) travel else 0.dp, label = "switch thumb")
     Box(
         Modifier.size(Dimens.switchWidth, Dimens.switchHeight)
-            .background(if (checked) tint else colors.onSurface.copy(alpha = 0.24f), CircleShape)
+            .background(if (checked) tint else colors.onSurface.copy(alpha = SignalMapAlpha.switchTrack), CircleShape)
             .border(glassRim(), CircleShape)
             .padding(horizontal = Dimens.spaceXs),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(
             Modifier.offset(x = offset).size(Dimens.switchThumb)
-                .shadow(2.dp, CircleShape).background(Color.White, CircleShape),
+                .shadow(Dimens.elevationLow, CircleShape).background(SignalMapGlassFill.thumb, CircleShape),
         )
     }
 }
@@ -270,5 +266,5 @@ internal fun GlassChoiceItem(text: String, isSelected: Boolean, onClick: () -> U
 
 @Composable
 internal fun GlassDivider(modifier: Modifier = Modifier) {
-    HorizontalDivider(modifier, thickness = Dimens.border, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+    HorizontalDivider(modifier, thickness = Dimens.border, color = MaterialTheme.colorScheme.outline.copy(alpha = SignalMapAlpha.divider))
 }

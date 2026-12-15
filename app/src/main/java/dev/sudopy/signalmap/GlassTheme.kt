@@ -83,6 +83,82 @@ internal object SignalMapDimensions {
     val switchThumb = 22.dp
     val selectionIcon = 20.dp
     val backdropBlur = 24.dp
+    val badge = 36.dp
+    val elevationLow = 2.dp
+    val elevationMid = 4.dp
+    val elevationHigh = 6.dp
+    val dialogMaxWidth = 440.dp
+    val contentMaxWidth = 560.dp
+    val expandedBreakpoint = 600.dp
+    val sheetMaxHeight = 520.dp
+    val suggestionsMaxHeight = 240.dp
+}
+
+/** Opacity roles. Components reference these instead of inline alpha literals. */
+internal object SignalMapAlpha {
+    val divider = 0.45f
+    val outline = 0.45f
+    val disabledSurface = 0.55f
+    val disabledContent = 0.45f
+    val fieldFocused = 0.64f
+    val fieldIdle = 0.4f
+    val switchTrack = 0.24f
+    val progressTrack = 0.18f
+    val statePressed = 0.12f
+    val stateFocused = 0.10f
+    val stateHovered = 0.08f
+    val badge = 0.10f
+    val panel = 0.85f
+    val topShade = 0.88f
+    val mapTint = 0.68f
+    val accuracyHalo = 0.16f
+}
+
+/** Colors and geometry for the live-map position marker and map point layers. */
+internal object SignalMapMarker {
+    val position = Color(0xFF007AFF)
+    val outline = Color(0xFF102943)
+    val car = Color(0xFF52D9D1)
+    val taillight = Color(0xFFAA263F)
+    val picked = Color(0xFF234E91)
+    val rim = Color.White
+    val dotRing = 9.5.dp
+    val dotCore = 7.dp
+    val arrowTip = 17.dp
+    val arrowHalfWidth = 10.dp
+    val arrowBase = 8.dp
+    val arrowNotch = 4.dp
+    val arrowOutline = 5.dp
+    val arrowRim = 3.dp
+    val carCorner = 8.dp
+    val carWidth = 24.dp
+    val carHeight = 36.dp
+    val carShadowOffset = 2.dp
+    val carOutline = 6.dp
+    val carRim = 2.5.dp
+    val windshieldHalfWidth = 8.dp
+    val windshieldTop = 9.dp
+    val windshieldWidth = 16.dp
+    val windshieldHeight = 7.dp
+    val windshieldCorner = 3.dp
+    val rearHalfWidth = 7.dp
+    val rearTop = 5.dp
+    val rearWidth = 14.dp
+    val rearHeight = 5.dp
+    val rearCorner = 2.dp
+    val lampOffsetX = 6.dp
+    val headlampY = 14.dp
+    val headlampRadius = 2.dp
+    val taillightY = 13.dp
+    val taillightRadius = 1.5.dp
+}
+
+/** Glass control surfaces and the success role used by switches. */
+internal object SignalMapGlassFill {
+    val success = Color(0xFF248950)
+    val thumb = Color.White
+    val buttonDark = listOf(Color(0x40FFFFFF), Color(0x1FFFFFFF), Color(0x28FFFFFF))
+    val buttonLight = listOf(Color(0xEDFFFFFF), Color(0xA6FFFFFF), Color(0xD2FFFFFF))
 }
 
 internal val GlassPanelShape = RoundedCornerShape(28.dp)

@@ -263,7 +263,7 @@ internal fun OfflineFieldMap(
     val centered = following && previousTarget != null && live != null
     LaunchedEffect(map, styleReady, picked) {
         val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
-        style.setPointLayer("picked-point", 0xFF234E91.toInt(), 8f, listOfNotNull(picked))
+        style.setPointLayer("picked-point", SignalMapMarker.picked.toArgb(), 8f, listOfNotNull(picked))
     }
     LaunchedEffect(map, northResetRequest, northUp) {
         if (!northUp || northResetRequest == 0) return@LaunchedEffect
@@ -390,7 +390,7 @@ internal fun LiveMapAttribution(modifier: Modifier = Modifier) {
     val uri = LocalUriHandler.current
     val colors = MaterialTheme.colorScheme
     Box(
-        modifier.sizeIn(minWidth = Dimens.touchTarget, minHeight = Dimens.touchTarget)
+        modifier.sizeIn(minWidth = Dimens.touchTarget, minHeight = Dimens.touchTarget).testTag("live-map-attribution")
             .clickable(role = Role.Button) { uri.openUri(OSM_COPYRIGHT_URL) },
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -413,5 +413,5 @@ private fun Style.setPointLayer(id: String, color: Int, radius: Float, locations
         return
     }
     addSource(GeoJsonSource(id, data))
-    addLayer(CircleLayer(id, id).withProperties(circleColor(color), circleRadius(radius), circleStrokeColor(0xFFFFFFFF.toInt()), circleStrokeWidth(2f)))
+    addLayer(CircleLayer(id, id).withProperties(circleColor(color), circleRadius(radius), circleStrokeColor(SignalMapMarker.rim.toArgb()), circleStrokeWidth(2f)))
 }
