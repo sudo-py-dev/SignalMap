@@ -104,21 +104,6 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
     val plotted = projectChecks(selected)
     text(context.getString(R.string.image_title), start, e.titleBaseline, e.titleSize, ink, true)
     text(context.getString(R.string.image_counts, plotted.size, selected.count { it.fix == null }), start, e.subtitleBaseline, e.subtitleSize, soft)
-    val north = if (rtl) e.margin + e.compassRadius else e.width - e.margin - e.compassRadius
-    paint.color = e.compassFill.toArgb()
-    canvas.drawCircle(north, e.compassCenterY, e.compassRadius, paint)
-    text("N", north - e.compassLetterShift, e.compassCenterY - e.compassLetterLift, e.compassLetterSize, ink, true, false)
-    paint.color = ink
-    canvas.drawPath(
-        android.graphics.Path().apply {
-            moveTo(north, e.compassCenterY - e.compassArrowTop)
-            lineTo(north + e.compassArrowHalf, e.compassCenterY + e.compassArrowBottom)
-            lineTo(north, e.compassCenterY + e.compassArrowNotch)
-            lineTo(north - e.compassArrowHalf, e.compassCenterY + e.compassArrowBottom)
-            close()
-        },
-        paint,
-    )
     val map = RectF(e.margin, e.mapTop, e.width - e.margin, e.mapTop + (e.width - 2 * e.margin) * e.mapAspect)
     canvas.save()
     canvas.clipPath(android.graphics.Path().apply { addRoundRect(map, e.mapCorner, e.mapCorner, android.graphics.Path.Direction.CW) })
@@ -240,6 +225,23 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
             }
         }
     }
+    // North compass sits inside the map's top corner, over the basemap.
+    val northX = if (rtl) map.left + e.compassInset + e.compassRadius else map.right - e.compassInset - e.compassRadius
+    val northY = map.top + e.compassInset + e.compassRadius
+    paint.color = e.compassFill.toArgb()
+    canvas.drawCircle(northX, northY, e.compassRadius, paint)
+    text("N", northX - e.compassLetterShift, northY - e.compassLetterLift, e.compassLetterSize, ink, true, false)
+    paint.color = ink
+    canvas.drawPath(
+        android.graphics.Path().apply {
+            moveTo(northX, northY - e.compassArrowTop)
+            lineTo(northX + e.compassArrowHalf, northY + e.compassArrowBottom)
+            lineTo(northX, northY + e.compassArrowNotch)
+            lineTo(northX - e.compassArrowHalf, northY + e.compassArrowBottom)
+            close()
+        },
+        paint,
+    )
     canvas.restore()
     val counts = plotted.groupingBy { it.check.result }.eachCount()
     val numbers = java.text.NumberFormat.getIntegerInstance(context.resources.configuration.locales[0])

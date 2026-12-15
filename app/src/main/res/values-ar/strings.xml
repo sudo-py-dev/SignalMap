@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">خريطة الإشارة</string>
     <string name="more">المزيد</string>
     <string name="settings">الإعدادات</string>
     <string name="appearance">المظهر</string>

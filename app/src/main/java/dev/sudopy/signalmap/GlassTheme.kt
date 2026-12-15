@@ -198,7 +198,7 @@ internal object SurveyExport {
     val subtitleSize = 24f
     val subtitleBaseline = 110f
     val compassRadius = 30f
-    val compassCenterY = 80f
+    val compassInset = 16f
     val compassLetterSize = 20f
     val compassLetterShift = 7f
     val compassLetterLift = 8f

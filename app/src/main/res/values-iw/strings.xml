@@ -1,5 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
+    <string name="app_name">מפת קליטה</string>
     <string name="more">עוד</string>
     <string name="settings">הגדרות</string>
     <string name="appearance">מראה</string>
