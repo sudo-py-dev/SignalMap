@@ -5,7 +5,6 @@
     <string name="settings">Settings</string>
     <string name="appearance">Appearance</string>
     <string name="theme_title">Theme</string>
-    <string name="language">Language</string>
     <string name="app_language">App language</string>
     <string name="system">System default</string>
     <string name="light">Light</string>
@@ -65,13 +64,11 @@
     <string name="instruction">Do a radio check, then log how it went.</string>
     <string name="saving">Saving…</string>
     <string name="log_check">Log check</string>
-    <string name="check_question">How was the radio check?</string>
     <string name="precise_note">Enable precise location to drop a pin. Otherwise, this check is saved without one.</string>
     <string name="saved_checks">Saved checks</string>
     <string name="no_checks">No checks yet.</string>
     <string name="no_gps_pin">No GPS pin</string>
     <string name="point_location">%1$.5f, %2$.5f (±%3$.0f m)</string>
-    <string name="gps_accuracy">GPS accuracy ±%1$d m</string>
     <plurals name="survey_checks">
         <item quantity="one">One check this survey</item>
         <item quantity="other">%1$d checks this survey</item>
@@ -80,11 +77,8 @@
         <item quantity="one">One check without a GPS pin</item>
         <item quantity="other">%1$d checks without GPS pins</item>
     </plurals>
-    <string name="long_range">Long-range check</string>
     <string name="rssi_optional">Raw RSSI (optional)</string>
     <string name="raw_rssi_value">RSSI: %1$d</string>
-    <string name="rssi_help">Enter the reading shown on your radio, or leave it blank.</string>
-    <string name="rssi_error">Enter a whole number or leave the field blank.</string>
     <string name="rssi_value">RSSI: %1$d dBm</string>
     <string name="image_title">SignalMap survey</string>
     <string name="image_manual_points_note">Points placed manually on the map may be less accurate.</string>
@@ -107,7 +101,6 @@
     <string name="map_tap_hint">Checks save where you are. Tap the map to pick another spot.</string>
     <string name="map_point_picked">Checking at the spot you picked</string>
     <string name="map_use_my_location">Use my location</string>
-    <string name="map_point_saved">Picked on the map</string>
     <string name="point_location_picked">%1$.5f, %2$.5f (picked on the map)</string>
     <string name="location_intro">Precise location shows your blue dot and lets SignalMap place radio checks on the map. You can still view saved checks and log without a pin if you skip it.</string>
     <string name="turn_on_location">Turn on device location</string>
@@ -133,13 +126,10 @@
     <string name="osm_retry_nearby_region">Retry %1$s</string>
     <string name="osm_download_area">Download map area</string>
     <string name="osm_pack_missing">Install an offline map area to see streets and buildings. Saved checks still work.</string>
-    <string name="osm_catalog_unavailable">No regions are available to download.</string>
     <string name="osm_pack_failed">The map pack could not be installed. Existing maps and saved checks are unchanged.</string>
     <string name="osm_export_layer">Include OpenStreetMap background</string>
     <string name="osm_export_fallback">The map area could not be rendered for these checks; the preview uses dots and the selected grid.</string>
-    <string name="osm_world_overview">World overview. Download an area for streets, buildings, and map-backed PNGs.</string>
     <string name="osm_pack_ready">Ready offline</string>
-    <string name="osm_pack_loading">Installing map area…</string>
     <string name="osm_region_north">Northern Israel</string>
     <string name="osm_region_coast">Central Coast</string>
     <string name="osm_region_valleys">Inland Central</string>

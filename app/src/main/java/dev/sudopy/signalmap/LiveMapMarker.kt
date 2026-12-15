@@ -36,10 +36,6 @@ import org.maplibre.android.maps.MapLibreMap
 import kotlin.math.abs
 import kotlin.math.sqrt
 
-private val PositionBlue = Color(0xFF007AFF)
-private val MarkerOutline = Color(0xFF102943)
-private val CarPaint = Color(0xFF52D9D1)
-
 @Composable
 internal fun LiveMapMarker(
     map: MapLibreMap,
@@ -84,7 +80,7 @@ internal fun LiveMapMarker(
         val point = projection.toScreenLocation(position)
         val radius = ((fix.accuracyM + (road?.distance ?: 0.0)) / projection.getMetersPerPixelAtLatitude(position.latitude)).toFloat()
         val anchor = Offset(point.x, point.y)
-        drawCircle(PositionBlue.copy(alpha = 0.16f), radius, anchor)
+        drawCircle(SignalMapMarker.position.copy(alpha = SignalMapAlpha.accuracyHalo), radius, anchor)
         val screenHeading = if (heading == null) 0f else animatedHeading.value + gyroTurn.value - map.cameraPosition.bearing.toFloat()
         when {
             drivingView && heading != null -> rotate(screenHeading, anchor) { drawCar(anchor) }
@@ -92,38 +88,50 @@ internal fun LiveMapMarker(
             heading != null -> rotate(screenHeading, anchor) { drawHeadingArrow(anchor) }
 
             else -> {
-                drawCircle(Color.White, 9.5.dp.toPx(), anchor)
-                drawCircle(PositionBlue, 7.dp.toPx(), anchor)
+                drawCircle(SignalMapMarker.rim, SignalMapMarker.dotRing.toPx(), anchor)
+                drawCircle(SignalMapMarker.position, SignalMapMarker.dotCore.toPx(), anchor)
             }
         }
     }
 }
 
 private fun DrawScope.drawHeadingArrow(anchor: Offset) {
+    val m = SignalMapMarker
     val arrow = Path().apply {
-        moveTo(anchor.x, anchor.y - 17.dp.toPx())
-        lineTo(anchor.x + 10.dp.toPx(), anchor.y + 8.dp.toPx())
-        lineTo(anchor.x, anchor.y + 4.dp.toPx())
-        lineTo(anchor.x - 10.dp.toPx(), anchor.y + 8.dp.toPx())
+        moveTo(anchor.x, anchor.y - m.arrowTip.toPx())
+        lineTo(anchor.x + m.arrowHalfWidth.toPx(), anchor.y + m.arrowBase.toPx())
+        lineTo(anchor.x, anchor.y + m.arrowNotch.toPx())
+        lineTo(anchor.x - m.arrowHalfWidth.toPx(), anchor.y + m.arrowBase.toPx())
         close()
     }
-    drawPath(arrow, MarkerOutline, style = Stroke(5.dp.toPx()))
-    drawPath(arrow, Color.White, style = Stroke(3.dp.toPx()))
-    drawPath(arrow, PositionBlue)
+    drawPath(arrow, m.outline, style = Stroke(m.arrowOutline.toPx()))
+    drawPath(arrow, m.rim, style = Stroke(m.arrowRim.toPx()))
+    drawPath(arrow, m.position)
 }
 
 private fun DrawScope.drawCar(anchor: Offset) {
-    val corner = CornerRadius(8.dp.toPx())
-    val body = Size(24.dp.toPx(), 36.dp.toPx())
+    val m = SignalMapMarker
+    val corner = CornerRadius(m.carCorner.toPx())
+    val body = Size(m.carWidth.toPx(), m.carHeight.toPx())
     val top = anchor - Offset(body.width / 2, body.height / 2)
-    drawRoundRect(MarkerOutline, top + Offset(0f, 2.dp.toPx()), body, corner, style = Stroke(6.dp.toPx()))
-    drawRoundRect(CarPaint, top, body, corner)
-    drawRoundRect(Color.White, top, body, corner, style = Stroke(2.5.dp.toPx()))
-    drawRoundRect(MarkerOutline, anchor + Offset(-8.dp.toPx(), -9.dp.toPx()), Size(16.dp.toPx(), 7.dp.toPx()), CornerRadius(3.dp.toPx()))
-    drawRoundRect(MarkerOutline, anchor + Offset(-7.dp.toPx(), 5.dp.toPx()), Size(14.dp.toPx(), 5.dp.toPx()), CornerRadius(2.dp.toPx()))
+    drawRoundRect(m.outline, top + Offset(0f, m.carShadowOffset.toPx()), body, corner, style = Stroke(m.carOutline.toPx()))
+    drawRoundRect(m.car, top, body, corner)
+    drawRoundRect(m.rim, top, body, corner, style = Stroke(m.carRim.toPx()))
+    drawRoundRect(
+        m.outline,
+        anchor + Offset(-m.windshieldHalfWidth.toPx(), -m.windshieldTop.toPx()),
+        Size(m.windshieldWidth.toPx(), m.windshieldHeight.toPx()),
+        CornerRadius(m.windshieldCorner.toPx()),
+    )
+    drawRoundRect(
+        m.outline,
+        anchor + Offset(-m.rearHalfWidth.toPx(), m.rearTop.toPx()),
+        Size(m.rearWidth.toPx(), m.rearHeight.toPx()),
+        CornerRadius(m.rearCorner.toPx()),
+    )
     for (side in listOf(-1, 1)) {
-        drawCircle(Color.White, 2.dp.toPx(), anchor + Offset(side * 6.dp.toPx(), -14.dp.toPx()))
-        drawCircle(Color(0xFFAA263F), 1.5.dp.toPx(), anchor + Offset(side * 6.dp.toPx(), 13.dp.toPx()))
+        drawCircle(m.rim, m.headlampRadius.toPx(), anchor + Offset(side * m.lampOffsetX.toPx(), -m.headlampY.toPx()))
+        drawCircle(m.taillight, m.taillightRadius.toPx(), anchor + Offset(side * m.lampOffsetX.toPx(), m.taillightY.toPx()))
     }
 }
 

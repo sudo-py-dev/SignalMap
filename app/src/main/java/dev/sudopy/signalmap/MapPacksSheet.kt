@@ -34,8 +34,8 @@ internal fun MapPacksSheet(
 ) {
     GlassSheet(onDismiss = onDismiss) {
         Column(
-            Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxWidth().testTag("map-packs-sheet").heightIn(max = Dimens.sheetMaxHeight).verticalScroll(rememberScrollState()).padding(Dimens.spaceL),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
         ) {
             Text(stringResource(R.string.osm_offline_maps), style = MaterialTheme.typography.titleLarge)
             PublishedMapRegions.forEach { region ->
@@ -43,7 +43,7 @@ internal fun MapPacksSheet(
                 val isActive = installed != null && installed == active
                 val isDownloading = region.id == downloadingId
                 GlassRowCard(selected = isActive) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp).testTag("region-${region.id}")) {
+                    Column(Modifier.fillMaxWidth().padding(Dimens.spaceM).testTag("region-${region.id}")) {
                         Row(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
@@ -76,7 +76,7 @@ internal fun MapPacksSheet(
                                 GlassAction(
                                     enabled = downloadingId == null && !isActive,
                                     onClick = { if (installed == null) onDownload(region) else onSelect(installed) },
-                                    modifier = Modifier.heightIn(min = 48.dp).testTag("region-action-${region.id}"),
+                                    modifier = Modifier.heightIn(min = Dimens.touchTarget).testTag("region-action-${region.id}"),
                                 ) {
                                     Text(
                                         stringResource(
@@ -111,7 +111,7 @@ internal fun DownloadRing(percent: Int, modifier: Modifier = Modifier) {
                 progress = { fraction.value },
                 modifier = Modifier.fillMaxSize(),
                 color = color,
-                trackColor = color.copy(alpha = 0.18f),
+                trackColor = color.copy(alpha = SignalMapAlpha.progressTrack),
                 strokeWidth = Dimens.progressStroke,
                 strokeCap = StrokeCap.Round,
             )

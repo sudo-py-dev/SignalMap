@@ -82,7 +82,7 @@ internal fun HomeLogCheckDialog(
         ) {
             val colors = MaterialTheme.colorScheme
             Surface(
-                Modifier.widthIn(max = 440.dp).fillMaxWidth().border(glassRim(), GlassPanelShape),
+                Modifier.widthIn(max = Dimens.dialogMaxWidth).fillMaxWidth().border(glassRim(), GlassPanelShape),
                 shape = GlassPanelShape,
                 color = colors.surfaceContainer,
                 contentColor = colors.onSurface,
@@ -200,10 +200,10 @@ private fun LogCheckRow(result: Result, onClick: () -> Unit) {
     ) {
         Surface(
             shape = GlassActionShape,
-            color = colors.onSurface.copy(alpha = 0.10f),
+            color = colors.onSurface.copy(alpha = SignalMapAlpha.badge),
             contentColor = colors.onSurface,
         ) {
-            Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { Icon(result.logIcon, null, Modifier.size(20.dp)) }
+            Box(Modifier.size(Dimens.badge), contentAlignment = Alignment.Center) { Icon(result.logIcon, null, Modifier.size(Dimens.selectionIcon)) }
         }
         Text(stringResource(result.label))
     }

@@ -111,7 +111,7 @@ internal fun Modifier.mapFrost(enabled: Boolean, tint: Color): Modifier {
             drawRect(tint)
         } else {
             drawImage(frame.image, dstOffset = frame.origin - origin.round(), dstSize = frame.size)
-            drawRect(tint.copy(alpha = 0.68f))
+            drawRect(tint.copy(alpha = SignalMapAlpha.mapTint))
         }
     }
 }

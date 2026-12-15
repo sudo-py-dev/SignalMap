@@ -1063,7 +1063,7 @@ class MainActivity : AppCompatActivity() {
         val shade = MaterialTheme.colorScheme.background
         Box(
             Modifier.fillMaxWidth().height(insets.calculateTopPadding())
-                .background(Brush.verticalGradient(listOf(shade.copy(alpha = 0.88f), Color.Transparent))),
+                .background(Brush.verticalGradient(listOf(shade.copy(alpha = SignalMapAlpha.topShade), Color.Transparent))),
         )
         BoxWithConstraints(Modifier.fillMaxSize().padding(insets)) {
             val compactMap = maxHeight < Dimens.touchTarget * 3
@@ -1196,7 +1196,7 @@ internal fun SurveyBottomBar(offlineMaps: (@Composable () -> Unit)?, modifier: M
     BoxWithConstraints(
         modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
     ) {
-        if (offlineMaps != null && maxWidth >= 600.dp && maxWidth > screenHeight) {
+        if (offlineMaps != null && maxWidth >= Dimens.expandedBreakpoint && maxWidth > screenHeight) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                 Box(Modifier.weight(1f).padding(bottom = Dimens.spaceS)) { offlineMaps() }
                 Box(Modifier.weight(1f)) { checkDock() }
