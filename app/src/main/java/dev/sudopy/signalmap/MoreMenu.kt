@@ -11,9 +11,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
@@ -48,7 +45,7 @@ internal fun MoreMenu(
         GlassIconButton(onClick = { expanded = true }, enabled = enabled, overContent = overContent) {
             Icon(Icons.Outlined.MoreVert, stringResource(R.string.more))
         }
-        GlassMenu(expanded = expanded, onDismiss = dismiss, clearGlass = true) {
+        GlassMenu(expanded = expanded, onDismiss = dismiss) {
             MoreMenuItem(Icons.Outlined.Settings, R.string.settings, dismiss, onSettings)
             if (locationNeeded) MoreMenuItem(Icons.Outlined.MyLocation, R.string.enable_location, dismiss, onLocation)
             if (surveyCanEnd) MoreMenuItem(Icons.Outlined.Flag, R.string.end_survey, dismiss, onEndSurvey)
@@ -68,15 +65,8 @@ internal fun MoreMenu(
 
 @Composable
 private fun MoreMenuItem(icon: ImageVector, label: Int, onDismiss: () -> Unit, onClick: () -> Unit, enabled: Boolean = true) {
-    val view = LocalView.current
-    DropdownMenuItem(
-        text = { Text(stringResource(label)) },
-        leadingIcon = { Icon(icon, contentDescription = null) },
-        enabled = enabled,
-        onClick = {
-            view.signalHaptic()
-            onDismiss()
-            onClick()
-        },
-    )
+    GlassMenuItem(stringResource(label), icon, enabled) {
+        onDismiss()
+        onClick()
+    }
 }

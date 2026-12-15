@@ -111,7 +111,7 @@ class OfflineRuntimeQaTest {
             // Once a region is active, the home download shortcut is normally hidden.
             rule.onNodeWithContentDescription(more).performClick()
             rule.onNodeWithText(context.getString(R.string.settings)).performClick()
-            rule.onNodeWithText(context.getString(R.string.osm_download_area)).performScrollTo().performClick()
+            rule.onNodeWithText(context.getString(R.string.osm_offline_maps)).performScrollTo().performClick()
             coastAction().assert(hasText(context.getString(R.string.osm_region_active)))
         }
     }

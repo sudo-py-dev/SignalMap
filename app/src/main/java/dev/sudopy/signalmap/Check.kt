@@ -54,6 +54,20 @@ internal data class RadioMeasurements(
     val station: String?,
 )
 
+/** What the user entered on the details page, in the same words the saved check will show. */
+internal fun RadioMeasurements.labels(context: android.content.Context): List<String> {
+    val numbers = NumberFormat.getNumberInstance(context.resources.configuration.locales[0]).apply {
+        isGroupingUsed = false
+        maximumFractionDigits = 15
+    }
+    return listOfNotNull(
+        station?.let { context.getString(R.string.radio_station_value, it) },
+        rssi?.let { context.getString(R.string.raw_rssi_value, it) },
+        snrDb?.let { context.getString(R.string.radio_snr_value, numbers.format(it)) },
+        frequencyMhz?.let { context.getString(R.string.radio_frequency_value, numbers.format(it)) },
+    )
+}
+
 internal const val RADIO_STATION_LIMIT = 60
 
 internal fun radioStationName(raw: String): String? = raw.trim().takeIf { name ->

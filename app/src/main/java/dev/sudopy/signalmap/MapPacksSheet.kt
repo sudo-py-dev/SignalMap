@@ -1,5 +1,6 @@
 package dev.sudopy.signalmap
 
+import android.text.format.Formatter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
@@ -7,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -14,8 +16,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import java.io.File
 import java.text.NumberFormat
@@ -32,9 +36,11 @@ internal fun MapPacksSheet(
     onDownload: (MapRegion) -> Unit,
     progress: Int = 0,
 ) {
+    val context = LocalContext.current
     GlassSheet(onDismiss = onDismiss) {
         Column(
-            Modifier.fillMaxWidth().testTag("map-packs-sheet").heightIn(max = Dimens.sheetMaxHeight).verticalScroll(rememberScrollState()).padding(Dimens.spaceL),
+            Modifier.fillMaxWidth().testTag("map-packs-sheet").heightIn(max = Dimens.sheetMaxHeight).verticalScroll(rememberScrollState())
+                .padding(start = Dimens.spaceL, end = Dimens.spaceL, top = Dimens.spaceXl, bottom = Dimens.spaceL),
             verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
         ) {
             Text(stringResource(R.string.osm_offline_maps), style = MaterialTheme.typography.titleLarge)
@@ -51,8 +57,8 @@ internal fun MapPacksSheet(
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(stringResource(region.label), style = MaterialTheme.typography.titleMedium)
-                                val mib = java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }
-                                    .format(region.download.pack.sizeBytes.toDouble() / (1024 * 1024))
+                                // Plain "31 MB", in the app language's number format.
+                                val size = remember(region, context) { Formatter.formatShortFileSize(context, region.download.pack.sizeBytes) }
                                 val ready = when {
                                     isDownloading && progress > 0 -> {
                                         val locale = LocalConfiguration.current.locales[0]
@@ -64,7 +70,7 @@ internal fun MapPacksSheet(
 
                                     installed != null -> stringResource(R.string.osm_pack_ready)
 
-                                    else -> "$mib MiB"
+                                    else -> size
                                 }
                                 Text(ready, style = MaterialTheme.typography.bodySmall)
                             }
@@ -72,16 +78,27 @@ internal fun MapPacksSheet(
                                 Box(Modifier.size(Dimens.touchTarget), contentAlignment = Alignment.Center) {
                                     DownloadRing(progress, Modifier.testTag("region-progress-${region.id}"))
                                 }
+                            } else if (isActive) {
+                                // The map in use is a state, not an action: a label with a check, never a dead button.
+                                Row(
+                                    Modifier.heightIn(min = Dimens.touchTarget).padding(horizontal = Dimens.spaceS)
+                                        .semantics(mergeDescendants = true) {}.testTag("region-action-${region.id}"),
+                                    horizontalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Outlined.Check, null, Modifier.size(Dimens.selectionIcon), tint = MaterialTheme.colorScheme.tertiary)
+                                    Text(stringResource(R.string.osm_region_active), style = MaterialTheme.typography.labelLarge)
+                                }
                             } else {
                                 GlassAction(
-                                    enabled = downloadingId == null && !isActive,
+                                    enabled = downloadingId == null,
                                     onClick = { if (installed == null) onDownload(region) else onSelect(installed) },
-                                    modifier = Modifier.heightIn(min = Dimens.touchTarget).testTag("region-action-${region.id}"),
+                                    height = Dimens.touchTarget,
+                                    modifier = Modifier.testTag("region-action-${region.id}"),
                                 ) {
                                     Text(
                                         stringResource(
                                             when {
-                                                isActive -> R.string.osm_region_active
                                                 installed != null -> R.string.osm_region_use
                                                 failedId == region.id -> R.string.osm_region_retry
                                                 else -> R.string.osm_region_download

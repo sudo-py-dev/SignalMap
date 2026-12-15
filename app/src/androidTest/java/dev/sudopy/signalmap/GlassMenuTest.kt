@@ -1,6 +1,8 @@
 package dev.sudopy.signalmap
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
@@ -10,6 +12,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -52,5 +56,20 @@ class GlassMenuTest {
         rule.onNodeWithText(survey).assertDoesNotExist()
         rule.onNodeWithText(layers).performClick()
         rule.onNodeWithText(survey).assert(isSelected())
+    }
+
+    @Test
+    fun toggleItemReportsItsSwitchState() {
+        val label = "Driving view"
+        rule.setContent {
+            SignalMapTheme(dark = true) {
+                var on by remember { mutableStateOf(false) }
+                GlassMenu(expanded = true, onDismiss = {}) {
+                    GlassToggleItem(label, Icons.Outlined.DirectionsCar, on) { on = it }
+                }
+            }
+        }
+        rule.onNodeWithText(label).assertIsOff().performClick()
+        rule.onNodeWithText(label).assertIsOn()
     }
 }

@@ -54,6 +54,8 @@ class CheckSheetTest {
         rule.onNodeWithTag("radio-frequency").assertTextContains("433.92")
         rule.onNodeWithTag("radio-details-done").assertIsEnabled().performClick()
         rule.onNodeWithTag("GOOD").assertIsEnabled()
+        // The details row shows what will be saved with the check.
+        rule.onNodeWithTag("radio-extra-details").assertTextContains("Tel Aviv, Test", substring = true)
     }
 
     @Test fun logCheckShowsLastOutcomeAndBackReturnsToSurvey() {

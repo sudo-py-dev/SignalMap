@@ -12,11 +12,15 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Circle
+import androidx.compose.material.icons.outlined.Gradient
+import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.TrackChanges
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,19 +29,28 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.cos
 import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
-internal data class ImageLayers(val grid: Boolean = true, val rssi: Boolean = false, val coordinates: Boolean = false, val statuses: Set<Result> = Result.entries.toSet())
+internal data class ImageLayers(
+    val grid: Boolean = true,
+    val rssi: Boolean = false,
+    val coordinates: Boolean = false,
+    val statuses: Set<Result> = Result.entries.toSet(),
+    val dots: Boolean = true,
+    val coverage: Boolean = false,
+    val route: Boolean = false,
+    val weakAreas: Boolean = false,
+)
 
 /** Exported PNG size in pixels: the 1080x1200 layout drawn at [SurveyExport.scale]. */
 internal const val SURVEY_IMAGE_WIDTH = 2160
@@ -153,19 +166,62 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
         canvas.drawRoundRect(left, center - e.annotationHeight / 2, left + width, center + e.annotationHeight / 2, e.annotationCorner, e.annotationCorner, paint)
         text(value, left + e.annotationPadding, center + e.annotationSize * 0.35f, e.annotationSize, ink, true, false)
     }
-    plotted.forEach { point ->
+    // Every check in map-local units first, so all layers share the same positions.
+    val placed = plotted.map { point ->
         val mapped = basemap?.points?.get(point.check.id)
         val x = if (basemap != null && mapped != null) {
-            map.left + mapped.x * map.width() / basemap.bitmap.width
+            mapped.x * map.width() / basemap.bitmap.width
         } else {
-            map.left + map.width() * (e.fallbackX + e.fallbackSpanX * point.x)
+            map.width() * (e.fallbackX + e.fallbackSpanX * point.x)
         }
         val y = if (basemap != null && mapped != null) {
-            map.top + mapped.y * map.height() / basemap.bitmap.height
+            mapped.y * map.height() / basemap.bitmap.height
         } else {
-            map.top + map.height() * (e.fallbackY + e.fallbackSpanY * point.y)
+            map.height() * (e.fallbackY + e.fallbackSpanY * point.y)
         }
-        dot(point.check.result, x, y, e.dotRadius, glyph = false, elevated = true)
+        PlacedCheck(x, y, point.check)
+    }
+    val reach = influenceRadius(placed, e.coverageMinRadius, e.coverageMaxRadius)
+    if (layers.coverage && placed.isNotEmpty()) drawCoverage(canvas, map, coverageGrid(placed, map.width(), map.height(), e.coverageCell, reach))
+    if (layers.route) {
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+        val segments = routeSegments(placed, e.routeMaxGapMs, reach * 2)
+        // A white casing under the colored line keeps it readable on any street map.
+        line.color = e.dotRing.toArgb()
+        line.strokeWidth = e.routeStroke + 2 * e.routeCasing
+        segments.forEach { canvas.drawLine(map.left + it.from.x, map.top + it.from.y, map.left + it.to.x, map.top + it.to.y, line) }
+        line.strokeWidth = e.routeStroke
+        segments.forEach {
+            line.color = it.result.style.ink.toArgb()
+            canvas.drawLine(map.left + it.from.x, map.top + it.from.y, map.left + it.to.x, map.top + it.to.y, line)
+        }
+    }
+    if (layers.dots) placed.forEach { dot(it.check.result, map.left + it.x, map.top + it.y, e.dotRadius, glyph = false, elevated = true) }
+    if (layers.weakAreas) {
+        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = e.weakAreaStroke
+            pathEffect = android.graphics.DashPathEffect(floatArrayOf(e.weakAreaDash, e.weakAreaDash * 0.6f), 0f)
+        }
+        val areas = weakAreas(placed, link = reach, padding = e.weakAreaPadding)
+        areas.forEach { area ->
+            ring.color = Result.WEAK.style.ink.toArgb()
+            canvas.drawCircle(map.left + area.x, map.top + area.y, area.radius, ring)
+        }
+        areas.forEach { area ->
+            annotation(
+                context.resources.getQuantityString(R.plurals.image_weak_area, area.count, area.count),
+                map.left + area.x + area.radius,
+                map.top + area.y - area.radius,
+            )
+        }
+    }
+    placed.forEach { point ->
+        val x = map.left + point.x
+        val y = map.top + point.y
         val signal = if (layers.rssi) point.check.signalLabel(context) else null
         signal?.let { annotation(it, x, y) }
         if (layers.coordinates) {
@@ -217,14 +273,41 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
         text(item.count, countX, e.legendCenterY + e.legendSize * 0.35f, e.legendSize * shrink, ink, true)
         cursor += direction * (w + e.legendSpacing * shrink)
     }
-    if (plotted.any { it.check.fix?.pickedOnMap == true }) {
-        text(context.getString(R.string.image_manual_points_note), start, e.noteBaseline, e.footnoteSize, soft)
+    // Only when the image really has hand-placed points, and say how many, so the note is never a blanket claim.
+    val manual = plotted.count { it.check.fix?.pickedOnMap == true }
+    if (manual > 0) {
+        text(context.resources.getQuantityString(R.plurals.image_manual_points, manual, manual, plotted.size), start, e.noteBaseline, e.footnoteSize, soft)
     }
     if (basemap != null) {
         // Leave the whole map unobstructed and print the license URL on the export itself.
         text(OSM_PNG_CREDIT, start, e.creditBaseline, e.footnoteSize, soft)
     }
     return bitmap
+}
+
+/**
+ * Paints the estimated signal as a soft color wash: each cell takes the color between the result colors that
+ * matches its score, and fades out where no check is near. Drawn small and scaled up with filtering, so the
+ * cells blend smoothly instead of showing blocks.
+ */
+private fun drawCoverage(canvas: Canvas, map: RectF, grid: CoverageGrid) {
+    val e = SurveyExport
+    val stops = listOf(Result.NO_CONTACT, Result.WEAK, Result.MEDIUM, Result.GOOD).map { it.style.ink }
+    val pixels = IntArray(grid.columns * grid.rows) { i ->
+        val strength = grid.strength[i]
+        if (strength <= 0f) {
+            0
+        } else {
+            val s = grid.score[i].coerceIn(0f, 3f)
+            val low = s.toInt().coerceAtMost(2)
+            lerp(stops[low], stops[low + 1], s - low).copy(alpha = e.coverageAlpha * strength).toArgb()
+        }
+    }
+    val wash = Bitmap.createBitmap(pixels, grid.columns, grid.rows, Bitmap.Config.ARGB_8888)
+    val right = map.left + grid.columns * e.coverageCell
+    val bottom = map.top + grid.rows * e.coverageCell
+    canvas.drawBitmap(wash, null, RectF(map.left, map.top, right, bottom), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+    wash.recycle()
 }
 
 @Composable
@@ -270,7 +353,7 @@ internal fun ImageExportScreen(
         GlassToolbar(
             title = {
                 Text(
-                    stringResource(if (showLayers) R.string.image_layers else R.string.image_title),
+                    stringResource(if (showLayers) R.string.image_layers else R.string.image_export),
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
@@ -289,34 +372,46 @@ internal fun ImageExportScreen(
             },
         )
         if (showLayers) {
+            val scroll = rememberScrollState()
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(Dimens.spaceL),
+                Modifier.weight(1f).fillMaxWidth().topScrollFade { scroll.value }.verticalScroll(scroll).padding(Dimens.spaceL),
                 verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
             ) {
-                GlassPanel(Modifier.fillMaxWidth(), GlassControlShape) {
-                    Column {
-                        Result.entries.forEach { result ->
-                            LayerToggle(result.label, result in layers.statuses) { enabled ->
-                                layers = layers.copy(statuses = if (enabled) layers.statuses + result else layers.statuses - result)
-                            }
-                        }
-                        GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
-                        if (archive != null) LayerToggle(R.string.osm_export_layer, mapOption) { mapOption = it }
-                        LayerToggle(R.string.image_grid, layers.grid) { layers = layers.copy(grid = it) }
-                        LayerToggle(R.string.image_rssi, layers.rssi) { layers = layers.copy(rssi = it) }
-                        LayerToggle(R.string.image_coordinate_layer, layers.coordinates) { layers = layers.copy(coordinates = it) }
+                LayerSection(stringResource(R.string.image_section_signal)) {
+                    GlassToggleRow(Icons.Outlined.Circle, stringResource(R.string.image_dots), layers.dots) { layers = layers.copy(dots = it) }
+                    GlassToggleRow(Icons.Outlined.Gradient, stringResource(R.string.image_coverage), layers.coverage, hint = stringResource(R.string.image_coverage_hint)) {
+                        layers = layers.copy(coverage = it)
                     }
+                    GlassToggleRow(Icons.Outlined.Route, stringResource(R.string.image_route), layers.route, hint = stringResource(R.string.image_route_hint)) {
+                        layers = layers.copy(route = it)
+                    }
+                    GlassToggleRow(Icons.Outlined.TrackChanges, stringResource(R.string.image_weak_areas), layers.weakAreas, hint = stringResource(R.string.image_weak_areas_hint)) {
+                        layers = layers.copy(weakAreas = it)
+                    }
+                }
+                LayerSection(stringResource(R.string.image_section_checks)) {
+                    Result.entries.forEach { result ->
+                        GlassToggleRow(null, stringResource(result.label), result in layers.statuses) { enabled ->
+                            layers = layers.copy(statuses = if (enabled) layers.statuses + result else layers.statuses - result)
+                        }
+                    }
+                }
+                LayerSection(stringResource(R.string.image_section_details)) {
+                    if (archive != null) GlassToggleRow(null, stringResource(R.string.osm_export_layer), mapOption) { mapOption = it }
+                    GlassToggleRow(null, stringResource(R.string.image_grid), layers.grid) { layers = layers.copy(grid = it) }
+                    GlassToggleRow(null, stringResource(R.string.image_rssi), layers.rssi) { layers = layers.copy(rssi = it) }
+                    GlassToggleRow(null, stringResource(R.string.image_coordinate_layer), layers.coordinates) { layers = layers.copy(coordinates = it) }
                 }
             }
             GlassAction(
                 onClick = { showLayers = false },
-                modifier = Modifier.fillMaxWidth().padding(Dimens.spaceM),
-            ) { Text(stringResource(R.string.image_preview)) }
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM),
+            ) { Text(stringResource(R.string.image_show)) }
         } else {
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
                 if (preview == null) CircularProgressIndicator(Modifier.size(Dimens.previewProgress)) else SurveyPreview(preview)
             }
-            Column(Modifier.fillMaxWidth().padding(Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
                 if (requestedMapFailed) Text(stringResource(R.string.osm_export_fallback))
                 if (saveFailed) Text(stringResource(R.string.image_error), color = MaterialTheme.colorScheme.error)
                 Text(stringResource(R.string.image_privacy), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -325,7 +420,12 @@ internal fun ImageExportScreen(
                     horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    GlassTextAction(onClick = { showLayers = true }) { Text(stringResource(R.string.image_layers)) }
+                    // A real button, the same size as Save beside it.
+                    GlassOutlinedAction(onClick = { showLayers = true }, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Outlined.Tune, null, Modifier.size(Dimens.selectionIcon))
+                        Spacer(Modifier.width(Dimens.spaceS))
+                        Text(stringResource(R.string.image_layers), maxLines = 1)
+                    }
                     GlassAction(
                         onClick = {
                             preview?.let {
@@ -340,6 +440,17 @@ internal fun ImageExportScreen(
             }
         }
     }
+}
+
+@Composable
+private fun LayerSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Text(
+        title,
+        Modifier.padding(start = Dimens.spaceL, end = Dimens.spaceL, top = Dimens.spaceS),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.labelLarge,
+    )
+    GlassPanel(Modifier.fillMaxWidth()) { Column(content = content) }
 }
 
 @Composable
@@ -367,19 +478,4 @@ private fun SurveyPreview(bitmap: Bitmap) {
             translationY = offset.y
         },
     )
-}
-
-@Composable private fun LayerToggle(label: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
-    val view = LocalView.current
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget)
-            .toggleable(checked, role = Role.Switch, onValueChange = {
-                view.signalToggle(it)
-                onChange(it)
-            }).padding(horizontal = Dimens.spaceL),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(label), Modifier.weight(1f))
-        GlassSwitchMark(checked)
-    }
 }

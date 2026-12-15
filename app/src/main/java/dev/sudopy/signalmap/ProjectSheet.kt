@@ -5,8 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
@@ -76,7 +79,7 @@ internal fun ProjectSheet(survey: SurveyModel, onDismiss: () -> Unit) {
         BackHandler(enabled = creating && !working, onBack = leaveForm)
         LazyColumn(
             Modifier.fillMaxWidth().imePadding().selectableGroup(),
-            contentPadding = PaddingValues(start = Dimens.spaceL, end = Dimens.spaceL, bottom = Dimens.spaceXl),
+            contentPadding = PaddingValues(start = Dimens.spaceL, end = Dimens.spaceL, top = Dimens.spaceXl, bottom = Dimens.spaceXl),
             verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
         ) {
             item {
@@ -110,15 +113,20 @@ internal fun ProjectSheet(survey: SurveyModel, onDismiss: () -> Unit) {
                         }
                     }
                     if (!creating) {
-                        GlassIconButton(
+                        // Icon plus words, so creating a project needs no guessing.
+                        GlassOutlinedAction(
                             onClick = {
+                                view.signalHaptic()
                                 survey.clearProjectError()
                                 creating = true
                             },
                             enabled = !working,
+                            height = Dimens.touchTarget,
                             modifier = Modifier.testTag("project-new"),
                         ) {
-                            Icon(Icons.Outlined.Add, stringResource(R.string.project_new))
+                            Icon(Icons.Outlined.Add, null, Modifier.size(Dimens.selectionIcon))
+                            Spacer(Modifier.width(Dimens.spaceS))
+                            Text(stringResource(R.string.project_new), maxLines = 1)
                         }
                     }
                 }

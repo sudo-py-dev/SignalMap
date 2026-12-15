@@ -103,14 +103,16 @@ internal fun SettingsScreen(
             }
         })
     }) { insets ->
+        val scroll = rememberScrollState()
         Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.TopCenter) {
             Column(
-                Modifier.testTag("settings-content").widthIn(max = Dimens.contentMaxWidth).fillMaxSize().verticalScroll(rememberScrollState()).padding(Dimens.spaceL),
+                Modifier.testTag("settings-content").widthIn(max = Dimens.contentMaxWidth).fillMaxSize()
+                    .topScrollFade { scroll.value }.verticalScroll(scroll).padding(Dimens.spaceL),
                 verticalArrangement = Arrangement.spacedBy(Dimens.spaceL),
             ) {
                 SettingsSection(R.string.appearance) {
                     ThemePicker(theme, onTheme)
-                    GlassPanel(Modifier.fillMaxWidth()) {
+                    SettingsCard {
                         SettingPicker(
                             Icons.Outlined.Language,
                             R.string.app_language,
@@ -118,7 +120,6 @@ internal fun SettingsScreen(
                             LanguageChoice.entries,
                             LanguageChoice::label,
                             onLanguage,
-                            hint = R.string.language_device_hint.takeIf { language == LanguageChoice.SYSTEM },
                         )
                     }
                 }
@@ -133,32 +134,42 @@ internal fun SettingsScreen(
                             onMapLayer,
                         )
                         GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
-                        SettingsLink(Icons.Outlined.Download, R.string.osm_download_area, onClick = onMapPacks)
+                        GlassLinkRow(Icons.Outlined.Download, stringResource(R.string.osm_offline_maps), onClick = onMapPacks)
                     }
                 }
                 SettingsSection(R.string.settings_survey) {
                     SettingsCard {
-                        SettingsToggle(Icons.Outlined.PhoneAndroid, R.string.settings_keep_awake, surveyPreferences.keepScreenOn, R.string.settings_keep_awake_hint) {
+                        GlassToggleRow(
+                            Icons.Outlined.PhoneAndroid,
+                            stringResource(R.string.settings_keep_awake),
+                            surveyPreferences.keepScreenOn,
+                            stringResource(R.string.settings_keep_awake_hint),
+                        ) {
                             onSurveyPreferences(surveyPreferences.copy(keepScreenOn = it))
                         }
                         GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
-                        SettingsLink(Icons.Outlined.LocationOn, R.string.settings_location_permissions, R.string.settings_location_permissions_hint, onOpenLocationPermissions)
+                        GlassLinkRow(
+                            Icons.Outlined.LocationOn,
+                            stringResource(R.string.settings_location_permissions),
+                            stringResource(R.string.settings_location_permissions_hint),
+                            onClick = onOpenLocationPermissions,
+                        )
                     }
                 }
                 SettingsSection(R.string.settings_export_defaults) {
                     SettingsCard {
-                        SettingsToggle(Icons.Outlined.GridOn, R.string.image_grid, surveyPreferences.imageLayers(hasOfflineMap).grid) {
+                        GlassToggleRow(Icons.Outlined.GridOn, stringResource(R.string.image_grid), surveyPreferences.imageLayers(hasOfflineMap).grid) {
                             onSurveyPreferences(surveyPreferences.copy(exportGrid = it))
                         }
                         GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
-                        SettingsToggle(Icons.Outlined.SignalCellularAlt, R.string.image_rssi, surveyPreferences.exportRssi) {
+                        GlassToggleRow(Icons.Outlined.SignalCellularAlt, stringResource(R.string.image_rssi), surveyPreferences.exportRssi) {
                             onSurveyPreferences(surveyPreferences.copy(exportRssi = it))
                         }
                     }
                 }
                 SettingsSection(R.string.settings_about) {
                     SettingsCard {
-                        SettingsRow(Icons.Outlined.Info, R.string.settings_version) {
+                        GlassListRow(Icons.Outlined.Info, stringResource(R.string.settings_version)) {
                             Text(BuildConfig.VERSION_NAME, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -184,63 +195,6 @@ private fun SettingsSection(title: Int, content: @Composable ColumnScope.() -> U
 @Composable
 private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
     GlassPanel(Modifier.fillMaxWidth()) { Column(content = content) }
-}
-
-@Composable
-private fun SettingsRow(
-    icon: ImageVector,
-    title: Int,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    hint: Int? = null,
-    trailing: @Composable () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = Dimens.primaryControl).then(modifier)
-            .padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
-            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (hint != null) Text(stringResource(hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        trailing()
-    }
-}
-
-@Composable
-private fun SettingsLink(icon: ImageVector, title: Int, hint: Int? = null, onClick: () -> Unit) {
-    val view = LocalView.current
-    SettingsRow(
-        icon,
-        title,
-        Modifier.clickable(role = Role.Button) {
-            view.signalHaptic()
-            onClick()
-        },
-        hint = hint,
-    ) {
-        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)
-    }
-}
-
-@Composable
-private fun SettingsToggle(icon: ImageVector, title: Int, checked: Boolean, hint: Int? = null, onChange: (Boolean) -> Unit) {
-    val view = LocalView.current
-    SettingsRow(
-        icon,
-        title,
-        Modifier.toggleable(checked, role = Role.Switch) {
-            view.signalToggle(it)
-            onChange(it)
-        },
-        hint = hint,
-    ) {
-        GlassSwitchMark(checked)
-    }
 }
 
 @Composable
@@ -285,7 +239,7 @@ internal fun ThemePicker(theme: ThemeChoice, onTheme: (ThemeChoice) -> Unit) {
                                     view.signalHaptic()
                                     onTheme(choice)
                                 }
-                            }.padding(horizontal = Dimens.spaceXs, vertical = Dimens.spaceL),
+                            }.padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceL),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
                     ) {
@@ -317,22 +271,20 @@ private fun <T> SettingPicker(
     choices: List<T>,
     label: (T) -> Int,
     onSelect: (T) -> Unit,
-    hint: Int? = null,
 ) {
     val view = LocalView.current
     var open by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth()) {
-        SettingsRow(
+        GlassListRow(
             icon,
-            title,
+            stringResource(title),
             Modifier.clickable(role = Role.Button) {
                 view.signalHaptic()
                 open = true
             },
             subtitle = stringResource(label(selected)),
-            hint = hint,
         ) {
-            Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.size(Dimens.selectionIcon))
+            GlassRowArrow(Icons.Outlined.KeyboardArrowDown)
         }
         GlassMenu(expanded = open, onDismiss = { open = false }) {
             choices.forEach { item ->
