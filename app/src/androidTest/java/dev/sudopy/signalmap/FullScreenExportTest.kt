@@ -46,7 +46,7 @@ class FullScreenExportTest {
         rule.onNodeWithText(context.getString(R.string.image_layers)).assertIsDisplayed().performClick()
         rule.onNodeWithText(context.getString(R.string.medium)).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText(context.getString(R.string.image_grid)).performScrollTo().performClick()
-        rule.onNodeWithText(label).assertIsDisplayed().performClick()
+        rule.onNodeWithText(context.getString(R.string.image_show)).assertIsDisplayed().performClick()
         waitForPreview()
         preview.performTouchInput {
             val spread = Offset(center.x * 0.2f, 0f)

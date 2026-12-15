@@ -26,6 +26,11 @@ private val SNAPSHOT_PADDING_BOTTOM = 55 * SNAPSHOT_SCALE
 
 internal data class SurveyBasemap(val bitmap: Bitmap, val points: Map<Long, PointF>)
 
+/** Rank of named main roads (motorway to tertiary) in names.bin; see map-data/make-labels.py. */
+private const val MAIN_ROAD_RANK = 4
+
+private fun squaredDegrees(dLat: Double, dLon: Double) = dLat * dLat + dLon * dLon
+
 /** North-up export from the active installed area only. Uncovered checks keep the plain plot fallback. */
 internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, layer: MapLayer, rows: List<Check>): SurveyBasemap? {
     val located = rows.mapNotNull { check -> check.fix?.let { check.id to LatLng(it.latitude, it.longitude) } }
@@ -65,10 +70,21 @@ internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, laye
         maxOf(visible.latitudeSouth, bounds.south),
         maxOf(visible.longitudeWest, bounds.west),
     )
-    val anchors = names.asSequence().takeWhile { it.rank <= maxSurveyLabelRank(visible.longitudeEast - visible.longitudeWest) }
-        .filter { it.latitude in covered.latitudeSouth..covered.latitudeNorth && it.longitude in covered.longitudeWest..covered.longitudeEast }
+    val maxRank = maxSurveyLabelRank(visible.longitudeEast - visible.longitudeWest)
+    val inside = names.filter { it.latitude in covered.latitudeSouth..covered.latitudeNorth && it.longitude in covered.longitudeWest..covered.longitudeEast }
+    // Places first so they win any overlap. On wide areas, add the names of the main roads closest to the checks,
+    // a limited number, so the image reads like a road map without filling up with text.
+    val mainRoads = if (maxRank >= MAIN_ROAD_RANK) {
+        emptyList()
+    } else {
+        inside.asSequence().filter { it.rank == MAIN_ROAD_RANK }
+            .sortedBy { road -> located.minOf { (_, p) -> squaredDegrees(road.latitude - p.latitude, road.longitude - p.longitude) } }
+            .distinctBy { it.text }
+            .take(MapLabelStyle.surveyMainRoadLimit)
+            .toList()
+    }
+    val anchors = (inside.filter { it.rank <= maxRank } + mainRoads)
         .map { it to snapshot.pixelForLatLng(LatLng(it.latitude, it.longitude)) }
-        .toList()
     val k = SurveyExport.scale
     val bitmap = withContext(Dispatchers.Default) {
         val image = snapshot.bitmap.copy(Bitmap.Config.ARGB_8888, true)
