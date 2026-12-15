@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -37,6 +38,11 @@ import kotlin.math.cos
 import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
 internal data class ImageLayers(val grid: Boolean = true, val rssi: Boolean = false, val coordinates: Boolean = false, val statuses: Set<Result> = Result.entries.toSet())
+
+/** Exported PNG size in pixels: the 1080x1200 layout drawn at [SurveyExport.scale]. */
+internal const val SURVEY_IMAGE_WIDTH = 2160
+internal const val SURVEY_IMAGE_HEIGHT = 2400
+
 internal data class PlotPoint(val x: Float, val y: Float, val check: Check)
 
 /** Local equirectangular plot of recorded observations; no road data or interpolation. */
@@ -61,95 +67,105 @@ internal fun projectChecks(checks: List<Check>): List<PlotPoint> {
 }
 
 internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: ImageLayers, basemap: SurveyBasemap? = null): Bitmap {
-    val bitmap = Bitmap.createBitmap(1080, 1200, Bitmap.Config.ARGB_8888)
+    val e = SurveyExport
+    val bitmap = Bitmap.createBitmap(SURVEY_IMAGE_WIDTH, SURVEY_IMAGE_HEIGHT, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
+    canvas.scale(e.scale, e.scale)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    canvas.drawColor(Color.WHITE)
+    canvas.drawColor(e.paper.toArgb())
     val rtl = context.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
     fun text(value: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean = false, right: Boolean = rtl) {
         paint.color = color
         paint.textSize = size
         paint.textAlign = if (right) Paint.Align.RIGHT else Paint.Align.LEFT
         paint.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        val available = if (right) x - 32f else 1048f - x
+        val available = if (right) x - e.margin else e.width - e.margin - x
         if (paint.measureText(value) > available) paint.textSize *= available / paint.measureText(value)
         canvas.drawText(value, x, y, paint)
     }
-    val ink = Color.rgb(23, 37, 52)
-    val soft = Color.rgb(65, 82, 104)
-    val start = if (rtl) 1040f else 40f
+    val ink = e.ink.toArgb()
+    val soft = e.soft.toArgb()
+    val start = if (rtl) e.width - e.margin else e.margin
+    val direction = if (rtl) -1f else 1f
     val selected = rows.filter { it.result in layers.statuses }
     val plotted = projectChecks(selected)
-    text(context.getString(R.string.image_title), start, 69f, 46f, ink, true)
-    text(context.getString(R.string.image_counts, plotted.size, selected.count { it.fix == null }), start, 113f, 26f, soft)
-    val north = 1080f - start + if (rtl) 42f else -42f
-    paint.color = Color.rgb(241, 244, 248)
-    canvas.drawCircle(north, 78f, 42f, paint)
-    text("N", north - 8f, 69f, 22f, ink, true, false)
+    text(context.getString(R.string.image_title), start, e.titleBaseline, e.titleSize, ink, true)
+    text(context.getString(R.string.image_counts, plotted.size, selected.count { it.fix == null }), start, e.subtitleBaseline, e.subtitleSize, soft)
+    val north = if (rtl) e.margin + e.compassRadius else e.width - e.margin - e.compassRadius
+    paint.color = e.compassFill.toArgb()
+    canvas.drawCircle(north, e.compassCenterY, e.compassRadius, paint)
+    text("N", north - e.compassLetterShift, e.compassCenterY - e.compassLetterLift, e.compassLetterSize, ink, true, false)
     paint.color = ink
     canvas.drawPath(
         android.graphics.Path().apply {
-            moveTo(north, 75f)
-            lineTo(north + 14f, 105f)
-            lineTo(north, 98f)
-            lineTo(north - 14f, 105f)
+            moveTo(north, e.compassCenterY - e.compassArrowTop)
+            lineTo(north + e.compassArrowHalf, e.compassCenterY + e.compassArrowBottom)
+            lineTo(north, e.compassCenterY + e.compassArrowNotch)
+            lineTo(north - e.compassArrowHalf, e.compassCenterY + e.compassArrowBottom)
             close()
         },
         paint,
     )
-    // Scale the snapshot, projected pins and annotations in one coordinate space.
+    val map = RectF(e.margin, e.mapTop, e.width - e.margin, e.mapTop + (e.width - 2 * e.margin) * e.mapAspect)
     canvas.save()
-    canvas.translate(40f, 143f)
-    canvas.scale(1000f / 940f, 1000f / 940f)
-    canvas.translate(-70f, -195f)
-    paint.color = Color.rgb(242, 246, 249)
-    canvas.drawRoundRect(70f, 195f, 1010f, 990f, 28f, 28f, paint)
-    canvas.clipPath(
-        android.graphics.Path().apply {
-            addRoundRect(70f, 195f, 1010f, 990f, 28f, 28f, android.graphics.Path.Direction.CW)
-        },
-    )
+    canvas.clipPath(android.graphics.Path().apply { addRoundRect(map, e.mapCorner, e.mapCorner, android.graphics.Path.Direction.CW) })
+    paint.color = e.mapFallback.toArgb()
+    canvas.drawRect(map, paint)
     basemap?.let {
-        canvas.drawBitmap(it.bitmap, null, android.graphics.Rect(70, 195, 1010, 990), Paint(Paint.FILTER_BITMAP_FLAG))
+        canvas.drawBitmap(it.bitmap, null, map, Paint(Paint.FILTER_BITMAP_FLAG))
     }
     if (layers.grid) {
-        paint.color = Color.argb(75, 139, 161, 182)
-        paint.strokeWidth = 1.5f
-        for (line in -5..5) {
-            val x = 540f + line * 90f
-            val y = 592.5f + line * 90f
-            canvas.drawLine(x, 195f, x, 990f, paint)
-            canvas.drawLine(70f, y, 1010f, y, paint)
+        paint.color = e.grid.toArgb()
+        paint.strokeWidth = e.gridStroke
+        val step = map.width() / e.gridCells
+        for (line in 1 until e.gridCells) {
+            canvas.drawLine(map.left + line * step, map.top, map.left + line * step, map.bottom, paint)
+        }
+        var y = map.top + step
+        while (y < map.bottom) {
+            canvas.drawLine(map.left, y, map.right, y, paint)
+            y += step
         }
     }
-    fun marker(result: Result, x: Float, y: Float, radius: Float, elevated: Boolean = false) {
-        if (elevated) paint.setShadowLayer(7f, 0f, 3f, Color.argb(85, 15, 32, 52))
-        paint.color = Color.WHITE
-        canvas.drawCircle(x, y, radius + 4f, paint)
+    fun dot(result: Result, x: Float, y: Float, radius: Float, glyph: Boolean, elevated: Boolean = false) {
+        if (elevated) paint.setShadowLayer(e.dotShadowBlur, 0f, e.dotShadowDrop, e.dotShadow.toArgb())
+        paint.color = e.dotRing.toArgb()
+        canvas.drawCircle(x, y, radius + e.dotOutline, paint)
         paint.clearShadowLayer()
         paint.color = result.style.ink.toArgb()
         canvas.drawCircle(x, y, radius, paint)
-        paint.textAlign = Paint.Align.CENTER
-        paint.textSize = radius * 1.35f
-        paint.typeface = Typeface.DEFAULT_BOLD
-        paint.color = Color.WHITE
-        canvas.drawText(result.style.glyph, x, y - (paint.ascent() + paint.descent()) / 2, paint)
+        if (glyph) {
+            paint.textAlign = Paint.Align.CENTER
+            paint.textSize = radius * e.glyphRatio
+            paint.typeface = Typeface.DEFAULT_BOLD
+            paint.color = e.dotRing.toArgb()
+            canvas.drawText(result.style.glyph, x, y - (paint.ascent() + paint.descent()) / 2, paint)
+        }
     }
     fun annotation(value: String, x: Float, y: Float) {
-        paint.textSize = 20f
+        paint.textSize = e.annotationSize
         paint.typeface = Typeface.DEFAULT_BOLD
-        val width = paint.measureText(value) + 22f
-        val left = (if (x > 540f) x - width - 30f else x + 30f).coerceIn(80f, 1000f - width)
-        val center = y.coerceIn(220f, 963f)
-        paint.color = Color.argb(242, 255, 255, 255)
-        canvas.drawRoundRect(left, center - 17f, left + width, center + 17f, 10f, 10f, paint)
-        text(value, left + 11f, center + 7f, 20f, ink, true, false)
+        val width = paint.measureText(value) + 2 * e.annotationPadding
+        val left = (if (x > map.centerX()) x - width - e.annotationGap else x + e.annotationGap)
+            .coerceIn(map.left + e.annotationInset, map.right - e.annotationInset - width)
+        val center = y.coerceIn(map.top + e.annotationInset, map.bottom - e.annotationInset)
+        paint.color = e.annotationFill.toArgb()
+        canvas.drawRoundRect(left, center - e.annotationHeight / 2, left + width, center + e.annotationHeight / 2, e.annotationCorner, e.annotationCorner, paint)
+        text(value, left + e.annotationPadding, center + e.annotationSize * 0.35f, e.annotationSize, ink, true, false)
     }
     plotted.forEach { point ->
         val mapped = basemap?.points?.get(point.check.id)
-        val x = mapped?.x?.plus(70f) ?: (180f + point.x * 720f)
-        val y = mapped?.y?.plus(195f) ?: (270f + point.y * 650f)
-        marker(point.check.result, x, y, 19f, elevated = true)
+        val x = if (basemap != null && mapped != null) {
+            map.left + mapped.x * map.width() / basemap.bitmap.width
+        } else {
+            map.left + map.width() * (e.fallbackX + e.fallbackSpanX * point.x)
+        }
+        val y = if (basemap != null && mapped != null) {
+            map.top + mapped.y * map.height() / basemap.bitmap.height
+        } else {
+            map.top + map.height() * (e.fallbackY + e.fallbackSpanY * point.y)
+        }
+        dot(point.check.result, x, y, e.dotRadius, glyph = false, elevated = true)
         val signal = if (layers.rssi) point.check.signalLabel(context) else null
         signal?.let { annotation(it, x, y) }
         if (layers.coordinates) {
@@ -159,49 +175,54 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
                     x,
                     if (signal == null) {
                         y
-                    } else if (y > 900f) {
-                        y - 40f
+                    } else if (y > map.bottom - e.annotationStack) {
+                        y - e.annotationStack
                     } else {
-                        y + 40f
+                        y + e.annotationStack
                     },
                 )
             }
         }
     }
     canvas.restore()
-    val direction = if (rtl) -1 else 1
     val counts = plotted.groupingBy { it.check.result }.eachCount()
     val numbers = java.text.NumberFormat.getIntegerInstance(context.resources.configuration.locales[0])
     val statuses = Result.entries.filter { it in layers.statuses }
-    statuses.forEachIndexed { index, result ->
-        val width = 1000f / statuses.size
-        val edge = start + direction * index * width
-        if (index > 0) {
-            paint.color = Color.rgb(222, 228, 235)
-            canvas.drawRect(edge - 1f, 1026f, edge + 1f, 1066f, paint)
-        }
-        val count = numbers.format(counts[result] ?: 0)
-        val label = context.getString(result.label)
-        paint.typeface = Typeface.DEFAULT_BOLD
-        paint.textSize = 32f
-        val countWidth = paint.measureText(count)
-        paint.typeface = Typeface.DEFAULT
-        paint.textSize = 28f
-        val labelWidth = paint.measureText(label)
-        val groupWidth = 34f + 15f + labelWidth + 18f + countWidth
-        val x = edge + direction * ((width - groupWidth) / 2 + 17f)
-        marker(result, x, 1046f, 17f)
-        text(label, x + direction * 32f, 1056f, 28f, soft)
-        text(count, x + direction * (50f + labelWidth), 1057f, 32f, ink, true)
+
+    // One compact, centered legend row: dot, label and count per status.
+    class LegendItem(val result: Result, val label: String, val count: String, val labelWidth: Float, val countWidth: Float) {
+        val width get() = 2 * e.legendDot + e.legendGap + labelWidth + e.legendGap + countWidth
     }
-    paint.color = Color.rgb(222, 228, 235)
-    canvas.drawRect(40f, 1100f, 1040f, 1102f, paint)
+    val items = statuses.map { result ->
+        val label = context.getString(result.label)
+        val count = numbers.format(counts[result] ?: 0)
+        paint.typeface = Typeface.DEFAULT
+        paint.textSize = e.legendSize
+        val labelWidth = paint.measureText(label)
+        paint.typeface = Typeface.DEFAULT_BOLD
+        val countWidth = paint.measureText(count)
+        LegendItem(result, label, count, labelWidth, countWidth)
+    }
+    val total = items.sumOf { it.width.toDouble() }.toFloat() + e.legendSpacing * (items.size - 1).coerceAtLeast(0)
+    val legendMax = e.width - 2 * e.margin
+    val shrink = if (total > legendMax) legendMax / total else 1f
+    var cursor = e.width / 2 - direction * total * shrink / 2
+    items.forEach { item ->
+        val w = item.width * shrink
+        val dotX = cursor + direction * e.legendDot * shrink
+        dot(item.result, dotX, e.legendCenterY, e.legendDot * shrink - e.dotOutline, glyph = true)
+        val labelX = cursor + direction * (2 * e.legendDot + e.legendGap) * shrink
+        text(item.label, labelX, e.legendCenterY + e.legendSize * 0.35f, e.legendSize * shrink, soft)
+        val countX = labelX + direction * (item.labelWidth + e.legendGap) * shrink
+        text(item.count, countX, e.legendCenterY + e.legendSize * 0.35f, e.legendSize * shrink, ink, true)
+        cursor += direction * (w + e.legendSpacing * shrink)
+    }
     if (plotted.any { it.check.fix?.pickedOnMap == true }) {
-        text(context.getString(R.string.image_manual_points_note), start, 1142f, 23f, soft)
+        text(context.getString(R.string.image_manual_points_note), start, e.noteBaseline, e.footnoteSize, soft)
     }
     if (basemap != null) {
         // Leave the whole map unobstructed and print the license URL on the export itself.
-        text(OSM_PNG_CREDIT, start, 1176f, 20f, soft)
+        text(OSM_PNG_CREDIT, start, e.creditBaseline, e.footnoteSize, soft)
     }
     return bitmap
 }

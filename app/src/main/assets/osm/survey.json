@@ -23,7 +23,7 @@
       "source-layer": "landuse",
       "paint": {
         "fill-color": "#E3EBE7",
-        "fill-opacity": 0.75
+        "fill-opacity": 0.5
       },
       "minzoom": 7
     },
@@ -49,7 +49,7 @@
       "source": "osm",
       "source-layer": "buildings",
       "paint": {
-        "fill-color": "#E2E7ED",
+        "fill-color": "#E8ECF1",
         "fill-outline-color": "#C7D0DA"
       },
       "minzoom": 14
@@ -60,7 +60,7 @@
       "source": "osm",
       "source-layer": "roads",
       "paint": {
-        "line-color": "#C7D0DA",
+        "line-color": "#A3B1C1",
         "line-width": [
           "interpolate",
           [
@@ -70,13 +70,13 @@
             "zoom"
           ],
           7,
-          1,
+          1.2,
           12,
-          3,
+          3.6,
           16,
-          10,
+          11,
           20,
-          24
+          26
         ]
       },
       "layout": {
@@ -100,15 +100,59 @@
             "zoom"
           ],
           7,
-          0.5,
+          0.7,
           12,
-          1.8,
+          2.4,
           16,
-          7.5,
+          8,
           20,
-          20
+          21
         ]
       },
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      }
+    },
+    {
+      "id": "major-road-casing",
+      "type": "line",
+      "source": "osm",
+      "source-layer": "roads",
+      "paint": {
+        "line-color": "#8496AB",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          6,
+          1.4,
+          12,
+          4,
+          16,
+          11.5,
+          20,
+          26
+        ]
+      },
+      "filter": [
+        "in",
+        [
+          "get",
+          "kind"
+        ],
+        [
+          "literal",
+          [
+            "highway",
+            "major_road"
+          ]
+        ]
+      ],
       "layout": {
         "line-cap": "round",
         "line-join": "round"
@@ -120,7 +164,7 @@
       "source": "osm",
       "source-layer": "roads",
       "paint": {
-        "line-color": "#F8FAFC",
+        "line-color": "#FFFFFF",
         "line-width": [
           "interpolate",
           [
@@ -130,13 +174,13 @@
             "zoom"
           ],
           6,
-          0.6,
+          0.9,
           12,
-          2,
+          2.8,
           16,
-          8,
+          9,
           20,
-          21
+          23
         ]
       },
       "filter": [

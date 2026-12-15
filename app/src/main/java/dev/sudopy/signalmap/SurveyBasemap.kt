@@ -17,6 +17,13 @@ import org.maplibre.android.snapshotter.MapSnapshotter
 import java.io.File
 import kotlin.coroutines.resume
 
+// The snapshot is rendered at twice the layout size so the PNG map stays sharp; coordinates stay in snapshot pixels.
+private val SNAPSHOT_SCALE = SurveyExport.scale.toInt()
+private val SNAPSHOT_WIDTH = 940 * SNAPSHOT_SCALE
+private val SNAPSHOT_HEIGHT = 795 * SNAPSHOT_SCALE
+private val SNAPSHOT_PADDING_SIDE = 40 * SNAPSHOT_SCALE
+private val SNAPSHOT_PADDING_BOTTOM = 55 * SNAPSHOT_SCALE
+
 internal data class SurveyBasemap(val bitmap: Bitmap, val points: Map<Long, PointF>)
 
 /** North-up export from the active installed area only. Uncovered checks keep the plain plot fallback. */
@@ -34,10 +41,10 @@ internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, laye
     val snapshot = withTimeoutOrNull(10_000) {
         suspendCancellableCoroutine<MapSnapshot?> { continuation ->
             MapLibre.getInstance(context.applicationContext)
-            val options = MapSnapshotter.Options(940, 795)
+            val options = MapSnapshotter.Options(SNAPSHOT_WIDTH, SNAPSHOT_HEIGHT)
                 .withStyleBuilder(Style.Builder().fromJson(offlineStyle(context, layer, archive)))
                 .withRegion(box)
-                .withPadding(40, 40, 40, 55)
+                .withPadding(SNAPSHOT_PADDING_SIDE, SNAPSHOT_PADDING_SIDE, SNAPSHOT_PADDING_SIDE, SNAPSHOT_PADDING_BOTTOM)
                 .withLogo(false)
                 .withAttribution(false)
             val snapshotter = MapSnapshotter(context, options)
@@ -62,9 +69,19 @@ internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, laye
         .filter { it.latitude in covered.latitudeSouth..covered.latitudeNorth && it.longitude in covered.longitudeWest..covered.longitudeEast }
         .map { it to snapshot.pixelForLatLng(LatLng(it.latitude, it.longitude)) }
         .toList()
+    val k = SurveyExport.scale
     val bitmap = withContext(Dispatchers.Default) {
         val image = snapshot.bitmap.copy(Bitmap.Config.ARGB_8888, true)
-        Canvas(image).drawSurveyMapNames(anchors, layer, points.values)
+        // Labels are laid out in 1x units and drawn at the snapshot's pixel density.
+        val canvas = Canvas(image)
+        canvas.scale(k, k)
+        canvas.drawSurveyMapNames(
+            anchors.map { (name, pixel) -> name to PointF(pixel.x / k, pixel.y / k) },
+            layer,
+            points.values.map { PointF(it.x / k, it.y / k) },
+            image.width / k,
+            image.height / k,
+        )
         image
     }
     return SurveyBasemap(bitmap, points)
