@@ -2,11 +2,11 @@ package dev.sudopy.signalmap
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PointF
 import android.graphics.RectF
 import android.graphics.Typeface
+import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.maplibre.android.geometry.LatLng
@@ -92,7 +92,7 @@ internal fun Canvas.drawMapNames(
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         strokeJoin = Paint.Join.ROUND
-        strokeWidth = 3f * scale
+        strokeWidth = MapLabelStyle.liveHalo * scale
     }
     for (name in names) {
         if (name.rank > maxRank || seen.size >= 48) break
@@ -104,7 +104,7 @@ internal fun Canvas.drawMapNames(
         val point = project(LatLng(name.latitude, name.longitude))
         val street = name.rank >= 4
         paint.typeface = if (street) Typeface.DEFAULT else Typeface.DEFAULT_BOLD
-        paint.textSize = (if (street) 12f else 15f) * scale
+        paint.textSize = (if (street) MapLabelStyle.liveStreetSize else MapLabelStyle.livePlaceSize) * scale
         val halfWidth = paint.measureText(name.text) / 2 + 6 * scale
         val halfHeight = paint.textSize * 0.85f
         val box = RectF(point.x - halfWidth, point.y - halfHeight, point.x + halfWidth, point.y + halfHeight)
@@ -116,10 +116,10 @@ internal fun Canvas.drawMapNames(
         seen.add(name.text)
         val baseline = point.y - (paint.ascent() + paint.descent()) / 2
         paint.style = Paint.Style.STROKE
-        paint.color = if (dark) Color.rgb(25, 33, 46) else Color.WHITE
+        paint.color = (if (dark) MapLabelStyle.haloDark else MapLabelStyle.haloLight).toArgb()
         drawText(name.text, point.x, baseline, paint)
         paint.style = Paint.Style.FILL
-        paint.color = if (dark) Color.WHITE else Color.rgb(45, 57, 73)
+        paint.color = (if (dark) MapLabelStyle.inkDark else MapLabelStyle.inkLight).toArgb()
         drawText(name.text, point.x, baseline, paint)
     }
 }

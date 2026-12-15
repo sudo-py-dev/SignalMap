@@ -35,8 +35,8 @@ class SurveyPngQaTest {
                 output.outputStream().use { input.copyTo(it) }
             }
             val decoded = requireNotNull(BitmapFactory.decodeFile(output.path))
-            assertEquals(1080, decoded.width)
-            assertEquals(1200, decoded.height)
+            assertEquals(SURVEY_IMAGE_WIDTH, decoded.width)
+            assertEquals(SURVEY_IMAGE_HEIGHT, decoded.height)
             assertTrue(bitmap.sameAs(decoded))
         }
     }

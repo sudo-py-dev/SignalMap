@@ -122,6 +122,9 @@ internal object SignalMapMarker {
     val taillight = Color(0xFFAA263F)
     val picked = Color(0xFF234E91)
     val rim = Color.White
+    val dotRadius = 3f
+    val dotOutline = 1f
+    val pickedRadius = 4f
     val dotRing = 9.5.dp
     val dotCore = 7.dp
     val arrowTip = 17.dp
@@ -151,6 +154,80 @@ internal object SignalMapMarker {
     val headlampRadius = 2.dp
     val taillightY = 13.dp
     val taillightRadius = 1.5.dp
+}
+
+/** Map label type and colors shared by the live map and the exported PNG. */
+internal object MapLabelStyle {
+    val liveStreetSize = 13f
+    val livePlaceSize = 16f
+    val liveHalo = 4f
+    val surveyHalo = 4f
+    val surveyStreetSize = 17f
+    val surveyDistrictSize = 19f
+    val surveyPlaceSize = 23f
+    val haloLight = Color.White
+    val haloDark = Color(0xFF19212E)
+    val inkLight = Color(0xFF1F2A38)
+    val inkDark = Color(0xFFF5F7FB)
+}
+
+/** Layout, color and type tokens for the exported survey PNG, in layout units (1080 x 1200 drawn at [scale]). */
+internal object SurveyExport {
+    val scale = 2f
+    val width = 1080f
+    val height = 1200f
+    val margin = 56f
+    val mapTop = 152f
+    val mapAspect = 795f / 940f
+    val mapCorner = 24f
+    val gridCells = 8
+    val gridStroke = 1f
+    val titleSize = 40f
+    val titleBaseline = 72f
+    val subtitleSize = 24f
+    val subtitleBaseline = 110f
+    val compassRadius = 30f
+    val compassCenterY = 80f
+    val compassLetterSize = 20f
+    val compassLetterShift = 7f
+    val compassLetterLift = 8f
+    val compassArrowTop = -2f
+    val compassArrowHalf = 10f
+    val compassArrowBottom = 20f
+    val compassArrowNotch = 15f
+    val dotRadius = 7f
+    val dotOutline = 2f
+    val dotShadowBlur = 4f
+    val dotShadowDrop = 1.5f
+    val glyphRatio = 1.3f
+    val annotationSize = 18f
+    val annotationHeight = 30f
+    val annotationPadding = 10f
+    val annotationGap = 16f
+    val annotationInset = 12f
+    val annotationCorner = 8f
+    val annotationStack = 34f
+    val fallbackX = 0.117f
+    val fallbackSpanX = 0.766f
+    val fallbackY = 0.094f
+    val fallbackSpanY = 0.818f
+    val legendDot = 11f
+    val legendGap = 10f
+    val legendSpacing = 40f
+    val legendSize = 24f
+    val legendCenterY = 1040f
+    val footnoteSize = 18f
+    val noteBaseline = 1112f
+    val creditBaseline = 1148f
+    val paper = Color.White
+    val ink = Color(0xFF172534)
+    val soft = Color(0xFF415268)
+    val mapFallback = Color(0xFFF2F6F9)
+    val grid = Color(0x4B8BA1B6)
+    val compassFill = Color(0xFFF1F4F8)
+    val dotRing = Color.White
+    val dotShadow = Color(0x550F2034)
+    val annotationFill = Color(0xF2FFFFFF)
 }
 
 /** Glass control surfaces and the success role used by switches. */

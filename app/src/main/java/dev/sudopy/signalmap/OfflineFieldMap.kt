@@ -221,7 +221,7 @@ internal fun OfflineFieldMap(
         val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
         Result.entries.forEach { result ->
             val id = "checks-${result.name.lowercase()}"
-            style.setPointLayer(id, result.style.ink.toArgb(), 7f, pinned.filter { it.result == result }.mapNotNull { it.fix })
+            style.setPointLayer(id, result.style.ink.toArgb(), SignalMapMarker.dotRadius, pinned.filter { it.result == result }.mapNotNull { it.fix })
         }
     }
     var previousTarget by remember(view, following, archive, recenterRequest, drivingView, cameraHint != null) { mutableStateOf<GpsFix?>(null) }
@@ -263,7 +263,7 @@ internal fun OfflineFieldMap(
     val centered = following && previousTarget != null && live != null
     LaunchedEffect(map, styleReady, picked) {
         val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
-        style.setPointLayer("picked-point", SignalMapMarker.picked.toArgb(), 8f, listOfNotNull(picked))
+        style.setPointLayer("picked-point", SignalMapMarker.picked.toArgb(), SignalMapMarker.pickedRadius, listOfNotNull(picked))
     }
     LaunchedEffect(map, northResetRequest, northUp) {
         if (!northUp || northResetRequest == 0) return@LaunchedEffect
@@ -413,5 +413,5 @@ private fun Style.setPointLayer(id: String, color: Int, radius: Float, locations
         return
     }
     addSource(GeoJsonSource(id, data))
-    addLayer(CircleLayer(id, id).withProperties(circleColor(color), circleRadius(radius), circleStrokeColor(SignalMapMarker.rim.toArgb()), circleStrokeWidth(2f)))
+    addLayer(CircleLayer(id, id).withProperties(circleColor(color), circleRadius(radius), circleStrokeColor(SignalMapMarker.rim.toArgb()), circleStrokeWidth(SignalMapMarker.dotOutline)))
 }

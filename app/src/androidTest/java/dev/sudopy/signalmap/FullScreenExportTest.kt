@@ -66,8 +66,8 @@ class FullScreenExportTest {
         rule.runOnIdle {
             val image = requireNotNull(exported)
             assertTrue(image === shared)
-            assertEquals(1080, image.width)
-            assertEquals(1200, image.height)
+            assertEquals(SURVEY_IMAGE_WIDTH, image.width)
+            assertEquals(SURVEY_IMAGE_HEIGHT, image.height)
             assertTrue(image.sameAs(renderSurveyImage(context, rows, ImageLayers(grid = false))))
         }
         rule.onNodeWithContentDescription(context.getString(R.string.back)).performClick()

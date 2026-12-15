@@ -329,12 +329,13 @@ class MapsIntegrationTest {
         requireNotNull(map)
         assertTrue(map.points.size == 3)
         val image = renderSurveyImage(context, checks, ImageLayers(grid = false), map)
-        // The white glyph can cover the center, so sample the colored ring above it.
+        // Map dots carry no glyph, so the center pixel is the status color.
+        val frameWidth = SurveyExport.width - 2 * SurveyExport.margin
         checks.forEach { check ->
             val point = map.points.getValue(check.id)
-            val x = (40f + point.x * 1000f / 940f).toInt()
-            val y = (143f + point.y * 1000f / 940f).toInt()
-            assertEquals(check.result.style.ink.toArgb(), image.getPixel(x, y - 16))
+            val x = ((SurveyExport.margin + point.x * frameWidth / map.bitmap.width) * SurveyExport.scale).toInt()
+            val y = ((SurveyExport.mapTop + point.y * frameWidth * SurveyExport.mapAspect / map.bitmap.height) * SurveyExport.scale).toInt()
+            assertEquals(check.result.style.ink.toArgb(), image.getPixel(x, y))
         }
         context.cacheDir.resolve("qa-survey.png").outputStream().use {
             assertTrue(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
