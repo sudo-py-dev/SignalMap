@@ -37,6 +37,12 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.expressions.Expression.interpolate
+import org.maplibre.android.style.expressions.Expression.linear
+import org.maplibre.android.style.expressions.Expression.literal
+import org.maplibre.android.style.expressions.Expression.stop
+import org.maplibre.android.style.expressions.Expression.zoom
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.PropertyFactory.circleColor
 import org.maplibre.android.style.layers.PropertyFactory.circleRadius
@@ -221,7 +227,7 @@ internal fun OfflineFieldMap(
         val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
         Result.entries.forEach { result ->
             val id = "checks-${result.name.lowercase()}"
-            style.setPointLayer(id, result.style.ink.toArgb(), SignalMapMarker.dotRadius, pinned.filter { it.result == result }.mapNotNull { it.fix })
+            style.setPointLayer(id, result.style.ink.toArgb(), zoomScaled(SignalMapMarker.dotRadius), pinned.filter { it.result == result }.mapNotNull { it.fix })
         }
     }
     var previousTarget by remember(view, following, archive, recenterRequest, drivingView, cameraHint != null) { mutableStateOf<GpsFix?>(null) }
@@ -263,7 +269,7 @@ internal fun OfflineFieldMap(
     val centered = following && previousTarget != null && live != null
     LaunchedEffect(map, styleReady, picked) {
         val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
-        style.setPointLayer("picked-point", SignalMapMarker.picked.toArgb(), SignalMapMarker.pickedRadius, listOfNotNull(picked))
+        style.setPointLayer("picked-point", SignalMapMarker.picked.toArgb(), zoomScaled(SignalMapMarker.pickedRadius), listOfNotNull(picked), zoomScaled(SignalMapMarker.pickedOutline))
     }
     LaunchedEffect(map, northResetRequest, northUp) {
         if (!northUp || northResetRequest == 0) return@LaunchedEffect
@@ -394,18 +400,22 @@ internal fun LiveMapAttribution(modifier: Modifier = Modifier) {
             .clickable(role = Role.Button) { uri.openUri(OSM_COPYRIGHT_URL) },
         contentAlignment = Alignment.CenterStart,
     ) {
-        // A solid neutral surface keeps the credit readable on every map layer.
-        Surface(shape = GlassActionShape, color = colors.surface, contentColor = colors.onSurface) {
+        // The same frosted glass and rim as the other map controls, so the credit reads on every map layer.
+        GlassPanel(shape = GlassActionShape, overContent = true) {
             Text(
                 OSM_LIVE_CREDIT,
                 Modifier.padding(horizontal = Dimens.spaceS, vertical = Dimens.spaceXs),
+                color = colors.onSurface,
                 style = MaterialTheme.typography.labelMedium,
             )
         }
     }
 }
 
-private fun Style.setPointLayer(id: String, color: Int, radius: Float, locations: List<GpsFix>) {
+/** A size that follows the map zoom: fixed before the first stop and after the last, linear between stops. */
+private fun zoomScaled(stops: List<Pair<Float, Float>>): Expression = interpolate(linear(), zoom(), *stops.map { (zoom, size) -> stop(zoom, literal(size)) }.toTypedArray())
+
+private fun Style.setPointLayer(id: String, color: Int, radius: Expression, locations: List<GpsFix>, outline: Expression = zoomScaled(SignalMapMarker.dotOutline)) {
     val data = FeatureCollection.fromFeatures(locations.map { fix -> Feature.fromGeometry(Point.fromLngLat(fix.longitude, fix.latitude)) })
     val existing = getSourceAs<GeoJsonSource>(id)
     if (existing != null) {
@@ -413,5 +423,5 @@ private fun Style.setPointLayer(id: String, color: Int, radius: Float, locations
         return
     }
     addSource(GeoJsonSource(id, data))
-    addLayer(CircleLayer(id, id).withProperties(circleColor(color), circleRadius(radius), circleStrokeColor(SignalMapMarker.rim.toArgb()), circleStrokeWidth(SignalMapMarker.dotOutline)))
+    addLayer(CircleLayer(id, id).withProperties(circleColor(color), circleRadius(radius), circleStrokeColor(SignalMapMarker.rim.toArgb()), circleStrokeWidth(outline)))
 }
