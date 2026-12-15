@@ -122,9 +122,16 @@ internal object SignalMapMarker {
     val taillight = Color(0xFFAA263F)
     val picked = Color(0xFF234E91)
     val rim = Color.White
+
+    // Live-map dots keep the overview size up to [overviewZoom] and grow linearly to the street size from [streetZoom].
+    val overviewZoom = 12f
+    val streetZoom = 17f
     val dotRadius = 3f
     val dotOutline = 1f
+    val dotRadiusStreet = 9f
+    val dotOutlineStreet = 2f
     val pickedRadius = 4f
+    val pickedRadiusStreet = 12f
     val dotRing = 9.5.dp
     val dotCore = 7.dp
     val arrowTip = 17.dp

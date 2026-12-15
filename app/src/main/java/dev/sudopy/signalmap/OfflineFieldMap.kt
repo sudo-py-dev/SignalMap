@@ -37,6 +37,12 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.expressions.Expression.interpolate
+import org.maplibre.android.style.expressions.Expression.linear
+import org.maplibre.android.style.expressions.Expression.literal
+import org.maplibre.android.style.expressions.Expression.stop
+import org.maplibre.android.style.expressions.Expression.zoom
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.PropertyFactory.circleColor
 import org.maplibre.android.style.layers.PropertyFactory.circleRadius
@@ -221,7 +227,7 @@ internal fun OfflineFieldMap(
         val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
         Result.entries.forEach { result ->
             val id = "checks-${result.name.lowercase()}"
-            style.setPointLayer(id, result.style.ink.toArgb(), SignalMapMarker.dotRadius, pinned.filter { it.result == result }.mapNotNull { it.fix })
+            style.setPointLayer(id, result.style.ink.toArgb(), zoomScaledSize(SignalMapMarker.dotRadius, SignalMapMarker.dotRadiusStreet), pinned.filter { it.result == result }.mapNotNull { it.fix })
         }
     }
     var previousTarget by remember(view, following, archive, recenterRequest, drivingView, cameraHint != null) { mutableStateOf<GpsFix?>(null) }
@@ -263,7 +269,7 @@ internal fun OfflineFieldMap(
     val centered = following && previousTarget != null && live != null
     LaunchedEffect(map, styleReady, picked) {
         val style = map?.style?.takeIf { styleReady } ?: return@LaunchedEffect
-        style.setPointLayer("picked-point", SignalMapMarker.picked.toArgb(), SignalMapMarker.pickedRadius, listOfNotNull(picked))
+        style.setPointLayer("picked-point", SignalMapMarker.picked.toArgb(), zoomScaledSize(SignalMapMarker.pickedRadius, SignalMapMarker.pickedRadiusStreet), listOfNotNull(picked))
     }
     LaunchedEffect(map, northResetRequest, northUp) {
         if (!northUp || northResetRequest == 0) return@LaunchedEffect
@@ -405,7 +411,15 @@ internal fun LiveMapAttribution(modifier: Modifier = Modifier) {
     }
 }
 
-private fun Style.setPointLayer(id: String, color: Int, radius: Float, locations: List<GpsFix>) {
+/** Size that stays at [overview] up to the overview zoom and grows linearly to [street] from the street zoom. */
+private fun zoomScaledSize(overview: Float, street: Float): Expression = interpolate(
+    linear(),
+    zoom(),
+    stop(SignalMapMarker.overviewZoom, literal(overview)),
+    stop(SignalMapMarker.streetZoom, literal(street)),
+)
+
+private fun Style.setPointLayer(id: String, color: Int, radius: Expression, locations: List<GpsFix>) {
     val data = FeatureCollection.fromFeatures(locations.map { fix -> Feature.fromGeometry(Point.fromLngLat(fix.longitude, fix.latitude)) })
     val existing = getSourceAs<GeoJsonSource>(id)
     if (existing != null) {
@@ -413,5 +427,5 @@ private fun Style.setPointLayer(id: String, color: Int, radius: Float, locations
         return
     }
     addSource(GeoJsonSource(id, data))
-    addLayer(CircleLayer(id, id).withProperties(circleColor(color), circleRadius(radius), circleStrokeColor(SignalMapMarker.rim.toArgb()), circleStrokeWidth(SignalMapMarker.dotOutline)))
+    addLayer(CircleLayer(id, id).withProperties(circleColor(color), circleRadius(radius), circleStrokeColor(SignalMapMarker.rim.toArgb()), circleStrokeWidth(zoomScaledSize(SignalMapMarker.dotOutline, SignalMapMarker.dotOutlineStreet))))
 }
