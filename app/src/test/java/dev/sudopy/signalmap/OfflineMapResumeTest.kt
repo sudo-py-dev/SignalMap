@@ -15,6 +15,27 @@ class OfflineMapResumeTest {
     private val tag = "\"asset-v1\""
     private val pack = OfflineMapPack("israel-coast", bytes.size.toLong(), MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) })
 
+    @Test fun cleanResponseVerifiesSplitHeaderAndDigestBeforePublishing() {
+        val progress = mutableListOf<Int>()
+        val file = resumeMapPack(temporary.root, pack, progress = { progress += it }) { offset, validator ->
+            assertEquals(0L, offset)
+            assertNull(validator)
+            response(200, bytes, maximumRead = 3)
+        }
+        assertArrayEquals(bytes, file.readBytes())
+        assertEquals(100, progress.last())
+        assertFalse(temporary.root.walk().any { it.extension in setOf("part", "etag") })
+    }
+
+    @Test fun cleanResponseRejectsInvalidHeaderEvenWhenDigestMatches() {
+        val invalid = bytes.copyOf().apply { this[7] = 2 }
+        val wrongVersion = pack.copy(sha256 = MessageDigest.getInstance("SHA-256").digest(invalid).joinToString("") { "%02x".format(it) })
+        val result = runCatching { resumeMapPack(temporary.root, wrongVersion) { _, _ -> response(200, invalid) } }
+        assertTrue(result.isFailure)
+        assertFalse(temporary.root.resolve("israel-coast.pmtiles").exists())
+        assertFalse(temporary.root.walk().any { it.extension in setOf("part", "etag") })
+    }
+
     @Test fun continuesWithOnlyMissingBytesAndReportsResumeProgress() {
         interrupted()
         val progress = mutableListOf<Int>()
@@ -88,12 +109,17 @@ class OfflineMapResumeTest {
         assertFalse(temporary.root.resolve("israel-coast.pmtiles").exists())
     }
 
-    private fun response(code: Int, body: ByteArray, range: String? = null, etag: String = tag, declared: Long = body.size.toLong()) = object : HttpURLConnection(URI.create("https://example.invalid/").toURL()) {
+    private fun response(code: Int, body: ByteArray, range: String? = null, etag: String = tag, declared: Long = body.size.toLong(), maximumRead: Int = Int.MAX_VALUE) = object : HttpURLConnection(URI.create("https://example.invalid/").toURL()) {
         override fun connect() = Unit
         override fun disconnect() = Unit
         override fun usingProxy() = false
         override fun getResponseCode() = code
-        override fun getInputStream() = if (code == 416) throw IOException("Range invalid") else body.inputStream()
+        override fun getInputStream(): java.io.InputStream {
+            if (code == 416) throw IOException("Range invalid")
+            return object : java.io.ByteArrayInputStream(body) {
+                override fun read(buffer: ByteArray, offset: Int, length: Int): Int = super.read(buffer, offset, minOf(length, maximumRead))
+            }
+        }
         override fun getContentLengthLong() = declared
         override fun getHeaderField(name: String?) = when (name) {
             "ETag" -> etag

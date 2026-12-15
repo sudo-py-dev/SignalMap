@@ -3,6 +3,7 @@ package dev.sudopy.signalmap
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
+import java.security.MessageDigest
 
 /** Only catalog entries with a pinned release URL and digest can reach the network. */
 internal data class MapPackDownload(val pack: OfflineMapPack, val publicUrl: URI) {
@@ -44,8 +45,8 @@ internal fun resumeMapPack(
         check(!pending.exists() || pending.delete()) { "Cannot replace map download checkpoint" }
         validator.delete()
     }
-    fun installOrReset(): File? {
-        if (!hasValidOfflineMapBytes(pending, pack, checkActive)) {
+    fun installOrReset(valid: Boolean = hasValidOfflineMapBytes(pending, pack, checkActive)): File? {
+        if (!valid) {
             reset()
             return null
         }
@@ -79,6 +80,9 @@ internal fun resumeMapPack(
                 reset()
                 if (receivedTag != null) validator.writeText(receivedTag)
             }
+            // A full response can be verified while writing it. Resumes must verify the saved prefix too.
+            val digest = if (append) null else MessageDigest.getInstance("SHA-256")
+            val header = if (append) null else ByteArray(8)
             var bytes = if (append) offset else 0L
             var reported = minOf(99, (bytes * 100 / pack.sizeBytes).toInt())
             progress(reported)
@@ -94,6 +98,11 @@ internal fun resumeMapPack(
                             throw OversizeMapResponse()
                         }
                         output.write(buffer, 0, count)
+                        digest?.update(buffer, 0, count)
+                        if (header != null && bytes < header.size) {
+                            val start = bytes.toInt()
+                            buffer.copyInto(header, start, 0, minOf(count, header.size - start))
+                        }
                         bytes += count
                         val percent = minOf(99, (bytes * 100 / pack.sizeBytes).toInt())
                         if (percent > reported) {
@@ -104,7 +113,12 @@ internal fun resumeMapPack(
                 }
             }
             check(bytes == pack.sizeBytes) { "Incomplete map pack" }
-            installOrReset()?.let { return it }
+            val installed = if (digest != null && header != null) {
+                installOrReset(isPmTilesV3(header) && pack.sha256 == digest.digest().joinToString("") { "%02x".format(it) })
+            } else {
+                installOrReset()
+            }
+            installed?.let { return it }
             check(append && attempt == 0) { "Map pack checksum does not match" }
         } catch (error: OversizeMapResponse) {
             reset()
