@@ -132,12 +132,12 @@ table.sheet{width:100%;border-collapse:collapse;direction:ltr;font-size:11.5px;f
 <div id="intro">
   <svg class="appicon" id="i-icon" viewBox="0 0 108 108"><defs><linearGradient id="bg" x2="100%" y2="100%"><stop stop-color="#2978D9"/><stop offset="1" stop-color="#12458E"/></linearGradient></defs><rect x="4" y="4" width="100" height="100" rx="25" fill="url(#bg)"/><path fill="#fff" fill-rule="evenodd" d="M54 29C40 29 33 38 33 50C33 64 54 79 54 79C54 79 75 64 75 50C75 38 68 29 54 29ZM54 41A9 9 0 1 0 54 59A9 9 0 1 0 54 41Z"/></svg>
   <div class="bigtitle" id="i-title">מפת קליטה</div>
-  <div class="tagline" id="i-tag" dir="rtl">מתעדים איך עברה בדיקת הקשר — ורואים איפה זה קרה.</div>
+  <div class="tagline" id="i-tag" dir="rtl">מתעדים איך עברה בדיקת הקשר, ורואים איפה זה קרה.</div>
 </div>
 
 <div class="cap" id="capA"><div class="kicker">רישום בדיקה</div><div class="head">לחיצה אחת<br>אחרי כל בדיקת קשר.</div><div class="sub">בוחרים טוב, בינוני, חלש או אין קשר. כשיש מיקום GPS מדויק, נוספת סיכה בדיוק במקום שבו עומדים.</div></div>
 <div class="cap" id="capB"><div class="kicker">הוספת פרטים</div><div class="head">מתעדים את מה<br>שהמכשיר מראה.</div><div class="sub">שם תחנה, RSSI גולמי, SNR ותדר. כל השדות רשות, והם נשמרים בדיוק כפי שהוזנו.</div></div>
-<div class="cap" id="capC"><div class="kicker">סבב בשטח</div><div class="head">מפת הכיסוי<br>נבנית מול העיניים.</div><div class="sub">רק מיקום מדויק מקבל סיכה — שום מיקום לא מנוחש. עובד על מפות OpenStreetMap לא מקוונות: רחובות, רחובות כהים או סקר.</div></div>
+<div class="cap" id="capC"><div class="kicker">סבב בשטח</div><div class="head">מפת הכיסוי<br>נבנית מול העיניים.</div><div class="sub">רק מיקום מדויק מקבל סיכה, ושום מיקום לא מנוחש. עובד על מפות OpenStreetMap לא מקוונות: רחובות, רחובות כהים או סקר.</div></div>
 <div class="cap" id="capD"><div class="kicker">תמונת מפה</div><div class="head">בוחרים בדיוק<br>מה להציג.</div><div class="sub">אזורי כיסוי, קו מסלול ואזורים חלשים. אילו בדיקות להציג, מפת רחובות, רשת, קריאות אות וקואורדינטות. ואז שומרים או משתפים.</div></div>
 <div class="cap" id="capE"><div class="kicker">גיליון</div><div class="head">כל הנתונים,<br>בגיליון אחד.</div><div class="sub">שמירה או שיתוף כ־CSV עם הזמן, התוצאה, מיקום ה־GPS וקריאות האות. ואפשר להוסיף בדיקות מקובץ של סבב אחר.</div></div>
 
@@ -221,7 +221,7 @@ table.sheet{width:100%;border-collapse:collapse;direction:ltr;font-size:11.5px;f
 <div id="outro">
   <svg class="appicon" viewBox="0 0 108 108"><rect x="4" y="4" width="100" height="100" rx="25" fill="url(#bg)"/><path fill="#fff" fill-rule="evenodd" d="M54 29C40 29 33 38 33 50C33 64 54 79 54 79C54 79 75 64 75 50C75 38 68 29 54 29ZM54 41A9 9 0 1 0 54 59A9 9 0 1 0 54 41Z"/></svg>
   <div class="bigtitle">מפת קליטה</div>
-  <div class="tagline" dir="rtl">חינם · בלי פרסומות · בלי חשבון</div>
+  <div class="tagline" dir="rtl">כל בדיקת קשר, במקום הנכון על המפה.</div>
   <div class="pills" dir="rtl"><div class="pill">Android 8.0 ומעלה</div><div class="pill">להורדה ב־GitHub Releases</div></div>
 </div>
 </div>
@@ -324,7 +324,7 @@ const FEAT=[["map","#E5EFFB","#245990","מפות לא מקוונות","מתקי�
  ["table_chart","#FFF0D6","#945700","גיליונות","שמירה או שיתוף כ־CSV, והוספת בדיקות מקובץ ייצוא אחר."],
  ["language","#EEE7FB","#6B4FC8","שלוש שפות",`עברית · <bdi style="font-family:NAr">العربية</bdi> · <bdi dir="ltr" style="font-family:Inter">English</bdi>, עם תצוגה מלאה מימין לשמאל.`],
  ["dark_mode","#E8E9ED","#242528","בהיר וכהה","לפי הגדרות הטלפון או לבחירתכם. כולל מפת רחובות כהה."],
- ["lock","#FFE8EA","#B52F38","פרטיות מובנית","הבדיקות נשמרות במכשיר. בלי חשבון, בלי פרסומות, בלי העלאות."]];
+ ["lock","#FFE8EA","#B52F38","פרטיות מובנית","הבדיקות נשמרות במכשיר שלכם, ולא עולות לשום שרת."]];
 $("#fgrid").innerHTML=FEAT.map((f,i)=>`<div class="card" id="fc${i}"><div class="ci" style="background:${f[1]};color:${f[2]}">${icon(f[0])}</div><h3>${f[3]}</h3><p>${f[4]}</p></div>`).join("");
 
 // ---------- Timeline ----------
