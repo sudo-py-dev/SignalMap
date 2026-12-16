@@ -189,6 +189,8 @@
     <string name="settings_map">الخريطة</string>
 
     <string name="search_map">البحث في الخريطة</string>
+    <string name="close_search">إغلاق البحث</string>
+    <string name="map_home_hint">المس الخريطة لاختيار نقطة</string>
     <string name="no_matching_places">لا توجد أماكن مطابقة.</string>
 
     <string name="radio_details">إضافة تفاصيل</string>

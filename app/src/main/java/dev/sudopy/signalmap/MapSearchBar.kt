@@ -5,6 +5,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.PinDrop
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenuItem
@@ -34,6 +35,7 @@ import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 @Composable
 internal fun MapSearchBar(
     installed: List<MapRegion>,
+    onClose: () -> Unit,
     onSelect: (MapSearchResult) -> Unit,
 ) {
     val context = LocalContext.current
@@ -86,12 +88,16 @@ internal fun MapSearchBar(
             value = query,
             onValueChange = { query = it.take(120).replace('\n', ' ').replace('\r', ' ') },
             modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("map-search-input"),
+            onClose = {
+                keyboard?.hide()
+                onClose()
+            },
         )
     }
 }
 
 @Composable
-private fun GlassMapSearchInput(value: String, onValueChange: (String) -> Unit, modifier: Modifier) {
+private fun GlassMapSearchInput(value: String, onValueChange: (String) -> Unit, modifier: Modifier, onClose: () -> Unit) {
     val label = stringResource(R.string.search_map)
     val colors = MaterialTheme.colorScheme
     val textStyle = MaterialTheme.typography.bodyLarge
@@ -128,6 +134,10 @@ private fun GlassMapSearchInput(value: String, onValueChange: (String) -> Unit, 
                             )
                         }
                         input()
+                    }
+                    // A visible close, since Back was the only way out of search.
+                    GlassIconButton(onClick = onClose, framed = false) {
+                        Icon(Icons.Outlined.Close, stringResource(R.string.close_search))
                     }
                 }
             }

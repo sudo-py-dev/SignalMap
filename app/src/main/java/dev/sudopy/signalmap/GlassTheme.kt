@@ -406,6 +406,7 @@ internal fun GlassIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     overContent: Boolean = false,
+    framed: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val finish = LocalGlassFinish.current
@@ -419,11 +420,19 @@ internal fun GlassIconButton(
         },
         modifier = modifier.size(SignalMapDimensions.touchTarget)
             .glassPress(source)
-            .shadow(if (overContent) 5.dp else 0.dp, CircleShape)
             .clip(CircleShape)
-            .mapFrost(overContent, finish.overlay)
-            .background(Brush.linearGradient(listOf(finish.highlight, finish.tint)), CircleShape)
-            .border(glassRim(), CircleShape),
+            // Inside a glass capsule (a rail, the top bar, a search field) the capsule is the frame.
+            .then(
+                if (framed) {
+                    Modifier
+                        .shadow(if (overContent) 5.dp else 0.dp, CircleShape)
+                        .mapFrost(overContent, finish.overlay)
+                        .background(Brush.linearGradient(listOf(finish.highlight, finish.tint)), CircleShape)
+                        .border(glassRim(), CircleShape)
+                } else {
+                    Modifier
+                },
+            ),
         enabled = enabled,
         content = content,
     )
