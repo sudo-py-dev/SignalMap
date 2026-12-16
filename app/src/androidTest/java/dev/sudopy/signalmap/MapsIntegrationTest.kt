@@ -62,7 +62,8 @@ class MapsIntegrationTest {
             captureSearchScreen("home")
             rule.onNodeWithContentDescription(search).performClick()
             val input = rule.onNodeWithTag("map-search-input").assertIsFocused()
-            rule.onNodeWithTag("log-check").assertIsDisplayed().assertContentDescriptionEquals(context.getString(R.string.log_check))
+            // Search-only bottom while searching: the Log check pill is hidden until search closes.
+            rule.onNodeWithTag("log-check").assertDoesNotExist()
             val fieldHeight = input.fetchSemanticsNode().boundsInRoot.height
             input.performTextReplacement("A long place name ".repeat(5))
             assertEquals(fieldHeight, input.fetchSemanticsNode().boundsInRoot.height, 0.5f)
