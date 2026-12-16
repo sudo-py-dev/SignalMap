@@ -1,6 +1,8 @@
 package dev.sudopy.signalmap
 
+import android.app.LocaleManager
 import android.graphics.Bitmap
+import android.os.LocaleList
 import android.os.SystemClock
 import android.view.ViewGroup
 import androidx.compose.ui.geometry.Offset
@@ -42,6 +44,7 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import java.io.File
 import java.security.MessageDigest
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
 
 class MapsIntegrationTest {
@@ -113,6 +116,55 @@ class MapsIntegrationTest {
             val csv = StringBuilder().also { store.writeCsv(it) }
             val imported = readCheckCsv(csv.toString().reader())
             assertTrue(imported.any { it.copy(id = saved.id) == saved })
+        }
+    }
+
+    @androidx.test.filters.SdkSuppress(minSdkVersion = 33)
+    @Test
+    fun homeDockStaysPutAcrossSearchAndPickedSpot() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val locales = context.getSystemService(LocaleManager::class.java)
+        val prior = locales.applicationLocales
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                rule.waitUntil(15_000) {
+                    rule.onAllNodes(hasTestTag("log-check"), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+                }
+                val later = context.getString(R.string.location_later)
+                if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) {
+                    rule.onNodeWithText(later).performClick()
+                }
+                // Search opens with a visible close; closing it leaves every other control in place.
+                rule.onNodeWithContentDescription(context.getString(R.string.search_map)).performClick()
+                rule.onNodeWithTag("map-search-input").assertIsDisplayed()
+                captureSearchScreen("open")
+                rule.onNodeWithContentDescription(context.getString(R.string.close_search)).performClick()
+                rule.onNodeWithTag("map-search-input").assertDoesNotExist()
+                captureSearchScreen("closed")
+                rule.waitUntil(20_000) {
+                    rule.onAllNodes(hasTestTag("map-tiles-ready")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+                }
+                // Picking a spot swaps only the dock's state line; the action below it stays put.
+                rule.onNodeWithTag("map-tiles-ready").performTouchInput { click(center) }
+                rule.waitUntil(10_000) {
+                    rule.onAllNodes(hasTestTag("picked-point")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+                }
+                rule.onNodeWithTag("log-check").assertIsDisplayed()
+                captureSearchScreen("picked")
+                rule.onNodeWithText(context.getString(R.string.map_use_my_location)).performClick()
+                rule.waitUntil(10_000) {
+                    rule.onAllNodes(hasTestTag("picked-point")).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty()
+                }
+                captureSearchScreen("cleared")
+                locales.applicationLocales = LocaleList(Locale.forLanguageTag("iw"))
+                rule.waitUntil(15_000) {
+                    rule.onAllNodes(hasText("רישום בדיקה")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+                }
+                captureSearchScreen("home-he")
+            }
+        } finally {
+            locales.applicationLocales = prior
         }
     }
 
