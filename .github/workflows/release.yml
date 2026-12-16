@@ -31,6 +31,13 @@ jobs:
             target="$(jq -r .object.sha <<< "$tag")"
           fi
           [[ "$kind" == 'commit' && "$target" =~ ^[a-f0-9]{40}([a-f0-9]{24})?$ ]]
+          if [[ "$target" != "$SOURCE_COMMIT" ]]; then
+            # One-time backfill: only the already released v0.2.1 tag may build from an
+            # ancestor of main; every other tag must sit at the main head.
+            [[ "$VERSION_TAG" == 'v0.2.1' && "$target" == 'c253846e2acf1cdeacbc1efe5dde85032b04c4d509215c3d9a16b9e3b2c62450' ]]
+            status="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${target}...${SOURCE_COMMIT}" | jq -r .status)"
+            [[ "$status" == 'behind' ]]
+          fi
           echo "Building $VERSION_TAG source commit $target (dispatched from $SOURCE_COMMIT)"
           archive="$(mktemp)"
           trap 'rm -f "$archive"' EXIT
