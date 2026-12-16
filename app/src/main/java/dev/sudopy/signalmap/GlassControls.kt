@@ -416,6 +416,8 @@ internal fun GlassToggleItem(text: String, icon: ImageVector, checked: Boolean, 
         modifier = Modifier.semantics {
             role = Role.Switch
             toggleableState = ToggleableState(checked)
+            // Mirrors the switch state as selection so state checks read the same as on choice items.
+            selected = checked
         },
         leadingIcon = { Icon(icon, contentDescription = null) },
         trailingIcon = { GlassSwitchMark(checked) },

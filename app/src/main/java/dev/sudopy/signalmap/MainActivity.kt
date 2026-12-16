@@ -655,13 +655,16 @@ class MainActivity : AppCompatActivity() {
                 val checkDock: @Composable () -> Unit = {
                     // One dock capsule: the state line above, the labeled Log check action below. Neither row
                     // moves between the idle, picked-spot and search states.
+                    // Same edge margin, pill shape and inner padding as the top bar capsule.
                     GlassPanel(
-                        Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS),
+                        Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS)
+                            .testTag("home-dock"),
+                        shape = GlassActionShape,
                         overContent = mapVisible,
                     ) {
                         Column(
-                            Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS),
-                            verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
+                            Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceS, vertical = Dimens.spaceS),
+                            verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
                         ) {
                             val picked = pickedPoint
                             val showPicked = mapVisible && picked != null && !busy && !stopped
@@ -718,7 +721,11 @@ class MainActivity : AppCompatActivity() {
                                         liveRows != null -> pluralStringResource(R.plurals.survey_checks, liveRows, liveRows)
                                         else -> stringResource(R.string.map_home_hint)
                                     }
-                                    Box(Modifier.fillMaxWidth().heightIn(min = Dimens.touchTarget), contentAlignment = Alignment.Center) {
+                                    // A status line, not a control, so it only needs room for the text.
+                                    Box(
+                                        Modifier.fillMaxWidth().padding(vertical = Dimens.spaceXs),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
                                         Text(
                                             line,
                                             Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -730,7 +737,6 @@ class MainActivity : AppCompatActivity() {
                                 }
                             }
                             if (mapVisible) {
-                                GlassDivider()
                                 val actionLabel = stringResource(
                                     when {
                                         survey.deleting -> R.string.removing_check
@@ -753,6 +759,7 @@ class MainActivity : AppCompatActivity() {
                                     onClick = onCheckAction,
                                     enabled = checkEnabled,
                                     overContent = true,
+                                    height = Dimens.touchTarget,
                                     modifier = Modifier.fillMaxWidth().testTag("log-check").semantics { contentDescription = actionLabel },
                                 ) {
                                     if (busy) {
@@ -1085,8 +1092,8 @@ class MainActivity : AppCompatActivity() {
                     Text(stringResource(locationNotice), Modifier.padding(Dimens.spaceM).semantics { liveRegion = LiveRegionMode.Polite })
                 }
             }
-            // The map tools form one rail capsule, centered in the free map area so it stays put
-            // whatever the dock shows.
+            // The map tools form one slim rail capsule on the end edge, centered in the free map area
+            // so it stays put whatever the dock shows.
             val searchButton: @Composable () -> Unit = {
                 GlassIconButton(onClick = onSearch, enabled = !survey.busy && !survey.changingProject, framed = false) {
                     Icon(Icons.Outlined.Search, stringResource(R.string.search_map))
@@ -1131,7 +1138,8 @@ class MainActivity : AppCompatActivity() {
             if (!searching) {
                 if (compactMap) {
                     GlassPanel(
-                        Modifier.align(Alignment.TopEnd).padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXs),
+                        Modifier.align(Alignment.TopEnd).padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXs)
+                            .testTag("map-tools-rail"),
                         shape = GlassActionShape,
                         overContent = true,
                     ) {
@@ -1144,12 +1152,15 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 } else {
+                    // One 48dp-wide button column: the dividers fill this width instead of the whole map.
                     GlassPanel(
-                        Modifier.align(Alignment.CenterEnd).padding(end = Dimens.spaceL),
+                        Modifier.align(Alignment.CenterEnd).padding(end = Dimens.spaceL)
+                            .width(Dimens.touchTarget)
+                            .testTag("map-tools-rail"),
                         shape = GlassActionShape,
                         overContent = true,
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                             searchButton()
                             GlassDivider(Modifier.padding(horizontal = Dimens.spaceS))
                             layersButton()
