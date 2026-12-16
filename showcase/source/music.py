@@ -1,5 +1,5 @@
 import numpy as np, soundfile as sf
-SR=48000; DUR=63.28; BPM=96; beat=60/BPM; bar=4*beat
+SR=48000; DUR=74.28; BPM=96; beat=60/BPM; bar=4*beat
 N=int(SR*DUR); t=np.arange(N)/SR
 L=np.zeros(N); Rr=np.zeros(N)
 mid=lambda m:440*2**((m-69)/12)

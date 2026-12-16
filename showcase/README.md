@@ -1,6 +1,6 @@
 # SignalMap showcase video
 
-`SignalMap-showcase-he.mp4`: a 63-second, 1080p Hebrew showcase with a male Hebrew voiceover (BlueTTS voice "david").
+`SignalMap-showcase-he.mp4`: a 74-second, 1080p Hebrew showcase with a male Hebrew voiceover (BlueTTS voice "david").
 
 The video is an animated recreation of the app's UI, built in HTML and recorded frame by frame. It is not a screen recording. It uses the app's real Hebrew strings, colors and icons.
 

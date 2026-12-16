@@ -51,6 +51,7 @@ body{font-family:Inter,Heebo,sans-serif;color:#151A22;-webkit-font-smoothing:ant
 .hdiv{height:1px;width:26px;background:var(--div)}
 #dock{position:absolute;left:14px;right:14px;bottom:28px;z-index:10}
 #chip{position:absolute;right:0;bottom:70px;border-radius:18px;padding:8px 16px;font-size:15px;white-space:nowrap}
+#chip.wrap{white-space:normal;max-width:362px;line-height:1.35}
 #logbtn{height:58px;border-radius:29px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:18px;font-weight:500}
 #attrib{position:absolute;left:16px;direction:ltr;bottom:96px;font-size:10.5px;color:#556;background:rgba(255,255,255,.7);padding:2px 7px;border-radius:8px;z-index:9}
 /* Dialog */
@@ -100,6 +101,21 @@ body{font-family:Inter,Heebo,sans-serif;color:#151A22;-webkit-font-smoothing:ant
 .swt{width:50px;height:30px;border-radius:15px;position:relative;flex:none;border:2px solid #74777D;background:#E4E5E8}
 .swt i{position:absolute;top:50%;border-radius:50%}
 #showbar{position:absolute;left:0;right:0;bottom:0;padding:14px 16px 26px;background:linear-gradient(rgba(248,248,249,0),#F8F8F9 30%)}
+#pscrim{position:absolute;inset:0;background:rgba(10,14,20,.38);z-index:55}
+#psheet{position:absolute;left:0;right:0;bottom:0;height:470px;background:#F4F4F6;border-radius:30px 30px 0 0;z-index:56;overflow:hidden;box-shadow:0 -12px 40px rgba(0,0,0,.25)}
+.ps{position:absolute;inset:0;padding:14px 18px 0}
+.phead{display:flex;align-items:flex-start;gap:12px;margin-top:6px}
+.phead .tt{font-size:22px;color:#17181B}.phead .hh{font-size:13.5px;color:#46484F;margin-top:4px;line-height:1.4}
+.pnew{display:flex;align-items:center;gap:6px;height:44px;padding:0 16px;border-radius:22px;border:1.5px solid #9A9CA1;font-size:15px;font-weight:500;color:#17181B;white-space:nowrap;flex:none}
+.pnew .ico{width:20px;height:20px}
+.prow{display:flex;align-items:center;gap:14px;margin-top:12px;padding:14px 16px;border-radius:22px;background:#fff;border:1.5px solid #fff;box-shadow:0 2px 8px rgba(16,32,58,.06)}
+.prow.sel{background:#E9EAED;border-color:#C9CBD0}
+.prow .nm{flex:1;font-size:17px;color:#17181B}.prow .cur{font-size:12.5px;color:#46484F;margin-top:3px}
+.mark{width:24px;height:24px;border-radius:50%;border:2px solid #74777D;display:flex;align-items:center;justify-content:center;flex:none}
+.prow.sel .mark{background:#242528;border-color:#242528;color:#fff}.mark .ico{width:16px;height:16px;opacity:0}.prow.sel .mark .ico{opacity:1}
+.pfield{position:relative;border:2px solid #1261BE;border-radius:14px;height:58px;margin-top:22px;padding:0 16px;display:flex;align-items:center;font-size:17px;color:#17181B}
+.pfield .lab{position:absolute;right:12px;top:-10px;background:#F4F4F6;padding:0 5px;font-size:12.5px;color:#1261BE}
+.pcreate{margin-top:18px;height:54px;border-radius:27px;background:#fff;box-shadow:0 6px 18px rgba(15,30,52,.14);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:500;color:#17181B}
 #more{position:absolute;left:14px;top:104px;width:240px;border-radius:22px;padding:8px 0;z-index:20;transform-origin:0 0}
 .mgrp{border-radius:16px;margin:0 6px}
 .mgrp .mi{padding:11px 12px}
@@ -139,6 +155,7 @@ table.sheet{width:100%;border-collapse:collapse;direction:ltr;font-size:11.5px;f
 <div class="cap" id="capB"><div class="kicker">הוספת פרטים</div><div class="head">מתעדים את מה<br>שהמכשיר מראה.</div><div class="sub">שם תחנה, RSSI גולמי, SNR ותדר. כל השדות רשות, והם נשמרים בדיוק כפי שהוזנו.</div></div>
 <div class="cap" id="capC"><div class="kicker">סבב בשטח</div><div class="head">מפת הכיסוי<br>נבנית מול העיניים.</div><div class="sub">רק מיקום מדויק מקבל סיכה, ושום מיקום לא מנוחש. עובד על מפות OpenStreetMap לא מקוונות: רחובות, רחובות כהים או סקר.</div></div>
 <div class="cap" id="capD"><div class="kicker">תמונת מפה</div><div class="head">בוחרים בדיוק<br>מה להציג.</div><div class="sub">אזורי כיסוי, קו מסלול ואזורים חלשים. אילו בדיקות להציג, מפת רחובות, רשת, קריאות אות וקואורדינטות. ואז שומרים או משתפים.</div></div>
+<div class="cap" id="capP"><div class="kicker">פרויקטים</div><div class="head">כל מקום,<br>בפרויקט משלו.</div><div class="sub">לכל אתר או מסלול יש סיכות, בדיקות וייצוא משלו. יוצרים פרויקט חדש בשנייה, ועוברים ביניהם מהסרגל העליון. הבדיקות תמיד נשארות שמורות.</div></div>
 <div class="cap" id="capE"><div class="kicker">גיליון</div><div class="head">כל הנתונים,<br>בגיליון אחד.</div><div class="sub">שמירה או שיתוף כ־CSV עם הזמן, התוצאה, מיקום ה־GPS וקריאות האות. ואפשר להוסיף בדיקות מקובץ של סבב אחר.</div></div>
 
 <div id="phone"><div id="screen">
@@ -147,7 +164,7 @@ table.sheet{width:100%;border-collapse:collapse;direction:ltr;font-size:11.5px;f
   <div class="statusbar"><span>9:41</span><span style="display:flex;gap:6px;align-items:center">
     <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
     <svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor" opacity=".5"/><rect x="2.5" y="2.5" width="15" height="7" rx="1.5" fill="currentColor"/><rect x="23.5" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".5"/></svg></span></div>
-  <div id="toolbar" class="glass"><div class="proj"><span id="projname">כללי</span><i data-i="keyboard_arrow_down"></i></div>
+  <div id="toolbar" class="glass"><div class="proj" id="projbtn"><span id="projname">כללי</span><i data-i="keyboard_arrow_down"></i></div>
     <div class="ib"><i data-i="list"></i></div><div class="vdiv"></div><div class="ib" id="morebtn"><i data-i="more_vert"></i></div></div>
   <div id="rail" class="glass"><div class="ib"><i data-i="search"></i></div><div class="hdiv"></div><div class="ib" id="layersbtn"><i data-i="layers"></i></div><div class="hdiv"></div><div class="ib" style="color:#1261BE" id="recenter"><i data-i="my_location"></i></div></div>
   <div id="menu" class="glass">
@@ -157,6 +174,15 @@ table.sheet{width:100%;border-collapse:collapse;direction:ltr;font-size:11.5px;f
     <div class="mi" id="mi-street"><i data-i="light_mode"></i><span class="grow">רחובות</span><span id="ck-street"><i data-i="check"></i></span></div>
     <div class="mi" id="mi-dark"><i data-i="dark_mode"></i><span class="grow">רחובות כהים</span><span id="ck-dark" style="opacity:0"><i data-i="check"></i></span></div>
     <div class="mi"><i data-i="radar"></i><span class="grow">סקר</span></div>
+  </div>
+  <div id="pscrim"></div>
+  <div id="psheet"><div class="grab"></div>
+   <div class="ps" id="ps1" style="top:22px"><div class="phead"><div style="flex:1"><div class="tt">פרויקטים</div><div class="hh">מעבר למקום אחר מסיים את הסבב הנוכחי. הבדיקות שלו נשארות שמורות.</div></div>
+     <div class="pnew" id="pnewbtn"><i data-i="add"></i>פרויקט חדש</div></div>
+     <div class="prow" id="prow-general"><i data-i="place"></i><div class="nm">כללי<div class="cur" id="cur-general">הפרויקט הנוכחי</div></div><div class="mark"><i data-i="check"></i></div></div><div class="prow" id="prow-coast"><i data-i="place"></i><div class="nm">מסלול החוף<div class="cur" id="cur-coast">הפרויקט הנוכחי</div></div><div class="mark"><i data-i="check"></i></div></div><div class="prow" id="prow-hill"><i data-i="place"></i><div class="nm">גבעה צפונית<div class="cur" id="cur-hill">הפרויקט הנוכחי</div></div><div class="mark"><i data-i="check"></i></div></div><div class="prow" id="prow-valley"><i data-i="place"></i><div class="nm">סיור עמק<div class="cur" id="cur-valley">הפרויקט הנוכחי</div></div><div class="mark"><i data-i="check"></i></div></div></div>
+   <div class="ps" id="ps2" style="top:22px"><div class="phead"><span class="flip" style="margin-top:4px"><i data-i="arrow_back"></i></span><div style="flex:1"><div class="tt">פרויקט חדש</div><div class="hh">תנו שם למקום או למסלול שאתם בודקים.</div></div></div>
+     <div class="pfield"><span class="lab">שם הפרויקט</span><span id="pname"></span></div>
+     <div class="pcreate" id="pcreate">יצירת פרויקט</div></div>
   </div>
   <div id="more" class="glass">
     <div class="mi"><i data-i="settings"></i><span class="grow">הגדרות</span></div>
@@ -174,7 +200,7 @@ table.sheet{width:100%;border-collapse:collapse;direction:ltr;font-size:11.5px;f
     <table class="sheet" id="sheet"></table><div class="csvfoot" id="csvfoot"></div></div>
   <div id="attrib">© OpenStreetMap contributors</div>
   <div id="dock"><div id="chip" class="glass">שתי בדיקות בסבב הזה</div>
-    <div id="logbtn" class="glass"><i data-i="add"></i><span>רישום בדיקה</span></div></div>
+    <div id="logbtn" class="glass"><span id="ic-add"><i data-i="add"></i></span><span id="ic-play" style="display:none"><i data-i="play_arrow"></i></span><span id="logtxt">רישום בדיקה</span></div></div>
 
   <div id="scrim"></div>
   <div id="dialog">
@@ -337,9 +363,9 @@ const st=(sel,o)=>{const e=typeof sel==="string"?$(sel):sel;for(const k in o)e.s
 const win=(t,a,b,d=.5)=>eo(P(t,a,a+d))*(1-eio(P(t,b,b+d)));
 const typed=(s,t,a,b)=>s.slice(0,Math.round(s.length*P(t,a,b)));
 const mixc=(c1,c2,f)=>{const h=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));const a=h(c1),b=h(c2);return`rgb(${a.map((v,i)=>Math.round(lerp(v,b[i],f))).join(",")})`};
-const TAPS=[[5.6,"#logbtn"],[7.15,"#r-good"],[10.7,"#logbtn"],[11.8,"#detrow"],[14.9,"#donebtn"],[15.9,"#r-weak"],[22.2,"#layersbtn"],[23.0,"#mi-dark"],[24.9,"#morebtn"],[27.5,"#mm-image"],[29.2,"#lybtn"],[30.2,"#sw-cov"],[30.8,"#sw-route"],[31.4,"#sw-weak"],[33.0,"#sw-rssi"],[33.6,"#showbtn"],[35.4,"#sharebtn"],[36.95,"#backbtn"],[37.8,"#morebtn"],[38.6,"#mm-csv"]];
+const TAPS=[[5.6,"#logbtn"],[7.15,"#r-good"],[10.7,"#logbtn"],[11.8,"#detrow"],[14.9,"#donebtn"],[15.9,"#r-weak"],[22.2,"#layersbtn"],[23.0,"#mi-dark"],[24.9,"#morebtn"],[27.5,"#mm-image"],[29.2,"#lybtn"],[30.2,"#sw-cov"],[30.8,"#sw-route"],[31.4,"#sw-weak"],[33.0,"#sw-rssi"],[33.6,"#showbtn"],[35.4,"#sharebtn"],[36.95,"#backbtn"],[37.8,"#morebtn"],[38.6,"#mm-csv"],[41.6,"#projbtn"],[43.6,"#pnewbtn"],[45.7,"#pcreate"],[47.2,"#projbtn"],[48.4,"#prow-general"]];
 function ctr(sel){const sr=$("#screen").getBoundingClientRect(),k=sr.width/390,r=$(sel).getBoundingClientRect();return[(r.left+r.width/2-sr.left)/k,(r.top+r.height/2-sr.top)/k]}
-const T_END=53.2;const SH=10.2;
+const T_END=62.0;const SH=10.2;const SHP=8.8;
 const WARP=JSON.parse(new URLSearchParams(location.search).get("warp")||"null");
 function warp(v){if(!WARP)return v;for(let i=1;i<WARP.length;i++){const [v0,a0]=WARP[i-1],[v1,a1]=WARP[i];if(v<=v1)return a0+(a1-a0)*(v-v0)/(v1-v0)}const [v0,a0]=WARP.at(-1);return a0+(v-v0)}
 window.VIDEO_END=WARP?WARP.at(-1)[0]:T_END;
@@ -351,10 +377,10 @@ function render(vt){const t=warp(vt);
   st("#i-title",{opacity:eo(P(t,.8,1.5)),transform:`translateY(${30*(1-eo(P(t,.8,1.6)))}px)`});
   st("#i-tag",{opacity:eo(P(t,1.3,2.0)),transform:`translateY(${24*(1-eo(P(t,1.3,2.1)))}px)`});
   // Captions
-  const caps=[["#capA",4.3,10.4],["#capB",10.9,16.4],["#capC",16.9,24.3],["#capD",24.8,36.4],["#capE",36.9,31.0+SH]];
+  const caps=[["#capA",4.3,10.4],["#capB",10.9,16.4],["#capC",16.9,24.3],["#capD",24.8,36.4],["#capE",36.9,31.0+SH],["#capP",41.6,31.0+SH+SHP]];
   for(const [s,a,b] of caps){const v=win(t,a,b,.6);st(s,{opacity:v,transform:`translateX(${40*(1-eo(P(t,a,a+.7)))+(30*eio(P(t,b,b+.6)))}px)`})}
   // Phone
-  const pin=eo(P(t,3.8,5.0)),pout=eio(P(t,31.0+SH,31.8+SH));
+  const pin=eo(P(t,3.8,5.0)),pout=eio(P(t,31.0+SH+SHP,31.8+SH+SHP));
   st("#phone",{opacity:pin*(1-pout),transform:`translate(${-(1-pin)*260-pout*200}px,${(1-pin)*40}px) scale(${1.1-0.04*(1-pin)})`});
   // Map camera
   let gps;
@@ -367,7 +393,7 @@ function render(vt){const t=warp(vt);
     st("#"+id,{transform:`translate(${cx}px,${cy}px) scale(${z}) translate(${-cam[0]}px,${-cam[1]}px)`});
     $(`#${id}gps`).setAttribute("transform",`translate(${gps[0]} ${gps[1]})`);
     $(`#${id}gps .halo`).setAttribute("r",22+10*((t*0.9)%1));$(`#${id}gps .halo`).setAttribute("opacity",.24*(1-(t*0.9)%1));
-    pins.forEach((p,i)=>{const e=$(`#${id}p${i}`);const k=p[3]<0?1:eb(P(t,p[3],p[3]+.45));e.setAttribute("transform",`translate(${p[0]} ${p[1]}) scale(${k})`);e.style.opacity=p[3]<0?1:cl((t-p[3])*6)})
+    pins.forEach((p,i)=>{const e=$(`#${id}p${i}`);const k=p[3]<0?1:eb(P(t,p[3],p[3]+.45));e.setAttribute("transform",`translate(${p[0]} ${p[1]}) scale(${k})`);e.style.opacity=(p[3]<0?1:cl((t-p[3])*6))*(1-eio(P(t,46.0,46.4))*(1-eo(P(t,48.8,49.3))))})
   }
   // Dark mode
   const dk=eio(P(t,23.1,23.7));st("#mapD",{opacity:dk});
@@ -416,14 +442,31 @@ function render(vt){const t=warp(vt);
     th.style.left=lerp(50-4-4-16,3,f)+"px";}
   st("#lyCov",{opacity:eo(P(e,9.4,9.9))});st("#lyRoute",{opacity:eo(P(e,9.6,10.1))});st("#lyWeak",{opacity:eo(P(e,9.8,10.3))});st("#lyRssi",{opacity:eo(P(e,10.0,10.5))});
   const sh=eo(P(e,11.0,11.4))*(1-eio(P(e,12.0,12.3)));st("#share",{transform:`translateY(${(1-sh)*340}px)`,display:sh>0?"block":"none"});
-  const cv=eo(P(e,14.4,14.85));st("#csv",{opacity:cv,display:cv>0?"block":"none",transform:`translateY(${(1-cv)*30}px) scale(${lerp(.94,1,cv)})`});
+  const cv=eo(P(e,14.4,14.85))*(1-eio(P(e,16.4,16.75)));st("#csv",{opacity:cv,display:cv>0?"block":"none",transform:`translateY(${(1-cv)*30}px) scale(${lerp(.94,1,cv)})`});
   document.querySelectorAll("#sheet tr.sr").forEach((tr,i)=>{tr.style.opacity=eo(P(e,14.6+i*.09,14.9+i*.09))});
-  if(e>=14.6&&e<17.5)$("#chip").textContent="הגיליון נשמר.";
+  if(e>=14.6&&e<16.9)$("#chip").textContent="הגיליון נשמר.";
+  // Projects scene
+  const pv=Math.max(eo(P(t,41.8,42.2))*(1-eio(P(t,45.9,46.3))),eo(P(t,47.4,47.8))*(1-eio(P(t,48.6,49.0))));
+  st("#pscrim",{opacity:pv,display:pv>0?"block":"none"});st("#psheet",{transform:`translateY(${(1-pv)*490}px)`,display:pv>0?"block":"none"});
+  const pg2=eio(P(t,43.8,44.1))*(t<46.5?1:0);
+  st("#ps1",{transform:`translateX(${390*pg2}px)`});st("#ps2",{transform:`translateX(${-390*(1-pg2)}px)`});
+  $("#pname").innerHTML=typed("סיור עמק",t,44.4,45.3)+(t<45.6?'<span class="caret"></span>':"");
+  const inValley=t>=46.0&&t<48.7;const cur=inValley?"valley":"general";
+  for(const k of ["general","coast","hill","valley"]){$("#prow-"+k).classList.toggle("sel",k===cur);st("#cur-"+k,{display:k===cur?"block":"none"})}
+  st("#prow-valley",{display:t>=46.0?"flex":"none"});
+  st("#prow-general",{background:t>=48.35&&t<48.75?"#DDDEE2":""});
+  $("#projname").textContent=inValley?"סיור עמק":"כללי";
+  const ended=t>=49.2&&t<55;
+  st("#ic-add",{display:ended?"none":"inline-flex"});st("#ic-play",{display:ended?"inline-flex":"none"});$("#logtxt").textContent=ended?"התחלת סבב":"רישום בדיקה";
+  const chipEl=$("#chip");chipEl.classList.toggle("wrap",ended);st(chipEl,{display:(t>=46.7&&t<48.6)?"none":"block"});
+  if((t>=45.9&&t<46.7)||(t>=48.6&&t<49.2))chipEl.textContent="פותחים את הפרויקט…";
+  else if(ended)chipEl.textContent="הסבב הסתיים. כדי לתעד עוד בדיקות, התחילו סבב חדש.";
+
   // Touch
   let tv=0,tx=0,ty=0,ts=1;for(const [a,sel] of TAPS){if(t>=a-.25&&t<a+.35){tv=Math.sin(Math.PI*P(t,a-.25,a+.35));[tx,ty]=ctr(sel);ts=lerp(1.25,.85,P(t,a-.25,a+.1))}}
   st("#touch",{opacity:tv,left:tx+"px",top:ty+"px",transform:`scale(${ts})`});
   // Features
-  const tf=t-SH;const fv=win(tf,31.7,37.1,.6);st("#features",{opacity:fv>0?1:0,display:fv>0?"flex":"none"});
+  const tf=t-SH-SHP;const fv=win(tf,31.7,37.1,.6);st("#features",{opacity:fv>0?1:0,display:fv>0?"flex":"none"});
   st("#fh",{opacity:win(tf,31.7,37.1,.6),transform:`translateY(${20*(1-eo(P(tf,31.7,32.4)))}px)`});
   for(let i=0;i<6;i++){const a=32.1+i*.16;st("#fc"+i,{opacity:win(tf,a,37.1+i*.03,.6),transform:`translateY(${40*(1-eo(P(tf,a,a+.7)))}px)`})}
   // Outro
