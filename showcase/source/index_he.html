@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Roboto;font-weight:400;src:url(node_modules/@fontsource/roboto/files/roboto-latin-400-normal.woff2)}
+@font-face{font-family:Roboto;font-weight:500;src:url(node_modules/@fontsource/roboto/files/roboto-latin-500-normal.woff2)}
+@font-face{font-family:Roboto;font-weight:700;src:url(node_modules/@fontsource/roboto/files/roboto-latin-700-normal.woff2)}
+@font-face{font-family:NHeb;font-weight:500;src:url(node_modules/@fontsource/noto-sans-hebrew/files/noto-sans-hebrew-hebrew-500-normal.woff2)}
+@font-face{font-family:NAr;font-weight:500;src:url(node_modules/@fontsource/noto-sans-arabic/files/noto-sans-arabic-arabic-500-normal.woff2)}
+@font-face{font-family:Heebo;font-weight:400;src:url(node_modules/@fontsource/heebo/files/heebo-hebrew-400-normal.woff2)}
+@font-face{font-family:Heebo;font-weight:500;src:url(node_modules/@fontsource/heebo/files/heebo-hebrew-500-normal.woff2)}
+@font-face{font-family:Heebo;font-weight:700;src:url(node_modules/@fontsource/heebo/files/heebo-hebrew-700-normal.woff2)}
+@font-face{font-family:Heebo;font-weight:800;src:url(node_modules/@fontsource/heebo/files/heebo-hebrew-800-normal.woff2)}
+@font-face{font-family:NHeb;font-weight:400;src:url(node_modules/@fontsource/noto-sans-hebrew/files/noto-sans-hebrew-hebrew-400-normal.woff2)}
+@font-face{font-family:NHeb;font-weight:700;src:url(node_modules/@fontsource/noto-sans-hebrew/files/noto-sans-hebrew-hebrew-700-normal.woff2)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#EEF0F3}
+body{font-family:Inter,Heebo,sans-serif;color:#151A22;-webkit-font-smoothing:antialiased}
+#stage{position:absolute;inset:0;overflow:hidden;
+  background:radial-gradient(1200px 900px at 10% 0%,#D7E4F3 0%,rgba(215,228,243,0) 70%),
+             radial-gradient(1100px 800px at 100% 100%,#E9E3DC 0%,rgba(233,227,220,0) 70%),#EEF0F3}
+.abs{position:absolute}
+.ico{display:inline-block;width:24px;height:24px;fill:currentColor;flex:none}
+/* Intro / outro */
+#intro,#outro{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.appicon{width:168px;height:168px;filter:drop-shadow(0 24px 40px rgba(18,69,142,.28))}
+.bigtitle{font-family:Inter,Heebo;font-weight:800;font-size:116px;letter-spacing:-1px;margin-top:30px;line-height:1.1}
+.tagline{font-family:Inter,Heebo;font-size:36px;color:#4A5566;margin-top:14px;font-weight:400}
+.pills{display:flex;gap:14px;margin-top:40px}
+.pill{font-family:Inter,Heebo;font-size:22px;font-weight:500;color:#12458E;background:rgba(41,120,217,.10);border:1px solid rgba(41,120,217,.18);padding:10px 22px;border-radius:999px}
+/* Captions */
+.cap{position:absolute;right:170px;top:0;width:720px;direction:rtl;font-family:Inter,Heebo;height:1080px;display:flex;flex-direction:column;justify-content:center}
+.kicker{font-size:27px;font-weight:700;color:#2978D9;margin-bottom:22px}
+.head{font-family:Inter,Heebo;font-weight:800;font-size:76px;line-height:1.08;letter-spacing:-.5px}
+.sub{font-size:31px;line-height:1.5;color:#4A5566;margin-top:28px;max-width:640px}
+/* Phone */
+#phone{position:absolute;left:650px;top:540px;width:414px;height:868px;margin:-434px 0 0 -207px;border-radius:62px;
+  background:linear-gradient(145deg,#2B2E34,#0D0E10);padding:12px;
+  box-shadow:0 60px 120px rgba(16,32,58,.30),0 18px 40px rgba(16,32,58,.18),inset 0 0 0 2px #3C4048}
+#screen{position:relative;width:390px;height:844px;border-radius:50px;overflow:hidden;background:#F2EFE9;font-family:Roboto,NHeb,sans-serif;direction:rtl}
+#mapwrap{position:absolute;inset:0;overflow:hidden}
+#mapL,#mapD{position:absolute;left:0;top:0;transform-origin:0 0}
+.statusbar{position:absolute;top:0;left:0;right:0;height:40px;display:flex;align-items:center;justify-content:space-between;padding:6px 30px 0;font-size:15px;font-weight:500;z-index:30;color:var(--ink)}
+.punch{position:absolute;top:13px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#000;z-index:31}
+.glass{background:var(--glass);backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6);
+  border:1px solid var(--rim);box-shadow:0 6px 22px rgba(15,30,52,.16);color:var(--ink)}
+#toolbar{position:absolute;top:46px;left:14px;right:14px;height:54px;border-radius:27px;display:flex;align-items:center;padding:0 6px 0 20px;z-index:10}
+#toolbar .proj{font-size:19px;font-weight:500;display:flex;align-items:center;gap:2px;flex:1}
+.ib{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:22px}
+.vdiv{width:1px;height:24px;background:var(--div)}
+#rail{position:absolute;left:14px;top:300px;width:54px;border-radius:27px;display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:4px;z-index:10}
+.hdiv{height:1px;width:26px;background:var(--div)}
+#dock{position:absolute;left:14px;right:14px;bottom:28px;z-index:10}
+#chip{position:absolute;right:0;bottom:70px;border-radius:18px;padding:8px 16px;font-size:15px;white-space:nowrap}
+#chip.wrap{white-space:normal;max-width:362px;line-height:1.35}
+#logbtn{height:58px;border-radius:29px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:18px;font-weight:500}
+#attrib{position:absolute;left:16px;direction:ltr;bottom:96px;font-size:10.5px;color:#556;background:rgba(255,255,255,.7);padding:2px 7px;border-radius:8px;z-index:9}
+/* Dialog */
+#scrim{position:absolute;inset:0;background:rgba(10,14,20,.38);z-index:40}
+#dialog{position:absolute;left:16px;right:16px;top:50%;z-index:41;border-radius:30px;background:#EFEFF1;border:1px solid #fff;
+  box-shadow:0 30px 60px rgba(0,0,0,.25);overflow:hidden;height:496px;margin-top:-248px}
+.dpage{position:absolute;inset:0;padding:24px 22px}
+.dtitle{font-size:24px;font-weight:400;color:#17181B;margin:2px 0 14px 2px;display:flex;align-items:center;gap:10px}
+.rrow{display:flex;align-items:center;gap:16px;height:62px;padding:0 10px;border-radius:18px;font-size:18px;color:#17181B;position:relative}
+.badge{width:40px;height:40px;border-radius:13px;display:flex;align-items:center;justify-content:center}
+.drow{display:flex;align-items:center;gap:16px;padding:12px 10px;border-radius:18px;margin-top:6px;border-top:1px solid #DADBDF}
+.drow .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:270px}.drow .t{font-size:17px;color:#17181B}.drow .s{font-size:13.5px;color:#46484F;margin-top:2px}
+.dact{position:absolute;left:22px;bottom:20px;display:flex;gap:8px}
+.tbtn{font-size:16px;font-weight:500;color:#242528;padding:11px 18px;border-radius:22px}
+.fbtn{font-size:16px;font-weight:500;color:#fff;background:#242528;padding:11px 24px;border-radius:22px}
+.field{position:relative;border:1.5px solid #73767B;border-radius:14px;height:56px;margin-top:16px;padding:0 16px;display:flex;align-items:center;font-size:17px;color:#17181B}
+.field .lab{position:absolute;right:12px;top:-10px;background:#EFEFF1;padding:0 5px;font-size:12.5px;color:#46484F}
+.field.on{border-color:#1261BE;border-width:2px}.field.on .lab{color:#1261BE}
+.help{font-size:12.5px;color:#46484F;margin:5px 16px 0 0}
+.caret{display:inline-block;width:2px;height:21px;background:#1261BE;margin-left:1px}
+/* touch */
+#touch{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,255,255,.55);border:2px solid rgba(20,40,70,.35);z-index:90;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+/* layers menu */
+#menu{position:absolute;left:76px;top:300px;width:262px;border-radius:22px;padding:8px 0;z-index:20;transform-origin:0 40px}
+.mi{display:flex;align-items:center;gap:14px;padding:11px 18px;font-size:16px}
+.mi .grow{flex:1}
+.sw{width:40px;height:24px;border-radius:12px;background:var(--div);position:relative}.sw:after{content:"";position:absolute;right:4px;top:4px;width:16px;height:16px;border-radius:50%;background:#fff}
+.mdiv{height:1px;background:var(--div);margin:6px 18px}
+/* image screen */
+#imgscreen{position:absolute;inset:0;background:#F8F8F9;z-index:50;padding-top:44px}
+.itb{display:flex;align-items:center;height:56px;padding:0 8px;font-size:21px;color:#17181B}
+.itb .grow{flex:1;margin-left:6px}
+#paper{margin:4px 16px 0;height:500px;border-radius:24px;background:#fff;box-shadow:0 4px 18px rgba(16,32,58,.10);overflow:hidden;position:relative}
+#ibody{position:absolute;left:0;right:0;top:100px;bottom:0;overflow:hidden}
+.ipage{position:absolute;inset:0}
+.priv{font-size:12.5px;color:#46484F;margin:14px 22px 0;line-height:1.45}
+.brow{display:flex;gap:10px;margin:14px 16px 0}
+.obtn,.pbtn{flex:1;height:52px;border-radius:26px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:500;color:#17181B}
+.obtn{border:1.5px solid #9A9CA1}.obtn .ico{width:20px;height:20px}
+.pbtn{background:#fff;border:1px solid #fff;box-shadow:0 6px 18px rgba(15,30,52,.14)}
+#lyscroll{position:absolute;left:0;right:0;top:0;padding:0 16px}
+.lsec{font-size:14px;font-weight:500;color:#46484F;margin:16px 14px 8px}
+.lpanel{background:#fff;border-radius:24px;box-shadow:0 2px 10px rgba(16,32,58,.06);overflow:hidden}
+.tr{display:flex;align-items:center;gap:14px;padding:13px 16px;font-size:16px;color:#17181B;border-top:1px solid #EEEFF1}
+.tr:first-child{border-top:none}
+.tr .lbl{flex:1}.tr .hint{font-size:12.5px;color:#5A5D64;margin-top:3px;line-height:1.35}
+.swt{width:50px;height:30px;border-radius:15px;position:relative;flex:none;border:2px solid #74777D;background:#E4E5E8}
+.swt i{position:absolute;top:50%;border-radius:50%}
+#showbar{position:absolute;left:0;right:0;bottom:0;padding:14px 16px 26px;background:linear-gradient(rgba(248,248,249,0),#F8F8F9 30%)}
+#pscrim{position:absolute;inset:0;background:rgba(10,14,20,.38);z-index:55}
+#psheet{position:absolute;left:0;right:0;bottom:0;height:470px;background:#F4F4F6;border-radius:30px 30px 0 0;z-index:56;overflow:hidden;box-shadow:0 -12px 40px rgba(0,0,0,.25)}
+.ps{position:absolute;inset:0;padding:14px 18px 0}
+.phead{display:flex;align-items:flex-start;gap:12px;margin-top:6px}
+.phead .tt{font-size:22px;color:#17181B}.phead .hh{font-size:13.5px;color:#46484F;margin-top:4px;line-height:1.4}
+.pnew{display:flex;align-items:center;gap:6px;height:44px;padding:0 16px;border-radius:22px;border:1.5px solid #9A9CA1;font-size:15px;font-weight:500;color:#17181B;white-space:nowrap;flex:none}
+.pnew .ico{width:20px;height:20px}
+.prow{display:flex;align-items:center;gap:14px;margin-top:12px;padding:14px 16px;border-radius:22px;background:#fff;border:1.5px solid #fff;box-shadow:0 2px 8px rgba(16,32,58,.06)}
+.prow.sel{background:#E9EAED;border-color:#C9CBD0}
+.prow .nm{flex:1;font-size:17px;color:#17181B}.prow .cur{font-size:12.5px;color:#46484F;margin-top:3px}
+.mark{width:24px;height:24px;border-radius:50%;border:2px solid #74777D;display:flex;align-items:center;justify-content:center;flex:none}
+.prow.sel .mark{background:#242528;border-color:#242528;color:#fff}.mark .ico{width:16px;height:16px;opacity:0}.prow.sel .mark .ico{opacity:1}
+.pfield{position:relative;border:2px solid #1261BE;border-radius:14px;height:58px;margin-top:22px;padding:0 16px;display:flex;align-items:center;font-size:17px;color:#17181B}
+.pfield .lab{position:absolute;right:12px;top:-10px;background:#F4F4F6;padding:0 5px;font-size:12.5px;color:#1261BE}
+.pcreate{margin-top:18px;height:54px;border-radius:27px;background:#fff;box-shadow:0 6px 18px rgba(15,30,52,.14);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:500;color:#17181B}
+#more{position:absolute;left:14px;top:104px;width:240px;border-radius:22px;padding:8px 0;z-index:20;transform-origin:0 0}
+.mgrp{border-radius:16px;margin:0 6px}
+.mgrp .mi{padding:11px 12px}
+#csv{position:absolute;left:14px;right:14px;top:150px;z-index:65;background:#fff;border-radius:24px;box-shadow:0 30px 70px rgba(0,0,0,.35);overflow:hidden;transform-origin:50% 0}
+.csvbar{display:flex;align-items:center;gap:10px;padding:14px 16px;background:#E0F3E8;color:#087853;font-size:15px;font-weight:500}
+.csvbar span{flex:1;color:#17181B;direction:ltr;text-align:right}
+table.sheet{width:100%;border-collapse:collapse;direction:ltr;font-size:11.5px;font-family:Roboto,monospace}
+.sheet th{background:#F2F3F5;color:#46484F;font-weight:500;text-align:left;padding:7px 6px;border-bottom:1px solid #DADBDF;white-space:nowrap}
+.sheet td{padding:7px 6px;border-bottom:1px solid #EEEFF1;color:#17181B;white-space:nowrap}
+.sheet td.n{color:#8A8D93;text-align:center}.sheet th.n{text-align:center}
+.csvfoot{padding:10px 16px 14px;font-size:12.5px;color:#46484F}
+#share{position:absolute;left:0;right:0;bottom:0;background:#F8F8F9;border-radius:28px 28px 0 0;z-index:60;padding:14px 22px 34px;box-shadow:0 -10px 40px rgba(0,0,0,.2)}
+.grab{width:36px;height:4px;border-radius:2px;background:#C4C6CB;margin:0 auto 18px}
+.tgts{display:flex;justify-content:space-between;margin-top:22px}
+.tg{width:80px;text-align:center;font-size:12.5px;color:#46484F}
+.tg .c{width:56px;height:56px;border-radius:50%;margin:0 auto 8px;display:flex;align-items:center;justify-content:center;color:#fff}
+/* features */
+#features{position:absolute;inset:0;direction:rtl;font-family:Inter,Heebo;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#features h2{font-family:Inter,Heebo;font-size:72px;font-weight:800;margin-bottom:56px}
+.grid{display:grid;grid-template-columns:repeat(3,470px);gap:28px}
+.card{background:rgba(255,255,255,.72);border:1px solid #fff;border-radius:30px;padding:34px 34px 36px;box-shadow:0 20px 50px rgba(16,32,58,.09)}
+.card .ci{width:60px;height:60px;border-radius:18px;display:flex;align-items:center;justify-content:center;margin-bottom:22px}
+.card .ci .ico{width:32px;height:32px}
+.card h3{font-size:32px;font-weight:700}
+.card p{font-size:23px;line-height:1.45;color:#4A5566;margin-top:10px}
+.flip svg{transform:scaleX(-1)}
+</style></head>
+<body><div id="stage">
+
+<div id="intro">
+  <svg class="appicon" id="i-icon" viewBox="0 0 108 108"><defs><linearGradient id="bg" x2="100%" y2="100%"><stop stop-color="#2978D9"/><stop offset="1" stop-color="#12458E"/></linearGradient></defs><rect x="4" y="4" width="100" height="100" rx="25" fill="url(#bg)"/><path fill="#fff" fill-rule="evenodd" d="M54 29C40 29 33 38 33 50C33 64 54 79 54 79C54 79 75 64 75 50C75 38 68 29 54 29ZM54 41A9 9 0 1 0 54 59A9 9 0 1 0 54 41Z"/></svg>
+  <div class="bigtitle" id="i-title">מפת קליטה</div>
+  <div class="tagline" id="i-tag" dir="rtl">מתעדים איך עברה בדיקת הקשר, ורואים איפה זה קרה.</div>
+</div>
+
+<div class="cap" id="capA"><div class="kicker">רישום בדיקה</div><div class="head">לחיצה אחת<br>אחרי כל בדיקת קשר.</div><div class="sub">בוחרים טוב, בינוני, חלש או אין קשר. כשיש מיקום GPS מדויק, נוספת סיכה בדיוק במקום שבו עומדים.</div></div>
+<div class="cap" id="capB"><div class="kicker">הוספת פרטים</div><div class="head">מתעדים את מה<br>שהמכשיר מראה.</div><div class="sub">שם תחנה, RSSI גולמי, SNR ותדר. כל השדות רשות, והם נשמרים בדיוק כפי שהוזנו.</div></div>
+<div class="cap" id="capC"><div class="kicker">סבב בשטח</div><div class="head">מפת הכיסוי<br>נבנית מול העיניים.</div><div class="sub">רק מיקום מדויק מקבל סיכה, ושום מיקום לא מנוחש. עובד על מפות OpenStreetMap לא מקוונות: רחובות, רחובות כהים או סקר.</div></div>
+<div class="cap" id="capD"><div class="kicker">תמונת מפה</div><div class="head">בוחרים בדיוק<br>מה להציג.</div><div class="sub">אזורי כיסוי, קו מסלול ואזורים חלשים. אילו בדיקות להציג, מפת רחובות, רשת, קריאות אות וקואורדינטות. ואז שומרים או משתפים.</div></div>
+<div class="cap" id="capP"><div class="kicker">פרויקטים</div><div class="head">כל מקום,<br>בפרויקט משלו.</div><div class="sub">לכל אתר או מסלול יש סיכות, בדיקות וייצוא משלו. יוצרים פרויקט חדש בשנייה, ועוברים ביניהם מהסרגל העליון. הבדיקות תמיד נשארות שמורות.</div></div>
+<div class="cap" id="capE"><div class="kicker">גיליון</div><div class="head">כל הנתונים,<br>בגיליון אחד.</div><div class="sub">שמירה או שיתוף כ־CSV עם הזמן, התוצאה, מיקום ה־GPS וקריאות האות. ואפשר להוסיף בדיקות מקובץ של סבב אחר.</div></div>
+
+<div id="phone"><div id="screen">
+  <div id="mapwrap"><div id="mapL"></div><div id="mapD"></div></div>
+  <div class="punch"></div>
+  <div class="statusbar"><span>9:41</span><span style="display:flex;gap:6px;align-items:center">
+    <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+    <svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor" opacity=".5"/><rect x="2.5" y="2.5" width="15" height="7" rx="1.5" fill="currentColor"/><rect x="23.5" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".5"/></svg></span></div>
+  <div id="toolbar" class="glass"><div class="proj" id="projbtn"><span id="projname">כללי</span><i data-i="keyboard_arrow_down"></i></div>
+    <div class="ib"><i data-i="list"></i></div><div class="vdiv"></div><div class="ib" id="morebtn"><i data-i="more_vert"></i></div></div>
+  <div id="rail" class="glass"><div class="ib"><i data-i="search"></i></div><div class="hdiv"></div><div class="ib" id="layersbtn"><i data-i="layers"></i></div><div class="hdiv"></div><div class="ib" style="color:#1261BE" id="recenter"><i data-i="my_location"></i></div></div>
+  <div id="menu" class="glass">
+    <div class="mi"><i data-i="directions_car"></i><span class="grow">תצוגת נהיגה</span><span class="sw"></span></div>
+    <div class="mi"><i data-i="explore"></i><span class="grow">איפוס המפה לכיוון צפון</span></div>
+    <div class="mdiv"></div>
+    <div class="mi" id="mi-street"><i data-i="light_mode"></i><span class="grow">רחובות</span><span id="ck-street"><i data-i="check"></i></span></div>
+    <div class="mi" id="mi-dark"><i data-i="dark_mode"></i><span class="grow">רחובות כהים</span><span id="ck-dark" style="opacity:0"><i data-i="check"></i></span></div>
+    <div class="mi"><i data-i="radar"></i><span class="grow">סקר</span></div>
+  </div>
+  <div id="pscrim"></div>
+  <div id="psheet"><div class="grab"></div>
+   <div class="ps" id="ps1" style="top:22px"><div class="phead"><div style="flex:1"><div class="tt">פרויקטים</div><div class="hh">מעבר למקום אחר מסיים את הסבב הנוכחי. הבדיקות שלו נשארות שמורות.</div></div>
+     <div class="pnew" id="pnewbtn"><i data-i="add"></i>פרויקט חדש</div></div>
+     <div class="prow" id="prow-general"><i data-i="place"></i><div class="nm">כללי<div class="cur" id="cur-general">הפרויקט הנוכחי</div></div><div class="mark"><i data-i="check"></i></div></div><div class="prow" id="prow-coast"><i data-i="place"></i><div class="nm">מסלול החוף<div class="cur" id="cur-coast">הפרויקט הנוכחי</div></div><div class="mark"><i data-i="check"></i></div></div><div class="prow" id="prow-hill"><i data-i="place"></i><div class="nm">גבעה צפונית<div class="cur" id="cur-hill">הפרויקט הנוכחי</div></div><div class="mark"><i data-i="check"></i></div></div><div class="prow" id="prow-valley"><i data-i="place"></i><div class="nm">סיור עמק<div class="cur" id="cur-valley">הפרויקט הנוכחי</div></div><div class="mark"><i data-i="check"></i></div></div></div>
+   <div class="ps" id="ps2" style="top:22px"><div class="phead"><span class="flip" style="margin-top:4px"><i data-i="arrow_back"></i></span><div style="flex:1"><div class="tt">פרויקט חדש</div><div class="hh">תנו שם למקום או למסלול שאתם בודקים.</div></div></div>
+     <div class="pfield"><span class="lab">שם הפרויקט</span><span id="pname"></span></div>
+     <div class="pcreate" id="pcreate">יצירת פרויקט</div></div>
+  </div>
+  <div id="more" class="glass">
+    <div class="mi"><i data-i="settings"></i><span class="grow">הגדרות</span></div>
+    <div class="mi"><i data-i="flag"></i><span class="grow">סיום סבב</span></div>
+    <div class="mdiv"></div>
+    <div class="mgrp" id="mgrp">
+      <div class="mi" id="mm-image"><i data-i="image"></i><span class="grow">תמונת מפה</span></div>
+      <div class="mi"><i data-i="share"></i><span class="grow">שיתוף תמונה</span></div>
+      <div class="mi" id="mm-csv"><i data-i="download"></i><span class="grow">שמירה כגיליון</span></div>
+      <div class="mi"><i data-i="share"></i><span class="grow">שיתוף כגיליון</span></div>
+      <div class="mi"><i data-i="file_open"></i><span class="grow">הוספת בדיקות מקובץ</span></div>
+    </div>
+  </div>
+  <div id="csv"><div class="csvbar"><i data-i="table_chart"></i><span>SignalMap-checks.csv</span></div>
+    <table class="sheet" id="sheet"></table><div class="csvfoot" id="csvfoot"></div></div>
+  <div id="attrib">© OpenStreetMap contributors</div>
+  <div id="dock"><div id="chip" class="glass">שתי בדיקות בסבב הזה</div>
+    <div id="logbtn" class="glass"><span id="ic-add"><i data-i="add"></i></span><span id="ic-play" style="display:none"><i data-i="play_arrow"></i></span><span id="logtxt">רישום בדיקה</span></div></div>
+
+  <div id="scrim"></div>
+  <div id="dialog">
+    <div class="dpage" id="pg1">
+      <div class="dtitle">רישום בדיקה</div>
+      <div id="rows"></div>
+      <div class="drow" id="detrow"><i data-i="edit_note"></i><div><div class="t">הוספת פרטים</div><div class="s" id="detsum">תחנה, RSSI, SNR, תדר</div></div></div>
+      <div class="dact"><div class="tbtn">ביטול</div></div>
+    </div>
+    <div class="dpage" id="pg2">
+      <div class="dtitle"><span class="flip"><i data-i="arrow_back"></i></span>הוספת פרטים</div>
+      <div class="field" id="f1"><span class="lab">שם התחנה (לא חובה)</span><span id="v1"></span></div>
+      <div class="field" id="f2"><span class="lab">עוצמת אות (RSSI, לא חובה)</span><span id="v2"></span></div>
+      <div class="help">יש להעתיק את הקריאה ממכשיר הקשר, למשל <bdi>-87</bdi>.</div>
+      <div class="field" id="f3"><span class="lab">רמת רעש (SNR, dB, לא חובה)</span><span id="v3"></span></div>
+      <div class="field" id="f4"><span class="lab">תדר (MHz, לא חובה)</span><span id="v4"></span></div>
+      <div class="dact"><div class="tbtn">חזרה</div><div class="fbtn" id="donebtn">סיום</div></div>
+    </div>
+  </div>
+
+  <div id="imgscreen">
+    <div class="itb"><div class="ib flip" id="backbtn"><i data-i="arrow_back"></i></div><span class="grow" id="ititle">תמונת מפה</span><div class="ib" id="sharebtn"><i data-i="share"></i></div></div>
+    <div id="ibody">
+     <div class="ipage" id="ipv"><div id="paper"></div>
+      <div class="priv">התמונה עלולה לחשוף היכן נערך הסקר גם בלי תוויות קואורדינטות. בדקו אותה לפני השיתוף.</div>
+      <div class="brow"><div class="obtn" id="lybtn"><i data-i="tune"></i>מה להציג</div><div class="pbtn">שמירת תמונה</div></div></div>
+     <div class="ipage" id="ily"><div id="lyscroll"><div class="lsec">תצוגת קליטה</div><div class="lpanel"><div class="tr" id="tr-dots"><i data-i="circle"></i><div class="lbl">נקודות</div><div class="swt" id="sw-dots"><i></i></div></div><div class="tr" id="tr-cov"><i data-i="gradient"></i><div class="lbl">אזורי כיסוי<div class="hint">צובע את השטח סביב הבדיקות לפי הקליטה הצפויה שם.</div></div><div class="swt" id="sw-cov"><i></i></div></div><div class="tr" id="tr-route"><i data-i="route"></i><div class="lbl">קו מסלול<div class="hint">מחבר את הבדיקות לפי הסדר שבו נעשו, בצבע לפי הקליטה.</div></div><div class="swt" id="sw-route"><i></i></div></div><div class="tr" id="tr-weak"><i data-i="track_changes"></i><div class="lbl">אזורים חלשים<div class="hint">מקיף מקומות שבהם כמה בדיקות חלשות או בלי קשר קרובות זו לזו.</div></div><div class="swt" id="sw-weak"><i></i></div></div></div><div class="lsec">אילו בדיקות</div><div class="lpanel"><div class="tr" id="tr-good"><div class="lbl">טוב</div><div class="swt" id="sw-good"><i></i></div></div><div class="tr" id="tr-medium"><div class="lbl">בינוני</div><div class="swt" id="sw-medium"><i></i></div></div><div class="tr" id="tr-weakc"><div class="lbl">חלש</div><div class="swt" id="sw-weakc"><i></i></div></div><div class="tr" id="tr-none"><div class="lbl">אין קשר</div><div class="swt" id="sw-none"><i></i></div></div></div><div class="lsec">פרטי המפה</div><div class="lpanel"><div class="tr" id="tr-street"><div class="lbl">הצגת מפת רחובות</div><div class="swt" id="sw-street"><i></i></div></div><div class="tr" id="tr-grid"><div class="lbl">הצגת רשת</div><div class="swt" id="sw-grid"><i></i></div></div><div class="tr" id="tr-rssi"><div class="lbl">הצגת קריאות אות</div><div class="swt" id="sw-rssi"><i></i></div></div><div class="tr" id="tr-coord"><div class="lbl">הצגת קואורדינטות</div><div class="swt" id="sw-coord"><i></i></div></div></div><div style="height:120px"></div></div><div id="showbar"><div class="pbtn" id="showbtn">הצגת התמונה</div></div></div>
+    </div>
+  </div>
+  <div id="share"><div class="grab"></div>
+    <div style="display:flex;gap:14px;align-items:center"><div id="sharethumb" style="width:54px;height:54px;border-radius:12px;overflow:hidden;background:#fff;border:1px solid #ddd"></div>
+      <div><div style="font-size:16px;color:#17181B">SignalMap-map.png</div><div style="font-size:13px;color:#46484F;margin-top:3px">תמונה · PNG</div></div></div>
+    <div class="tgts">
+      <div class="tg"><div class="c" style="background:#2978D9"><i data-i="share"></i></div>בקרבת מקום</div>
+      <div class="tg"><div class="c" style="background:#248950"><i data-i="folder"></i></div>קבצים</div>
+      <div class="tg"><div class="c" style="background:#945700"><i data-i="image"></i></div>גלריה</div>
+      <div class="tg"><div class="c" style="background:#6B4FC8"><i data-i="download"></i></div>שמירה</div>
+    </div></div>
+  <div id="touch"></div>
+</div></div>
+
+<div id="features"><h2 id="fh">בנויה לעבודת שטח.</h2><div class="grid" id="fgrid"></div></div>
+
+<div id="outro">
+  <svg class="appicon" viewBox="0 0 108 108"><rect x="4" y="4" width="100" height="100" rx="25" fill="url(#bg)"/><path fill="#fff" fill-rule="evenodd" d="M54 29C40 29 33 38 33 50C33 64 54 79 54 79C54 79 75 64 75 50C75 38 68 29 54 29ZM54 41A9 9 0 1 0 54 59A9 9 0 1 0 54 41Z"/></svg>
+  <div class="bigtitle">מפת קליטה</div>
+  <div class="tagline" dir="rtl">כל בדיקת קשר, במקום הנכון על המפה.</div>
+  <div class="pills" dir="rtl"><div class="pill">Android 8.0 ומעלה</div><div class="pill">להורדה ב־GitHub Releases</div></div>
+</div>
+</div>
+<script src="icons.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const icon=(n,cls="ico")=>`<svg class="${cls}" viewBox="0 0 24 24">${ICONS[n]}</svg>`;
+const STY={good:{f:"#E0F3E8",k:"#087853",i:"check",l:"טוב"},medium:{f:"#E5EFFB",k:"#245990",i:"remove",l:"בינוני"},
+  weak:{f:"#FFF0D6",k:"#945700",i:"warning_amber",l:"חלש"},none:{f:"#FFE8EA",k:"#B52F38",i:"close",l:"אין קשר"}};
+$("#rows").innerHTML=Object.entries(STY).map(([k,s])=>`<div class="rrow" id="r-${k}"><div class="badge" style="background:${s.f};color:${s.k}">${icon(s.i)}</div>${s.l}</div>`).join("");
+document.querySelectorAll("i[data-i]").forEach(e=>e.outerHTML=icon(e.dataset.i));
+
+// ---------- Map ----------
+const W=1700,H=1900,S=120,O=60;
+let rnd=7;const R=()=>{rnd=(rnd*16807)%2147483647;return rnd/2147483647};
+const PAL={L:{bg:"#F2EFE9",bld:"#E2DBD1",bldS:"#D5CEC4",park:"#CDEBB0",water:"#AAD3DF",cas:"#D4CEC3",road:"#FFFFFF",maj:"#FCD6A4",majC:"#E3B37A",txt:"#6B6457"},
+         D:{bg:"#1B1F25",bld:"#262B33",bldS:"#2D333C",park:"#1F2E26",water:"#16283A",cas:"#14171C",road:"#3A414C",maj:"#5B513F",majC:"#2A261E",txt:"#8C96A4"}};
+const cells=[];rnd=11;
+for(let i=0;i<14;i++)for(let j=0;j<16;j++){cells.push({x:O+i*S,y:O+j*S,r:R(),r2:R(),r3:R()})}
+function mapSvg(p){
+  let s=`<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg"><rect width="${W}" height="${H}" fill="${p.bg}"/>`;
+  for(const c of cells){
+    const x=c.x+11,y=c.y+11,w=S-22;
+    if(c.r<0.12){s+=`<rect x="${x}" y="${y}" width="${w}" height="${w}" rx="6" fill="${p.park}"/>`;continue}
+    const n=c.r2<.5?2:3;
+    for(let a=0;a<n;a++)for(let b=0;b<2;b++){const bw=(w-(n-1)*6)/n,bh=(w-6)/2;
+      s+=`<rect x="${x+a*(bw+6)}" y="${y+b*(bh+6)}" width="${bw}" height="${bh}" rx="2" fill="${(a+b+(c.r3*3|0))%3?p.bld:p.bldS}"/>`}
+  }
+  s+=`<path d="M-50 380 C 300 300, 420 620, 760 520 S 1250 260, 1800 420" stroke="${p.water}" stroke-width="54" fill="none"/>`;
+  const line=(x1,y1,x2,y2,w,c)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+  let cas="",fill="",mj="",mjc="";
+  for(let i=0;i<=14;i++){const x=O+i*S-1;if(i===7){mjc+=line(x,0,x,H,22,p.majC);mj+=line(x,0,x,H,17,p.maj)}else{cas+=line(x,0,x,H,15,p.cas);fill+=line(x,0,x,H,11,p.road)}}
+  for(let j=0;j<=16;j++){const y=O+j*S-1;if(j===7){mjc+=line(0,y,W,y,22,p.majC);mj+=line(0,y,W,y,17,p.maj)}else{cas+=line(0,y,W,y,15,p.cas);fill+=line(0,y,W,y,11,p.road)}}
+  s+=cas+mjc+fill+mj;
+  s+=`<path d="M -40 1700 L 1700 260" stroke="${p.cas}" stroke-width="17" /><path d="M -40 1700 L 1700 260" stroke="${p.road}" stroke-width="13"/>`;
+  const lab=(x,y,t,r=0)=>`<text x="${x}" y="${y}" transform="rotate(${r} ${x} ${y})" font-family="NHeb" font-size="11.5" fill="${p.txt}" text-anchor="middle" dy="4">${t}</text>`;
+  s+=lab(470,899,"דרך הנמל")+lab(899,760,"שדרות הארזים",-90)+lab(660,1139,"רחוב האלון")+lab(539,1060,"סמטת הטחנה",-90)+lab(1250,899,"דרך הנמל")+lab(400,370,"טיילת הנהר",-8);
+  return s+`<g class="pins"></g></svg>`;
+}
+$("#mapL").innerHTML=mapSvg(PAL.L);$("#mapD").innerHTML=mapSvg(PAL.D);
+
+// Route (map coords) and pins
+const route=[[539,1259],[539,1199],[539,899],[899,899],[899,539]];
+function segLen(a,b){return Math.hypot(b[0]-a[0],b[1]-a[1])}
+const routeLen=[0];for(let i=1;i<route.length;i++)routeLen.push(routeLen[i-1]+segLen(route[i-1],route[i]));
+function along(d){d=Math.max(0,Math.min(d,routeLen.at(-1)));for(let i=1;i<route.length;i++){if(d<=routeLen[i]){const f=(d-routeLen[i-1])/(routeLen[i]-routeLen[i-1]||1);return[route[i-1][0]+(route[i][0]-route[i-1][0])*f,route[i-1][1]+(route[i][1]-route[i-1][1])*f]}}return route.at(-1)}
+// [x,y,status,dropTime]
+const pins=[[539,1379,"good",-1],[419,1259,"medium",-1],[539,1259,"good",8.3],[539,1199,"weak",16.7]];
+const seq=["good","good","medium","good","medium","weak","none","weak","medium","good","good"];
+const C0=17.6,C1=22.0; // route walk window
+for(let k=0;k<seq.length;k++){const d=60+95*(k+1);const p=along(d);const tt=C0+(C1-C0)*((d-60)/(routeLen.at(-1)-60));pins.push([p[0],p[1],seq[k],tt])}
+for(const id of ["#mapL","#mapD"]){$(id+" .pins").innerHTML=`<g id="${id.slice(1)}gps"><circle r="26" fill="#007AFF" opacity=".16" class="halo"/><circle r="10" fill="#007AFF" stroke="#fff" stroke-width="3.5"/></g>`+pins.map((p,i)=>`<g id="${id.slice(1)}p${i}" transform="translate(${p[0]} ${p[1]})"><circle r="8.5" fill="${STY[p[2]].k}" stroke="#fff" stroke-width="3"/></g>`).join("")}
+
+// ---------- Export image paper ----------
+(function(){
+  const P=pins.map(p=>[p[0],p[1],p[2]]);const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]);
+  const MX=12,MY=52,MW=334,MH=412;
+  const minx=Math.min(...xs)-80,maxx=Math.max(...xs)+80,miny=Math.min(...ys)-70,maxy=Math.max(...ys)+70;
+  const sc=Math.min(MW/(maxx-minx),MH/(maxy-miny));
+  const ox=MX+(MW-(maxx-minx)*sc)/2,oy=MY+(MH-(maxy-miny)*sc)/2;
+  const tx=p=>[ox+(p[0]-minx)*sc,oy+(p[1]-miny)*sc];
+  const base=mapSvg(PAL.D).replace(/^<svg[^>]*>/,"").replace('<g class="pins"></g></svg>',"");
+  let g="";for(let x=MX;x<=MX+MW;x+=MW/8)g+=`<line x1="${x}" y1="${MY}" x2="${x}" y2="${MY+MH}" stroke="#fff" stroke-opacity=".14"/>`;
+  for(let y=MY;y<=MY+MH;y+=MH/10)g+=`<line x1="${MX}" y1="${y}" x2="${MX+MW}" y2="${y}" stroke="#fff" stroke-opacity=".14"/>`;
+  const GLOW={good:"#2BD58A",medium:"#4A9BF0",weak:"#F2A93B",none:"#F0566A"};
+  let cov="";for(const p of P){const [x,y]=tx(p);cov+=`<circle cx="${x}" cy="${y}" r="30" fill="${GLOW[p[2]]}" opacity=".42"/>`}
+  let rt="";const rp=P.slice(2);for(let i=1;i<rp.length;i++){const a=tx(rp[i-1]),b=tx(rp[i]);rt+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${GLOW[rp[i][2]]}" stroke-width="4" stroke-linecap="round"/>`}
+  const wk=P.filter(p=>p[2]==="weak"||p[2]==="none").slice(-3).map(tx);const wx=wk.reduce((a,b)=>a+b[0],0)/wk.length,wy=wk.reduce((a,b)=>a+b[1],0)/wk.length;
+  const RS={good:[-62,-66,-69,-71,-64],medium:[-81,-84,-79],weak:[-94,-97,-92],none:[]};const used={good:0,medium:0,weak:0,none:0};
+  let dots="",rs="";for(const p of P){const [x,y]=tx(p);dots+=`<circle cx="${x}" cy="${y}" r="6" fill="${STY[p[2]].k}" stroke="#fff" stroke-width="2.2"/>`;
+    const v=RS[p[2]][used[p[2]]++%Math.max(1,RS[p[2]].length)];
+    if(v!==undefined)rs+=`<g transform="translate(${x+9} ${y-8})"><rect width="30" height="15" rx="7.5" fill="#fff" fill-opacity=".92"/><text x="15" y="11" direction="ltr" font-family="Roboto" font-size="9.5" text-anchor="middle" fill="#172534">‎${v}</text></g>`}
+  const svg=`<svg width="358" height="500" viewBox="0 0 358 500">
+   <defs><clipPath id="mclip"><rect x="${MX}" y="${MY}" width="${MW}" height="${MH}" rx="16"/></clipPath>
+   <filter id="bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter></defs>
+   <text x="342" y="33" direction="rtl" font-family="Roboto,NHeb" font-weight="700" font-size="16" fill="#172534">סבב בדיקות SignalMap</text>
+   <g clip-path="url(#mclip)"><g transform="translate(${ox} ${oy}) scale(${sc}) translate(${-minx} ${-miny})" opacity=".95">${base}</g>
+   <g id="lyGrid">${g}</g><g id="lyCov" filter="url(#bl)">${cov}</g><g id="lyRoute">${rt}</g>
+   <g id="lyWeak"><circle cx="${wx}" cy="${wy}" r="42" fill="#F0566A" fill-opacity=".08" stroke="#FF8A98" stroke-width="2.2" stroke-dasharray="6 5"/>
+     <rect x="${wx-46}" y="${wy+48}" width="92" height="20" rx="10" fill="#fff"/><text x="${wx}" y="${wy+62}" font-size="11" fill="#B52F38" text-anchor="middle" font-family="Roboto,NHeb" direction="rtl">3 בדיקות חלשות</text></g>
+   <g>${dots}</g><g id="lyRssi">${rs}</g>
+   <g transform="translate(${MX+24} ${MY+MH-24})"><circle r="15" fill="#F1F4F8" fill-opacity=".95"/><path d="M0 -10 L4.5 2 L0 0 L-4.5 2Z" fill="#B52F38"/><text y="10" font-family="Roboto" font-size="7.5" font-weight="700" text-anchor="middle" fill="#172534">N</text></g>
+   <text x="${MX+MW-6}" y="${MY+MH-8}" font-family="Roboto" font-size="8" text-anchor="end" fill="#fff" fill-opacity=".75">© OpenStreetMap contributors</text></g>
+   <text x="342" y="488" direction="rtl" font-family="Roboto,NHeb" font-size="11" fill="#415268">${P.length} נקודות בתרשים • 0 בדיקות בלי GPS</text>
+   </svg>`;
+  $("#paper").innerHTML=svg;$("#sharethumb").innerHTML=svg.replace('width="358" height="500"','width="54" height="54" preserveAspectRatio="xMidYMid slice"').replace(/id="[^"]+"/g,"").replace('clip-path="url(#mclip)"',"");
+  // Spreadsheet preview: the real export columns
+  const R={good:"GOOD",medium:"MEDIUM",weak:"WEAK",none:"NO_CONTACT"};
+  let rows=`<tr><th class="n"></th><th>checked_at_utc</th><th>result</th><th>latitude</th><th>longitude</th><th>rssi_raw</th></tr>`;
+  const used2={good:0,medium:0,weak:0,none:0};
+  P.slice(0,9).forEach((p,i)=>{const lat=(32.08412+(1300-p[1])*0.0000082).toFixed(5),lon=(34.78105+(p[0]-500)*0.0000097).toFixed(5);
+    const v=RS[p[2]][used2[p[2]]++%Math.max(1,RS[p[2]].length)];const m=String(12+i*3).padStart(2,"0");
+    rows+=`<tr class="sr"><td class="n">${i+2}</td><td>2026-12-16 09:${m}</td><td style="color:${STY[p[2]].k};font-weight:500">${R[p[2]]}</td><td>${lat}</td><td>${lon}</td><td>${v===undefined?"":v}</td></tr>`});
+  $("#sheet").innerHTML=rows;$("#csvfoot").textContent=`${P.length} בדיקות · הגיליון נשמר.`;
+})();
+
+// ---------- Features ----------
+const FEAT=[["map","#E5EFFB","#245990","מפות לא מקוונות","מתקינים אזור OpenStreetMap ועובדים גם בלי קליטה בכלל."],
+ ["folder","#E0F3E8","#087853","פרויקטים","כל אתר או מסלול בנפרד: סיכות, בדיקות וייצוא משלו."],
+ ["table_chart","#FFF0D6","#945700","גיליונות","שמירה או שיתוף כ־CSV, והוספת בדיקות מקובץ ייצוא אחר."],
+ ["language","#EEE7FB","#6B4FC8","שלוש שפות",`עברית · <bdi style="font-family:NAr">العربية</bdi> · <bdi dir="ltr" style="font-family:Inter">English</bdi>, עם תצוגה מלאה מימין לשמאל.`],
+ ["dark_mode","#E8E9ED","#242528","בהיר וכהה","לפי הגדרות הטלפון או לבחירתכם. כולל מפת רחובות כהה."],
+ ["lock","#FFE8EA","#B52F38","פרטיות מובנית","הבדיקות נשמרות במכשיר שלכם, ולא עולות לשום שרת."]];
+$("#fgrid").innerHTML=FEAT.map((f,i)=>`<div class="card" id="fc${i}"><div class="ci" style="background:${f[1]};color:${f[2]}">${icon(f[0])}</div><h3>${f[3]}</h3><p>${f[4]}</p></div>`).join("");
+
+// ---------- Timeline ----------
+const cl=x=>Math.max(0,Math.min(1,x));const P=(t,a,b)=>cl((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3),eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const eb=x=>{const c1=1.7,c3=c1+1;return x<=0?0:1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const lerp=(a,b,f)=>a+(b-a)*f;
+const st=(sel,o)=>{const e=typeof sel==="string"?$(sel):sel;for(const k in o)e.style[k]=o[k]};
+// fade in [a,a+d] and out [b,b+d]
+const win=(t,a,b,d=.5)=>eo(P(t,a,a+d))*(1-eio(P(t,b,b+d)));
+const typed=(s,t,a,b)=>s.slice(0,Math.round(s.length*P(t,a,b)));
+const mixc=(c1,c2,f)=>{const h=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));const a=h(c1),b=h(c2);return`rgb(${a.map((v,i)=>Math.round(lerp(v,b[i],f))).join(",")})`};
+const TAPS=[[5.6,"#logbtn"],[7.15,"#r-good"],[10.7,"#logbtn"],[11.8,"#detrow"],[14.9,"#donebtn"],[15.9,"#r-weak"],[22.2,"#layersbtn"],[23.0,"#mi-dark"],[24.9,"#morebtn"],[27.5,"#mm-image"],[29.2,"#lybtn"],[30.2,"#sw-cov"],[30.8,"#sw-route"],[31.4,"#sw-weak"],[33.0,"#sw-rssi"],[33.6,"#showbtn"],[35.4,"#sharebtn"],[36.95,"#backbtn"],[37.8,"#morebtn"],[38.6,"#mm-csv"],[41.6,"#projbtn"],[43.6,"#pnewbtn"],[45.7,"#pcreate"],[47.2,"#projbtn"],[48.4,"#prow-general"]];
+function ctr(sel){const sr=$("#screen").getBoundingClientRect(),k=sr.width/390,r=$(sel).getBoundingClientRect();return[(r.left+r.width/2-sr.left)/k,(r.top+r.height/2-sr.top)/k]}
+const T_END=62.0;const SH=10.2;const SHP=8.8;
+const WARP=JSON.parse(new URLSearchParams(location.search).get("warp")||"null");
+function warp(v){if(!WARP)return v;for(let i=1;i<WARP.length;i++){const [v0,a0]=WARP[i-1],[v1,a1]=WARP[i];if(v<=v1)return a0+(a1-a0)*(v-v0)/(v1-v0)}const [v0,a0]=WARP.at(-1);return a0+(v-v0)}
+window.VIDEO_END=WARP?WARP.at(-1)[0]:T_END;
+function render(vt){const t=warp(vt);
+  // Intro
+  const iv=1-eio(P(t,3.4,4.1));
+  st("#intro",{opacity:iv,transform:`translateY(${-30*eio(P(t,3.4,4.1))}px)`});
+  st("#i-icon",{opacity:eo(P(t,.2,.9)),transform:`scale(${lerp(.6,1,eb(P(t,.2,1.1)))})`});
+  st("#i-title",{opacity:eo(P(t,.8,1.5)),transform:`translateY(${30*(1-eo(P(t,.8,1.6)))}px)`});
+  st("#i-tag",{opacity:eo(P(t,1.3,2.0)),transform:`translateY(${24*(1-eo(P(t,1.3,2.1)))}px)`});
+  // Captions
+  const caps=[["#capA",4.3,10.4],["#capB",10.9,16.4],["#capC",16.9,24.3],["#capD",24.8,36.4],["#capE",36.9,31.0+SH],["#capP",41.6,31.0+SH+SHP]];
+  for(const [s,a,b] of caps){const v=win(t,a,b,.6);st(s,{opacity:v,transform:`translateX(${40*(1-eo(P(t,a,a+.7)))+(30*eio(P(t,b,b+.6)))}px)`})}
+  // Phone
+  const pin=eo(P(t,3.8,5.0)),pout=eio(P(t,31.0+SH+SHP,31.8+SH+SHP));
+  st("#phone",{opacity:pin*(1-pout),transform:`translate(${-(1-pin)*260-pout*200}px,${(1-pin)*40}px) scale(${1.1-0.04*(1-pin)})`});
+  // Map camera
+  let gps;
+  if(t<8.9)gps=[539,1259];else if(t<10.2)gps=along(lerp(0,60,eio(P(t,8.9,10.2))));
+  else if(t<C0)gps=along(60);else gps=along(lerp(60,routeLen.at(-1),P(t,C0,C1)));
+  const zoomOut=eio(P(t,23.6,24.8));const z=lerp(1.25,0.6,zoomOut);
+  const cam=[lerp(gps[0],609,zoomOut),lerp(gps[1],892,zoomOut)];
+  const cx=195,cy=430;
+  for(const id of ["mapL","mapD"]){
+    st("#"+id,{transform:`translate(${cx}px,${cy}px) scale(${z}) translate(${-cam[0]}px,${-cam[1]}px)`});
+    $(`#${id}gps`).setAttribute("transform",`translate(${gps[0]} ${gps[1]})`);
+    $(`#${id}gps .halo`).setAttribute("r",22+10*((t*0.9)%1));$(`#${id}gps .halo`).setAttribute("opacity",.24*(1-(t*0.9)%1));
+    pins.forEach((p,i)=>{const e=$(`#${id}p${i}`);const k=p[3]<0?1:eb(P(t,p[3],p[3]+.45));e.setAttribute("transform",`translate(${p[0]} ${p[1]}) scale(${k})`);e.style.opacity=(p[3]<0?1:cl((t-p[3])*6))*(1-eio(P(t,46.0,46.4))*(1-eo(P(t,48.8,49.3))))})
+  }
+  // Dark mode
+  const dk=eio(P(t,23.1,23.7));st("#mapD",{opacity:dk});
+  const scr=$("#screen");
+  scr.style.setProperty("--glass",`rgba(${Math.round(lerp(255,38,dk))},${Math.round(lerp(255,40,dk))},${Math.round(lerp(255,46,dk))},${lerp(.80,.78,dk)})`);
+  scr.style.setProperty("--rim",`rgba(255,255,255,${lerp(.95,.28,dk)})`);
+  scr.style.setProperty("--ink",mixc("#17181B","#F7F7F8",dk));
+  scr.style.setProperty("--div",`rgba(${dk>.5?"255,255,255":"0,0,0"},.16)`);
+  st("#attrib",{background:`rgba(${dk>.5?"30,32,38":"255,255,255"},.7)`,color:dk>.5?"#AAB":"#556"});
+  // Chip text
+  let chip="שתי בדיקות בסבב הזה";
+  if(t>=7.4&&t<8.3)chip="מאתרים את המיקום שלך…";else if(t>=8.3&&t<9.6)chip="נוספה סיכה: טוב";else if(t>=9.6&&t<16.4)chip="3 בדיקות בסבב הזה";
+  else if(t>=16.4&&t<16.7)chip="מאתרים את המיקום שלך…";else if(t>=16.7&&t<17.8)chip="נוספה סיכה: חלש";
+  else if(t>=17.8){const n=2+pins.filter(p=>p[3]>0&&p[3]<=t).length;chip=n+" בדיקות בסבב הזה"}
+  $("#chip").textContent=chip;
+  // Dialog
+  const d1=eo(P(t,6.0,6.3))*(1-eio(P(t,7.3,7.55))), d2=eo(P(t,10.95,11.25))*(1-eio(P(t,16.1,16.35)));const dv=Math.max(d1,d2);
+  st("#scrim",{opacity:dv,display:dv>0?"block":"none"});st("#dialog",{opacity:dv,display:dv>0?"block":"none",transform:`scale(${lerp(.92,1,dv)})`});
+  const pg=eio(P(t,12.0,12.3))*(1-eio(P(t,15.0,15.3)));
+  st("#pg1",{transform:`translateX(${-390*pg}px)`});st("#pg2",{transform:`translateX(${390*(1-pg)}px)`});
+  const hl=(id,a)=>st(id,{background:t>=a&&t<a+.45?"rgba(0,0,0,.07)":"transparent"});
+  hl("#r-good",7.1);hl("#r-weak",15.85);hl("#detrow",11.75);
+  const v=[["בסיס אלפא",12.4,13.0],["-87",13.2,13.5],["6.5",13.7,13.95],["446.00625",14.1,14.6]];
+  v.forEach(([s,a,b],i)=>{const on=t>=a-.15&&t<(v[i+1]?v[i+1][1]-.15:15.2);$("#f"+(i+1)).classList.toggle("on",on);$("#v"+(i+1)).innerHTML=(i?"<bdi dir=ltr>"+typed(s,t,a,b)+"</bdi>":typed(s,t,a,b))+(on?'<span class="caret"></span>':"")});
+  $("#detsum").innerHTML=t>=15?"תחנה: בסיס אלפא · RSSI: <bdi dir=ltr>-87</bdi> · יחס אות לרעש 6.5 dB":"תחנה, RSSI, SNR, תדר";
+  // Layers menu
+  const mv=eo(P(t,22.35,22.6))*(1-eio(P(t,23.15,23.35)));st("#menu",{opacity:mv,display:mv>0?"block":"none",transform:`scale(${lerp(.85,1,mv)})`});
+  st("#mi-dark",{background:t>=22.95&&t<23.3?"rgba(127,127,127,.18)":"transparent"});
+  st("#ck-dark",{opacity:t>=23.0?1:0});st("#ck-street",{opacity:t>=23.0?0:1});
+  // Export scene (local time e)
+  const e=t-24.6;
+  const mo=Math.max(eo(P(e,0.45,0.7))*(1-eio(P(e,3.0,3.2))),eo(P(e,13.35,13.6))*(1-eio(P(e,14.15,14.35))));
+  st("#more",{opacity:mo,display:mo>0?"block":"none",transform:`scale(${lerp(.86,1,mo)})`});
+  st("#mgrp",{background:`rgba(41,120,217,${(e<13?.16*win(e,1.0,2.6,.4):0).toFixed(3)})`});
+  st("#mm-image",{background:e>=2.85&&e<3.2?"rgba(127,127,127,.2)":"transparent",borderRadius:"14px"});
+  st("#mm-csv",{background:e>=13.95&&e<14.3?"rgba(127,127,127,.2)":"transparent",borderRadius:"14px"});
+  const im=eio(P(e,3.1,3.6))*(1-eio(P(e,12.45,12.85)));st("#imgscreen",{transform:`translateY(${(1-im)*844}px)`,display:im>0?"block":"none"});
+  const lp=eio(P(e,4.8,5.1))*(1-eio(P(e,9.2,9.5)));
+  st("#ipv",{transform:`translateX(${390*lp}px)`});st("#ily",{transform:`translateX(${-390*(1-lp)}px)`,display:lp>0?"block":"none"});
+  $("#ititle").textContent=lp>.5?"מה להציג":"תמונת מפה";st("#sharebtn",{opacity:1-lp});
+  st("#lyscroll",{transform:`translateY(${-lerp(0,360,eio(P(e,7.2,8.0)))}px)`});
+  const SW={dots:-1,cov:5.6,route:6.2,weak:6.8,good:-1,medium:-1,weakc:-1,none:-1,street:-1,grid:-1,rssi:8.4,coord:99};
+  for(const k in SW){const f=SW[k]<0?1:eo(P(e,SW[k],SW[k]+.22));const el=$("#sw-"+k),th=el.firstChild;
+    el.style.background=mixc("#E4E5E8","#242528",f);el.style.borderColor=mixc("#74777D","#242528",f);
+    const d=lerp(16,22,f);th.style.width=th.style.height=d+"px";th.style.marginTop=(-d/2)+"px";th.style.background=mixc("#74777D","#FFFFFF",f);
+    th.style.left=lerp(50-4-4-16,3,f)+"px";}
+  st("#lyCov",{opacity:eo(P(e,9.4,9.9))});st("#lyRoute",{opacity:eo(P(e,9.6,10.1))});st("#lyWeak",{opacity:eo(P(e,9.8,10.3))});st("#lyRssi",{opacity:eo(P(e,10.0,10.5))});
+  const sh=eo(P(e,11.0,11.4))*(1-eio(P(e,12.0,12.3)));st("#share",{transform:`translateY(${(1-sh)*340}px)`,display:sh>0?"block":"none"});
+  const cv=eo(P(e,14.4,14.85))*(1-eio(P(e,16.4,16.75)));st("#csv",{opacity:cv,display:cv>0?"block":"none",transform:`translateY(${(1-cv)*30}px) scale(${lerp(.94,1,cv)})`});
+  document.querySelectorAll("#sheet tr.sr").forEach((tr,i)=>{tr.style.opacity=eo(P(e,14.6+i*.09,14.9+i*.09))});
+  if(e>=14.6&&e<16.9)$("#chip").textContent="הגיליון נשמר.";
+  // Projects scene
+  const pv=Math.max(eo(P(t,41.8,42.2))*(1-eio(P(t,45.9,46.3))),eo(P(t,47.4,47.8))*(1-eio(P(t,48.6,49.0))));
+  st("#pscrim",{opacity:pv,display:pv>0?"block":"none"});st("#psheet",{transform:`translateY(${(1-pv)*490}px)`,display:pv>0?"block":"none"});
+  const pg2=eio(P(t,43.8,44.1))*(t<46.5?1:0);
+  st("#ps1",{transform:`translateX(${390*pg2}px)`});st("#ps2",{transform:`translateX(${-390*(1-pg2)}px)`});
+  $("#pname").innerHTML=typed("סיור עמק",t,44.4,45.3)+(t<45.6?'<span class="caret"></span>':"");
+  const inValley=t>=46.0&&t<48.7;const cur=inValley?"valley":"general";
+  for(const k of ["general","coast","hill","valley"]){$("#prow-"+k).classList.toggle("sel",k===cur);st("#cur-"+k,{display:k===cur?"block":"none"})}
+  st("#prow-valley",{display:t>=46.0?"flex":"none"});
+  st("#prow-general",{background:t>=48.35&&t<48.75?"#DDDEE2":""});
+  $("#projname").textContent=inValley?"סיור עמק":"כללי";
+  const ended=t>=49.2&&t<55;
+  st("#ic-add",{display:ended?"none":"inline-flex"});st("#ic-play",{display:ended?"inline-flex":"none"});$("#logtxt").textContent=ended?"התחלת סבב":"רישום בדיקה";
+  const chipEl=$("#chip");chipEl.classList.toggle("wrap",ended);st(chipEl,{display:(t>=46.7&&t<48.6)?"none":"block"});
+  if((t>=45.9&&t<46.7)||(t>=48.6&&t<49.2))chipEl.textContent="פותחים את הפרויקט…";
+  else if(ended)chipEl.textContent="הסבב הסתיים. כדי לתעד עוד בדיקות, התחילו סבב חדש.";
+
+  // Touch
+  let tv=0,tx=0,ty=0,ts=1;for(const [a,sel] of TAPS){if(t>=a-.25&&t<a+.35){tv=Math.sin(Math.PI*P(t,a-.25,a+.35));[tx,ty]=ctr(sel);ts=lerp(1.25,.85,P(t,a-.25,a+.1))}}
+  st("#touch",{opacity:tv,left:tx+"px",top:ty+"px",transform:`scale(${ts})`});
+  // Features
+  const tf=t-SH-SHP;const fv=win(tf,31.7,37.1,.6);st("#features",{opacity:fv>0?1:0,display:fv>0?"flex":"none"});
+  st("#fh",{opacity:win(tf,31.7,37.1,.6),transform:`translateY(${20*(1-eo(P(tf,31.7,32.4)))}px)`});
+  for(let i=0;i<6;i++){const a=32.1+i*.16;st("#fc"+i,{opacity:win(tf,a,37.1+i*.03,.6),transform:`translateY(${40*(1-eo(P(tf,a,a+.7)))}px)`})}
+  // Outro
+  const ov=eo(P(tf,37.7,38.5));st("#outro",{opacity:ov*(1-P(tf,42.3,43)),display:ov>0?"flex":"none",transform:`scale(${lerp(.96,1,ov)})`});
+}
+window.render=render;window.T_END=T_END;render(0);
+</script></body></html>

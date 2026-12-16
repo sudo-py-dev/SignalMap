@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Roboto;font-weight:400;src:url(node_modules/@fontsource/roboto/files/roboto-latin-400-normal.woff2)}
+@font-face{font-family:Roboto;font-weight:500;src:url(node_modules/@fontsource/roboto/files/roboto-latin-500-normal.woff2)}
+@font-face{font-family:Roboto;font-weight:700;src:url(node_modules/@fontsource/roboto/files/roboto-latin-700-normal.woff2)}
+@font-face{font-family:NHeb;font-weight:500;src:url(node_modules/@fontsource/noto-sans-hebrew/files/noto-sans-hebrew-hebrew-500-normal.woff2)}
+@font-face{font-family:NAr;font-weight:500;src:url(node_modules/@fontsource/noto-sans-arabic/files/noto-sans-arabic-arabic-500-normal.woff2)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#EEF0F3}
+body{font-family:Inter,Roboto,sans-serif;color:#151A22;-webkit-font-smoothing:antialiased}
+#stage{position:absolute;inset:0;overflow:hidden;
+  background:radial-gradient(1200px 900px at 10% 0%,#D7E4F3 0%,rgba(215,228,243,0) 70%),
+             radial-gradient(1100px 800px at 100% 100%,#E9E3DC 0%,rgba(233,227,220,0) 70%),#EEF0F3}
+.abs{position:absolute}
+.ico{display:inline-block;width:24px;height:24px;fill:currentColor;flex:none}
+/* Intro / outro */
+#intro,#outro{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.appicon{width:168px;height:168px;filter:drop-shadow(0 24px 40px rgba(18,69,142,.28))}
+.bigtitle{font-family:"Inter Display",Inter;font-weight:700;font-size:108px;letter-spacing:-3px;margin-top:34px}
+.tagline{font-size:34px;color:#4A5566;margin-top:14px;font-weight:400}
+.pills{display:flex;gap:14px;margin-top:40px}
+.pill{font-size:22px;font-weight:500;color:#12458E;background:rgba(41,120,217,.10);border:1px solid rgba(41,120,217,.18);padding:10px 22px;border-radius:999px}
+/* Captions */
+.cap{position:absolute;left:170px;top:0;width:720px;height:1080px;display:flex;flex-direction:column;justify-content:center}
+.kicker{font-size:22px;font-weight:600;letter-spacing:3px;text-transform:uppercase;color:#2978D9;margin-bottom:22px}
+.head{font-family:"Inter Display",Inter;font-weight:700;font-size:72px;line-height:1.04;letter-spacing:-2px}
+.sub{font-size:29px;line-height:1.45;color:#4A5566;margin-top:28px;max-width:640px}
+/* Phone */
+#phone{position:absolute;left:1270px;top:540px;width:414px;height:868px;margin:-434px 0 0 -207px;border-radius:62px;
+  background:linear-gradient(145deg,#2B2E34,#0D0E10);padding:12px;
+  box-shadow:0 60px 120px rgba(16,32,58,.30),0 18px 40px rgba(16,32,58,.18),inset 0 0 0 2px #3C4048}
+#screen{position:relative;width:390px;height:844px;border-radius:50px;overflow:hidden;background:#F2EFE9;font-family:Roboto,sans-serif}
+#mapwrap{position:absolute;inset:0;overflow:hidden}
+#mapL,#mapD{position:absolute;left:0;top:0;transform-origin:0 0}
+.statusbar{position:absolute;top:0;left:0;right:0;height:40px;display:flex;align-items:center;justify-content:space-between;padding:6px 30px 0;font-size:15px;font-weight:500;z-index:30;color:var(--ink)}
+.punch{position:absolute;top:13px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#000;z-index:31}
+.glass{background:var(--glass);backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6);
+  border:1px solid var(--rim);box-shadow:0 6px 22px rgba(15,30,52,.16);color:var(--ink)}
+#toolbar{position:absolute;top:46px;left:14px;right:14px;height:54px;border-radius:27px;display:flex;align-items:center;padding:0 6px 0 20px;z-index:10}
+#toolbar .proj{font-size:19px;font-weight:500;display:flex;align-items:center;gap:2px;flex:1}
+.ib{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:22px}
+.vdiv{width:1px;height:24px;background:var(--div)}
+#rail{position:absolute;right:14px;top:300px;width:54px;border-radius:27px;display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:4px;z-index:10}
+.hdiv{height:1px;width:26px;background:var(--div)}
+#dock{position:absolute;left:14px;right:14px;bottom:28px;z-index:10}
+#chip{position:absolute;left:0;bottom:70px;border-radius:18px;padding:8px 16px;font-size:15px;white-space:nowrap}
+#logbtn{height:58px;border-radius:29px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:18px;font-weight:500}
+#attrib{position:absolute;right:16px;bottom:96px;font-size:10.5px;color:#556;background:rgba(255,255,255,.7);padding:2px 7px;border-radius:8px;z-index:9}
+/* Dialog */
+#scrim{position:absolute;inset:0;background:rgba(10,14,20,.38);z-index:40}
+#dialog{position:absolute;left:16px;right:16px;top:50%;z-index:41;border-radius:30px;background:#EFEFF1;border:1px solid #fff;
+  box-shadow:0 30px 60px rgba(0,0,0,.25);overflow:hidden;height:496px;margin-top:-248px}
+.dpage{position:absolute;inset:0;padding:24px 22px}
+.dtitle{font-size:24px;font-weight:400;color:#17181B;margin:2px 0 14px 2px;display:flex;align-items:center;gap:10px}
+.rrow{display:flex;align-items:center;gap:16px;height:62px;padding:0 10px;border-radius:18px;font-size:18px;color:#17181B;position:relative}
+.badge{width:40px;height:40px;border-radius:13px;display:flex;align-items:center;justify-content:center}
+.drow{display:flex;align-items:center;gap:16px;padding:12px 10px;border-radius:18px;margin-top:6px;border-top:1px solid #DADBDF}
+.drow .t{font-size:17px;color:#17181B}.drow .s{font-size:13.5px;color:#46484F;margin-top:2px}
+.dact{position:absolute;right:22px;bottom:20px;display:flex;gap:8px}
+.tbtn{font-size:16px;font-weight:500;color:#242528;padding:11px 18px;border-radius:22px}
+.fbtn{font-size:16px;font-weight:500;color:#fff;background:#242528;padding:11px 24px;border-radius:22px}
+.field{position:relative;border:1.5px solid #73767B;border-radius:14px;height:56px;margin-top:16px;padding:0 16px;display:flex;align-items:center;font-size:17px;color:#17181B}
+.field .lab{position:absolute;left:12px;top:-10px;background:#EFEFF1;padding:0 5px;font-size:12.5px;color:#46484F}
+.field.on{border-color:#1261BE;border-width:2px}.field.on .lab{color:#1261BE}
+.help{font-size:12.5px;color:#46484F;margin:5px 0 0 16px}
+.caret{display:inline-block;width:2px;height:21px;background:#1261BE;margin-left:1px}
+/* touch */
+#touch{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,255,255,.55);border:2px solid rgba(20,40,70,.35);z-index:90;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+/* layers menu */
+#menu{position:absolute;right:76px;top:300px;width:250px;border-radius:22px;padding:8px 0;z-index:20;transform-origin:100% 40px}
+.mi{display:flex;align-items:center;gap:14px;padding:11px 18px;font-size:16px}
+.mi .grow{flex:1}
+.sw{width:40px;height:24px;border-radius:12px;background:var(--div);position:relative}.sw:after{content:"";position:absolute;left:4px;top:4px;width:16px;height:16px;border-radius:50%;background:#fff}
+.mdiv{height:1px;background:var(--div);margin:6px 18px}
+/* image screen */
+#imgscreen{position:absolute;inset:0;background:#F8F8F9;z-index:50;padding-top:44px}
+.itb{display:flex;align-items:center;height:56px;padding:0 8px;font-size:21px;color:#17181B}
+.itb .grow{flex:1;margin-left:6px}
+#paper{margin:6px 16px 0;height:372px;border-radius:22px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.08);overflow:hidden;position:relative}
+.sect{font-size:14px;font-weight:500;color:#46484F;margin:18px 22px 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 16px}
+.ch{display:flex;align-items:center;gap:6px;font-size:14.5px;padding:8px 14px 8px 10px;border-radius:12px;border:1px solid #C9CACE;color:#17181B;background:#fff}
+.ch .ico{width:20px;height:20px}
+.ch.sel{background:#DFE0E3;border-color:#DFE0E3}
+.priv{font-size:12.5px;color:#46484F;margin:18px 22px 0;line-height:1.4}
+#share{position:absolute;left:0;right:0;bottom:0;background:#F8F8F9;border-radius:28px 28px 0 0;z-index:60;padding:14px 22px 34px;box-shadow:0 -10px 40px rgba(0,0,0,.2)}
+.grab{width:36px;height:4px;border-radius:2px;background:#C4C6CB;margin:0 auto 18px}
+.tgts{display:flex;justify-content:space-between;margin-top:22px}
+.tg{width:68px;text-align:center;font-size:12.5px;color:#46484F}
+.tg .c{width:56px;height:56px;border-radius:50%;margin:0 auto 8px;display:flex;align-items:center;justify-content:center;color:#fff}
+/* features */
+#features{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#features h2{font-family:"Inter Display",Inter;font-size:66px;font-weight:700;letter-spacing:-2px;margin-bottom:56px}
+.grid{display:grid;grid-template-columns:repeat(3,470px);gap:28px}
+.card{background:rgba(255,255,255,.72);border:1px solid #fff;border-radius:30px;padding:34px 34px 36px;box-shadow:0 20px 50px rgba(16,32,58,.09)}
+.card .ci{width:60px;height:60px;border-radius:18px;display:flex;align-items:center;justify-content:center;margin-bottom:22px}
+.card .ci .ico{width:32px;height:32px}
+.card h3{font-size:30px;font-weight:650;letter-spacing:-.5px}
+.card p{font-size:21px;line-height:1.45;color:#4A5566;margin-top:10px}
+</style></head>
+<body><div id="stage">
+
+<div id="intro">
+  <svg class="appicon" id="i-icon" viewBox="0 0 108 108"><defs><linearGradient id="bg" x2="100%" y2="100%"><stop stop-color="#2978D9"/><stop offset="1" stop-color="#12458E"/></linearGradient></defs><rect x="4" y="4" width="100" height="100" rx="25" fill="url(#bg)"/><path fill="#fff" fill-rule="evenodd" d="M54 29C40 29 33 38 33 50C33 64 54 79 54 79C54 79 75 64 75 50C75 38 68 29 54 29ZM54 41A9 9 0 1 0 54 59A9 9 0 1 0 54 41Z"/></svg>
+  <div class="bigtitle" id="i-title">SignalMap</div>
+  <div class="tagline" id="i-tag">Log how a radio check went — and see where it happened.</div>
+</div>
+
+<div class="cap" id="capA"><div class="kicker">Log a check</div><div class="head">One tap after<br>every radio check.</div><div class="sub">Rate it Good, Medium, Weak or No contact. With an accurate GPS fix, SignalMap drops a pin right where you stand.</div></div>
+<div class="cap" id="capB"><div class="kicker">Add details</div><div class="head">Record what your<br>radio shows.</div><div class="sub">Station name, raw RSSI, SNR and frequency. Every field is optional and saved exactly as entered.</div></div>
+<div class="cap" id="capC"><div class="kicker">Survey the route</div><div class="head">Watch coverage<br>take shape.</div><div class="sub">Only accurate fixes get a pin — no location is ever guessed. Works on offline OpenStreetMap: Street, Dark streets or Survey.</div></div>
+<div class="cap" id="capD"><div class="kicker">Share results</div><div class="head">Turn a survey into<br>a map image.</div><div class="sub">Show coverage areas, the route line and weak areas, then share the image — or export a spreadsheet.</div></div>
+
+<div id="phone"><div id="screen">
+  <div id="mapwrap"><div id="mapL"></div><div id="mapD"></div></div>
+  <div class="punch"></div>
+  <div class="statusbar"><span>9:41</span><span style="display:flex;gap:6px;align-items:center">
+    <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+    <svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor" opacity=".5"/><rect x="2.5" y="2.5" width="15" height="7" rx="1.5" fill="currentColor"/><rect x="23.5" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".5"/></svg></span></div>
+  <div id="toolbar" class="glass"><div class="proj"><span id="projname">General</span><i data-i="keyboard_arrow_down"></i></div>
+    <div class="ib"><i data-i="list"></i></div><div class="vdiv"></div><div class="ib"><i data-i="more_vert"></i></div></div>
+  <div id="rail" class="glass"><div class="ib"><i data-i="search"></i></div><div class="hdiv"></div><div class="ib" id="layersbtn"><i data-i="layers"></i></div><div class="hdiv"></div><div class="ib" style="color:#1261BE" id="recenter"><i data-i="my_location"></i></div></div>
+  <div id="menu" class="glass">
+    <div class="mi"><i data-i="directions_car"></i><span class="grow">Driving view</span><span class="sw"></span></div>
+    <div class="mi"><i data-i="explore"></i><span class="grow">Reset map to north</span></div>
+    <div class="mdiv"></div>
+    <div class="mi" id="mi-street"><i data-i="light_mode"></i><span class="grow">Street</span><span id="ck-street"><i data-i="check"></i></span></div>
+    <div class="mi" id="mi-dark"><i data-i="dark_mode"></i><span class="grow">Dark streets</span><span id="ck-dark" style="opacity:0"><i data-i="check"></i></span></div>
+    <div class="mi"><i data-i="radar"></i><span class="grow">Survey</span></div>
+  </div>
+  <div id="attrib">© OpenStreetMap contributors</div>
+  <div id="dock"><div id="chip" class="glass">2 checks this survey</div>
+    <div id="logbtn" class="glass"><i data-i="add"></i><span>Log check</span></div></div>
+
+  <div id="scrim"></div>
+  <div id="dialog">
+    <div class="dpage" id="pg1">
+      <div class="dtitle">Log check</div>
+      <div id="rows"></div>
+      <div class="drow" id="detrow"><i data-i="edit_note"></i><div><div class="t">Add details</div><div class="s" id="detsum">Station, RSSI, SNR, frequency</div></div></div>
+      <div class="dact"><div class="tbtn">Cancel</div></div>
+    </div>
+    <div class="dpage" id="pg2">
+      <div class="dtitle"><i data-i="arrow_back"></i>Add details</div>
+      <div class="field" id="f1"><span class="lab">Station name (optional)</span><span id="v1"></span></div>
+      <div class="field" id="f2"><span class="lab">Signal strength (RSSI, optional)</span><span id="v2"></span></div>
+      <div class="help">Copy the reading from your radio, for example -87.</div>
+      <div class="field" id="f3"><span class="lab">Noise level (SNR, dB, optional)</span><span id="v3"></span></div>
+      <div class="field" id="f4"><span class="lab">Frequency (MHz, optional)</span><span id="v4"></span></div>
+      <div class="dact"><div class="tbtn">Back</div><div class="fbtn" id="donebtn">Done</div></div>
+    </div>
+  </div>
+
+  <div id="imgscreen">
+    <div class="itb"><div class="ib"><i data-i="arrow_back"></i></div><span class="grow">Map image</span><div class="ib" id="sharebtn"><i data-i="share"></i></div></div>
+    <div id="paper"></div>
+    <div class="sect">What to show</div>
+    <div class="chips">
+      <div class="ch sel" id="c0"><i data-i="circle"></i>Dots</div>
+      <div class="ch" id="c1"><i data-i="gradient"></i>Coverage areas</div>
+      <div class="ch" id="c2"><i data-i="route"></i>Route line</div>
+      <div class="ch" id="c3"><i data-i="track_changes"></i>Weak areas</div>
+    </div>
+    <div class="priv">The image may reveal where you surveyed even without coordinate labels. Review it before sharing.</div>
+  </div>
+  <div id="share"><div class="grab"></div>
+    <div style="display:flex;gap:14px;align-items:center"><div id="sharethumb" style="width:54px;height:54px;border-radius:12px;overflow:hidden;background:#fff;border:1px solid #ddd"></div>
+      <div><div style="font-size:16px;color:#17181B">SignalMap-map.png</div><div style="font-size:13px;color:#46484F;margin-top:3px">Image · PNG</div></div></div>
+    <div class="tgts">
+      <div class="tg"><div class="c" style="background:#2978D9"><i data-i="share"></i></div>Nearby</div>
+      <div class="tg"><div class="c" style="background:#248950"><i data-i="folder"></i></div>Files</div>
+      <div class="tg"><div class="c" style="background:#945700"><i data-i="image"></i></div>Gallery</div>
+      <div class="tg"><div class="c" style="background:#6B4FC8"><i data-i="download"></i></div>Save</div>
+    </div></div>
+  <div id="touch"></div>
+</div></div>
+
+<div id="features"><h2 id="fh">Built for the field.</h2><div class="grid" id="fgrid"></div></div>
+
+<div id="outro">
+  <svg class="appicon" viewBox="0 0 108 108"><rect x="4" y="4" width="100" height="100" rx="25" fill="url(#bg)"/><path fill="#fff" fill-rule="evenodd" d="M54 29C40 29 33 38 33 50C33 64 54 79 54 79C54 79 75 64 75 50C75 38 68 29 54 29ZM54 41A9 9 0 1 0 54 59A9 9 0 1 0 54 41Z"/></svg>
+  <div class="bigtitle">SignalMap</div>
+  <div class="tagline">Free · No ads · No account</div>
+  <div class="pills"><div class="pill">Android 8.0+</div><div class="pill">Download on GitHub Releases</div></div>
+</div>
+</div>
+<script src="icons.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const icon=(n,cls="ico")=>`<svg class="${cls}" viewBox="0 0 24 24">${ICONS[n]}</svg>`;
+const STY={good:{f:"#E0F3E8",k:"#087853",i:"check",l:"Good"},medium:{f:"#E5EFFB",k:"#245990",i:"remove",l:"Medium"},
+  weak:{f:"#FFF0D6",k:"#945700",i:"warning_amber",l:"Weak"},none:{f:"#FFE8EA",k:"#B52F38",i:"close",l:"No contact"}};
+$("#rows").innerHTML=Object.entries(STY).map(([k,s])=>`<div class="rrow" id="r-${k}"><div class="badge" style="background:${s.f};color:${s.k}">${icon(s.i)}</div>${s.l}</div>`).join("");
+document.querySelectorAll("i[data-i]").forEach(e=>e.outerHTML=icon(e.dataset.i));
+
+// ---------- Map ----------
+const W=1700,H=1900,S=120,O=60;
+let rnd=7;const R=()=>{rnd=(rnd*16807)%2147483647;return rnd/2147483647};
+const PAL={L:{bg:"#F2EFE9",bld:"#E2DBD1",bldS:"#D5CEC4",park:"#CDEBB0",water:"#AAD3DF",cas:"#D4CEC3",road:"#FFFFFF",maj:"#FCD6A4",majC:"#E3B37A",txt:"#6B6457"},
+         D:{bg:"#1B1F25",bld:"#262B33",bldS:"#2D333C",park:"#1F2E26",water:"#16283A",cas:"#14171C",road:"#3A414C",maj:"#5B513F",majC:"#2A261E",txt:"#8C96A4"}};
+const cells=[];rnd=11;
+for(let i=0;i<14;i++)for(let j=0;j<16;j++){cells.push({x:O+i*S,y:O+j*S,r:R(),r2:R(),r3:R()})}
+function mapSvg(p){
+  let s=`<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg"><rect width="${W}" height="${H}" fill="${p.bg}"/>`;
+  for(const c of cells){
+    const x=c.x+11,y=c.y+11,w=S-22;
+    if(c.r<0.12){s+=`<rect x="${x}" y="${y}" width="${w}" height="${w}" rx="6" fill="${p.park}"/>`;continue}
+    const n=c.r2<.5?2:3;
+    for(let a=0;a<n;a++)for(let b=0;b<2;b++){const bw=(w-(n-1)*6)/n,bh=(w-6)/2;
+      s+=`<rect x="${x+a*(bw+6)}" y="${y+b*(bh+6)}" width="${bw}" height="${bh}" rx="2" fill="${(a+b+(c.r3*3|0))%3?p.bld:p.bldS}"/>`}
+  }
+  s+=`<path d="M-50 380 C 300 300, 420 620, 760 520 S 1250 260, 1800 420" stroke="${p.water}" stroke-width="54" fill="none"/>`;
+  const line=(x1,y1,x2,y2,w,c)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+  let cas="",fill="",mj="",mjc="";
+  for(let i=0;i<=14;i++){const x=O+i*S-1;if(i===7){mjc+=line(x,0,x,H,22,p.majC);mj+=line(x,0,x,H,17,p.maj)}else{cas+=line(x,0,x,H,15,p.cas);fill+=line(x,0,x,H,11,p.road)}}
+  for(let j=0;j<=16;j++){const y=O+j*S-1;if(j===7){mjc+=line(0,y,W,y,22,p.majC);mj+=line(0,y,W,y,17,p.maj)}else{cas+=line(0,y,W,y,15,p.cas);fill+=line(0,y,W,y,11,p.road)}}
+  s+=cas+mjc+fill+mj;
+  s+=`<path d="M -40 1700 L 1700 260" stroke="${p.cas}" stroke-width="17" /><path d="M -40 1700 L 1700 260" stroke="${p.road}" stroke-width="13"/>`;
+  const lab=(x,y,t,r=0)=>`<text x="${x}" y="${y}" transform="rotate(${r} ${x} ${y})" font-family="Roboto" font-size="11" fill="${p.txt}" text-anchor="middle" dy="4">${t}</text>`;
+  s+=lab(470,899,"Harbor Road")+lab(899,760,"Cedar Avenue",-90)+lab(660,1139,"Oak Street")+lab(539,1060,"Mill Lane",-90)+lab(1250,899,"Harbor Road")+lab(400,370,"River Walk",-8);
+  return s+`<g class="pins"></g></svg>`;
+}
+$("#mapL").innerHTML=mapSvg(PAL.L);$("#mapD").innerHTML=mapSvg(PAL.D);
+
+// Route (map coords) and pins
+const route=[[539,1259],[539,1199],[539,899],[899,899],[899,539]];
+function segLen(a,b){return Math.hypot(b[0]-a[0],b[1]-a[1])}
+const routeLen=[0];for(let i=1;i<route.length;i++)routeLen.push(routeLen[i-1]+segLen(route[i-1],route[i]));
+function along(d){d=Math.max(0,Math.min(d,routeLen.at(-1)));for(let i=1;i<route.length;i++){if(d<=routeLen[i]){const f=(d-routeLen[i-1])/(routeLen[i]-routeLen[i-1]||1);return[route[i-1][0]+(route[i][0]-route[i-1][0])*f,route[i-1][1]+(route[i][1]-route[i-1][1])*f]}}return route.at(-1)}
+// [x,y,status,dropTime]
+const pins=[[539,1379,"good",-1],[419,1259,"medium",-1],[539,1259,"good",8.3],[539,1199,"weak",16.7]];
+const seq=["good","good","medium","good","medium","weak","none","weak","medium","good","good"];
+const C0=17.6,C1=22.0; // route walk window
+for(let k=0;k<seq.length;k++){const d=60+95*(k+1);const p=along(d);const tt=C0+(C1-C0)*((d-60)/(routeLen.at(-1)-60));pins.push([p[0],p[1],seq[k],tt])}
+for(const id of ["#mapL","#mapD"]){$(id+" .pins").innerHTML=`<g id="${id.slice(1)}gps"><circle r="26" fill="#007AFF" opacity=".16" class="halo"/><circle r="10" fill="#007AFF" stroke="#fff" stroke-width="3.5"/></g>`+pins.map((p,i)=>`<g id="${id.slice(1)}p${i}" transform="translate(${p[0]} ${p[1]})"><circle r="8.5" fill="${STY[p[2]].k}" stroke="#fff" stroke-width="3"/></g>`).join("")}
+
+// ---------- Export image paper ----------
+(function(){
+  const P=pins.map(p=>[p[0],p[1],p[2]]);const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]);
+  const minx=Math.min(...xs)-90,maxx=Math.max(...xs)+90,miny=Math.min(...ys)-90,maxy=Math.max(...ys)+90;
+  const sc=Math.min(358/(maxx-minx),300/(maxy-miny));const ox=(358-(maxx-minx)*sc)/2,oy=50+(300-(maxy-miny)*sc)/2;
+  const tx=p=>[ox+(p[0]-minx)*sc,oy+(p[1]-miny)*sc];
+  let g="";for(let x=0;x<358;x+=36)g+=`<line x1="${x}" y1="40" x2="${x}" y2="372" stroke="#8BA1B6" stroke-opacity=".3"/>`;for(let y=40;y<372;y+=36)g+=`<line x1="0" y1="${y}" x2="358" y2="${y}" stroke="#8BA1B6" stroke-opacity=".3"/>`;
+  const order=[1,0,2,3,...P.slice(4).map((_,i)=>i+4)];
+  let cov="";for(const p of P){const [x,y]=tx(p);cov+=`<circle cx="${x}" cy="${y}" r="34" fill="${STY[p[2]].k}" opacity=".30"/>`}
+  let rt="";const rp=P.slice(2);for(let i=1;i<rp.length;i++){const a=tx(rp[i-1]),b=tx(rp[i]);rt+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${STY[rp[i][2]].k}" stroke-width="4.5" stroke-linecap="round"/>`}
+  const wk=P.filter(p=>p[2]==="weak"||p[2]==="none").slice(-3).map(tx);const wx=wk.reduce((a,b)=>a+b[0],0)/wk.length,wy=wk.reduce((a,b)=>a+b[1],0)/wk.length;
+  let dots="";for(const p of P){const [x,y]=tx(p);dots+=`<circle cx="${x}" cy="${y}" r="6.5" fill="${STY[p[2]].k}" stroke="#fff" stroke-width="2.5"/>`}
+  const svg=`<svg width="358" height="372" viewBox="0 0 358 372">
+   <text x="18" y="30" font-family="Roboto" font-weight="500" font-size="16" fill="#172534">SignalMap survey</text>
+   <text x="340" y="30" font-family="Roboto" font-size="11.5" fill="#415268" text-anchor="end">${P.length} plotted • 0 checks without GPS</text>
+   <g>${g}</g><g id="lyCov" filter="url(#bl)">${cov}</g><g id="lyRoute">${rt}</g>
+   <g id="lyWeak"><circle cx="${wx}" cy="${wy}" r="44" fill="none" stroke="#B52F38" stroke-width="2.5" stroke-dasharray="6 5"/><rect x="${wx-46}" y="${wy+50}" width="92" height="20" rx="10" fill="#fff" fill-opacity=".95"/><text x="${wx}" y="${wy+64}" font-family="Roboto" font-size="11" fill="#B52F38" text-anchor="middle">3 weak checks</text></g>
+   <g>${dots}</g>
+   <g transform="translate(326 346)"><circle r="16" fill="#F1F4F8" stroke="#D5DCE5"/><path d="M0 -11 L5 2 L0 0 L-5 2Z" fill="#B52F38"/><text y="11" font-family="Roboto" font-size="8" font-weight="700" text-anchor="middle" fill="#172534">N</text></g>
+   <defs><filter id="bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter></defs></svg>`;
+  $("#paper").innerHTML=svg;$("#sharethumb").innerHTML=svg.replace('width="358" height="372"','width="54" height="54"');
+})();
+
+// ---------- Features ----------
+const FEAT=[["map","#E5EFFB","#245990","Offline maps","Install an OpenStreetMap area and survey with no signal at all."],
+ ["folder","#E0F3E8","#087853","Projects","Keep each site or route separate: its own pins, checks and exports."],
+ ["table_chart","#FFF0D6","#945700","Spreadsheets","Save or share a CSV, and add checks back from another export."],
+ ["language","#EEE7FB","#6B4FC8","Three languages",`English · <bdi dir="rtl" style="font-family:NHeb">עברית</bdi> · <bdi dir="rtl" style="font-family:NAr">العربية</bdi>, with full right-to-left layout.`],
+ ["dark_mode","#E8E9ED","#242528","Light & dark","Follows your phone, or pick a theme. Dark streets map included."],
+ ["lock","#FFE8EA","#B52F38","Private by design","Checks stay on your device. No account, no ads, no uploads."]];
+$("#fgrid").innerHTML=FEAT.map((f,i)=>`<div class="card" id="fc${i}"><div class="ci" style="background:${f[1]};color:${f[2]}">${icon(f[0])}</div><h3>${f[3]}</h3><p>${f[4]}</p></div>`).join("");
+
+// ---------- Timeline ----------
+const cl=x=>Math.max(0,Math.min(1,x));const P=(t,a,b)=>cl((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3),eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const eb=x=>{const c1=1.7,c3=c1+1;return x<=0?0:1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const lerp=(a,b,f)=>a+(b-a)*f;
+const st=(sel,o)=>{const e=typeof sel==="string"?$(sel):sel;for(const k in o)e.style[k]=o[k]};
+// fade in [a,a+d] and out [b,b+d]
+const win=(t,a,b,d=.5)=>eo(P(t,a,a+d))*(1-eio(P(t,b,b+d)));
+const typed=(s,t,a,b)=>s.slice(0,Math.round(s.length*P(t,a,b)));
+const mixc=(c1,c2,f)=>{const h=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));const a=h(c1),b=h(c2);return`rgb(${a.map((v,i)=>Math.round(lerp(v,b[i],f))).join(",")})`};
+const TAPS=[[5.6,"#logbtn"],[7.15,"#r-good"],[10.7,"#logbtn"],[11.8,"#detrow"],[14.9,"#donebtn"],[15.9,"#r-weak"],[22.2,"#layersbtn"],[23.0,"#mi-dark"],[25.95,"#c1"],[26.75,"#c2"],[27.55,"#c3"],[28.4,"#sharebtn"]];
+function ctr(sel){const sr=$("#screen").getBoundingClientRect(),k=sr.width/390,r=$(sel).getBoundingClientRect();return[(r.left+r.width/2-sr.left)/k,(r.top+r.height/2-sr.top)/k]}
+const T_END=43;
+function render(t){
+  // Intro
+  const iv=1-eio(P(t,3.4,4.1));
+  st("#intro",{opacity:iv,transform:`translateY(${-30*eio(P(t,3.4,4.1))}px)`});
+  st("#i-icon",{opacity:eo(P(t,.2,.9)),transform:`scale(${lerp(.6,1,eb(P(t,.2,1.1)))})`});
+  st("#i-title",{opacity:eo(P(t,.8,1.5)),transform:`translateY(${30*(1-eo(P(t,.8,1.6)))}px)`});
+  st("#i-tag",{opacity:eo(P(t,1.3,2.0)),transform:`translateY(${24*(1-eo(P(t,1.3,2.1)))}px)`});
+  // Captions
+  const caps=[["#capA",4.3,10.4],["#capB",10.9,16.4],["#capC",16.9,24.3],["#capD",24.8,31.0]];
+  for(const [s,a,b] of caps){const v=win(t,a,b,.6);st(s,{opacity:v,transform:`translateX(${-40*(1-eo(P(t,a,a+.7)))+(-30*eio(P(t,b,b+.6)))}px)`})}
+  // Phone
+  const pin=eo(P(t,3.8,5.0)),pout=eio(P(t,31.0,31.8));
+  st("#phone",{opacity:pin*(1-pout),transform:`translate(${(1-pin)*260+pout*200}px,${(1-pin)*40}px) scale(${1.1-0.04*(1-pin)})`});
+  // Map camera
+  let gps;
+  if(t<8.9)gps=[539,1259];else if(t<10.2)gps=along(lerp(0,60,eio(P(t,8.9,10.2))));
+  else if(t<C0)gps=along(60);else gps=along(lerp(60,routeLen.at(-1),P(t,C0,C1)));
+  const zoomOut=eio(P(t,23.6,24.8));const z=lerp(1.25,0.6,zoomOut);
+  const cam=[lerp(gps[0],709,zoomOut),lerp(gps[1],892,zoomOut)];
+  const cx=195,cy=430;
+  for(const id of ["mapL","mapD"]){
+    st("#"+id,{transform:`translate(${cx}px,${cy}px) scale(${z}) translate(${-cam[0]}px,${-cam[1]}px)`});
+    $(`#${id}gps`).setAttribute("transform",`translate(${gps[0]} ${gps[1]})`);
+    $(`#${id}gps .halo`).setAttribute("r",22+10*((t*0.9)%1));$(`#${id}gps .halo`).setAttribute("opacity",.24*(1-(t*0.9)%1));
+    pins.forEach((p,i)=>{const e=$(`#${id}p${i}`);const k=p[3]<0?1:eb(P(t,p[3],p[3]+.45));e.setAttribute("transform",`translate(${p[0]} ${p[1]}) scale(${k})`);e.style.opacity=p[3]<0?1:cl((t-p[3])*6)})
+  }
+  // Dark mode
+  const dk=eio(P(t,23.1,23.7));st("#mapD",{opacity:dk});
+  const scr=$("#screen");
+  scr.style.setProperty("--glass",`rgba(${Math.round(lerp(255,38,dk))},${Math.round(lerp(255,40,dk))},${Math.round(lerp(255,46,dk))},${lerp(.80,.78,dk)})`);
+  scr.style.setProperty("--rim",`rgba(255,255,255,${lerp(.95,.28,dk)})`);
+  scr.style.setProperty("--ink",mixc("#17181B","#F7F7F8",dk));
+  scr.style.setProperty("--div",`rgba(${dk>.5?"255,255,255":"0,0,0"},.16)`);
+  st("#attrib",{background:`rgba(${dk>.5?"30,32,38":"255,255,255"},.7)`,color:dk>.5?"#AAB":"#556"});
+  // Chip text
+  let chip="2 checks this survey";
+  if(t>=7.4&&t<8.3)chip="Getting your GPS location…";else if(t>=8.3&&t<9.6)chip="Pinned: Good";else if(t>=9.6&&t<16.4)chip="3 checks this survey";
+  else if(t>=16.4&&t<16.7)chip="Getting your GPS location…";else if(t>=16.7&&t<17.8)chip="Pinned: Weak";
+  else if(t>=17.8){const n=2+pins.filter(p=>p[3]>0&&p[3]<=t).length;chip=n+" checks this survey"}
+  $("#chip").textContent=chip;
+  // Dialog
+  const d1=eo(P(t,6.0,6.3))*(1-eio(P(t,7.3,7.55))), d2=eo(P(t,10.95,11.25))*(1-eio(P(t,16.1,16.35)));const dv=Math.max(d1,d2);
+  st("#scrim",{opacity:dv,display:dv>0?"block":"none"});st("#dialog",{opacity:dv,display:dv>0?"block":"none",transform:`scale(${lerp(.92,1,dv)})`});
+  const pg=eio(P(t,12.0,12.3))*(1-eio(P(t,15.0,15.3)));
+  st("#pg1",{transform:`translateX(${-390*pg}px)`});st("#pg2",{transform:`translateX(${390*(1-pg)}px)`});
+  const hl=(id,a)=>st(id,{background:t>=a&&t<a+.45?"rgba(0,0,0,.07)":"transparent"});
+  hl("#r-good",7.1);hl("#r-weak",15.85);hl("#detrow",11.75);
+  const v=[["Base Alpha",12.4,13.0],["-87",13.2,13.5],["6.5",13.7,13.95],["446.00625",14.1,14.6]];
+  v.forEach(([s,a,b],i)=>{const on=t>=a-.15&&t<(v[i+1]?v[i+1][1]-.15:15.2);$("#f"+(i+1)).classList.toggle("on",on);$("#v"+(i+1)).innerHTML=typed(s,t,a,b)+(on?'<span class="caret"></span>':"")});
+  $("#detsum").textContent=t>=15?"Station: Base Alpha · RSSI: -87 · SNR 6.5 dB · 446.00625 MHz":"Station, RSSI, SNR, frequency";
+  // Layers menu
+  const mv=eo(P(t,22.35,22.6))*(1-eio(P(t,23.15,23.35)));st("#menu",{opacity:mv,display:mv>0?"block":"none",transform:`scale(${lerp(.85,1,mv)})`});
+  st("#mi-dark",{background:t>=22.95&&t<23.3?"rgba(127,127,127,.18)":"transparent"});
+  st("#ck-dark",{opacity:t>=23.0?1:0});st("#ck-street",{opacity:t>=23.0?0:1});
+  // Image screen
+  const im=eio(P(t,24.9,25.45));st("#imgscreen",{transform:`translateY(${(1-im)*844}px)`,display:im>0?"block":"none"});
+  [[1,26.0],[2,26.8],[3,27.6]].forEach(([i,a])=>{$("#c"+i).classList.toggle("sel",t>=a)});
+  st("#lyCov",{opacity:eo(P(t,26.0,26.5))});st("#lyRoute",{opacity:eo(P(t,26.8,27.3))});st("#lyWeak",{opacity:eo(P(t,27.6,28.1))});
+  const sh=eo(P(t,28.65,29.1));st("#share",{transform:`translateY(${(1-sh)*320}px)`,display:sh>0?"block":"none"});
+  // Touch
+  let tv=0,tx=0,ty=0,ts=1;for(const [a,sel] of TAPS){if(t>=a-.25&&t<a+.35){tv=Math.sin(Math.PI*P(t,a-.25,a+.35));[tx,ty]=ctr(sel);ts=lerp(1.25,.85,P(t,a-.25,a+.1))}}
+  st("#touch",{opacity:tv,left:tx+"px",top:ty+"px",transform:`scale(${ts})`});
+  // Features
+  const fv=win(t,31.7,37.1,.6);st("#features",{opacity:fv>0?1:0,display:fv>0?"flex":"none"});
+  st("#fh",{opacity:win(t,31.7,37.1,.6),transform:`translateY(${20*(1-eo(P(t,31.7,32.4)))}px)`});
+  for(let i=0;i<6;i++){const a=32.1+i*.16;st("#fc"+i,{opacity:win(t,a,37.1+i*.03,.6),transform:`translateY(${40*(1-eo(P(t,a,a+.7)))}px)`})}
+  // Outro
+  const ov=eo(P(t,37.7,38.5));st("#outro",{opacity:ov*(1-P(t,42.3,43)),display:ov>0?"flex":"none",transform:`scale(${lerp(.96,1,ov)})`});
+}
+window.render=render;window.T_END=T_END;render(0);
+</script></body></html>
