@@ -32,11 +32,18 @@ jobs:
           fi
           [[ "$kind" == 'commit' && "$target" =~ ^[a-f0-9]{40}([a-f0-9]{24})?$ ]]
           if [[ "$target" != "$SOURCE_COMMIT" ]]; then
-            # One-time backfill: only the already released v0.2.1 tag may build from an
-            # ancestor of main; every other tag must sit at the main head.
-            [[ "$VERSION_TAG" == 'v0.2.1' && "$target" == 'c253846e2acf1cdeacbc1efe5dde85032b04c4d509215c3d9a16b9e3b2c62450' ]]
-            status="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${target}...${SOURCE_COMMIT}" | jq -r .status)"
-            [[ "$status" == 'behind' ]]
+            if [[ "$VERSION_TAG" == 'v0.2.2' ]]; then
+              # Recover the already tagged source without moving the tag.
+              [[ "$target" == '932db1bd42b0821b7e5d4f88e7b0204f47a779e3c0de4acbd777389109a7e6ba' ]]
+              compare="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${target}...${SOURCE_COMMIT}")"
+              [[ "$(jq -er .merge_base_commit.sha <<< "$compare")" == "$target" ]]
+            else
+              # One-time backfill: only the already released v0.2.1 tag may build from an
+              # ancestor of main; every other tag must sit at the main head.
+              [[ "$VERSION_TAG" == 'v0.2.1' && "$target" == 'c253846e2acf1cdeacbc1efe5dde85032b04c4d509215c3d9a16b9e3b2c62450' ]]
+              status="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${target}...${SOURCE_COMMIT}" | jq -r .status)"
+              [[ "$status" == 'behind' ]]
+            fi
           fi
           echo "Building $VERSION_TAG source commit $target (dispatched from $SOURCE_COMMIT)"
           archive="$(mktemp)"
@@ -73,7 +80,7 @@ jobs:
             --out "$apk" "$scratch/aligned.apk"
           aab="$RUNNER_TEMP/candidate/SignalMap-release.aab"
           jarsigner -keystore "$scratch/release.p12" -storetype PKCS12 \
-            -storepass env:SIGNING_PASSWORD -keypass env:SIGNING_PASSWORD \
+            -storepass:env SIGNING_PASSWORD -keypass:env SIGNING_PASSWORD \
             -signedjar "$aab" app/build/outputs/bundle/release/app-release.aab signalmap
           jarsigner -verify "$aab"
           unset SIGNING_PASSWORD
