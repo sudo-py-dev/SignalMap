@@ -653,127 +653,123 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
                 val checkDock: @Composable () -> Unit = {
-                    // One dock capsule: the state line above, the labeled Log check action below. Neither row
-                    // moves between the idle, picked-spot and search states.
-                    // Same edge margin, pill shape and inner padding as the top bar capsule.
-                    GlassPanel(
+                    // One glass level only: the search pill while searching, otherwise the Log check pill,
+                    // with any state line as plain text above it. No glass container wraps another.
+                    Column(
                         Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS)
                             .testTag("home-dock"),
-                        shape = GlassActionShape,
-                        overContent = mapVisible,
+                        verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceS, vertical = Dimens.spaceS),
-                            verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
-                        ) {
-                            val picked = pickedPoint
-                            val showPicked = mapVisible && picked != null && !busy && !stopped
-                            when {
-                                mapVisible && searchingMap -> {
-                                    val active = mapRegionFor(mapArchive)
-                                    val installed = PublishedMapRegions.mapNotNull { region ->
-                                        region.installedFile(mapPackDirectory)?.let { region to it.lastModified() }
-                                    }.sortedWith(
-                                        compareByDescending<Pair<MapRegion, Long>> { it.first == active }
-                                            .thenByDescending { it.second }
-                                            .thenBy { it.first.id },
-                                    ).map { it.first }
-                                    MapSearchBar(
-                                        installed = installed,
-                                        onClose = { mapSearchOpen = false },
-                                        onSelect = { result ->
-                                            val archive = result.region?.installedFile(mapPackDirectory)
-                                            if (result.region == null || archive != null) {
-                                                stopFollowing()
-                                                if (archive == null) {
-                                                    showRecenterOverview = true
-                                                } else if (archive != mapArchive) {
-                                                    activateMapPack(archive)
-                                                } else {
-                                                    showRecenterOverview = false
-                                                }
-                                                mapSearchTarget = result.name
+                        val picked = pickedPoint
+                        val showPicked = mapVisible && picked != null && !busy && !stopped
+                        when {
+                            mapVisible && searchingMap -> {
+                                val active = mapRegionFor(mapArchive)
+                                val installed = PublishedMapRegions.mapNotNull { region ->
+                                    region.installedFile(mapPackDirectory)?.let { region to it.lastModified() }
+                                }.sortedWith(
+                                    compareByDescending<Pair<MapRegion, Long>> { it.first == active }
+                                        .thenByDescending { it.second }
+                                        .thenBy { it.first.id },
+                                ).map { it.first }
+                                MapSearchBar(
+                                    installed = installed,
+                                    onClose = { mapSearchOpen = false },
+                                    onSelect = { result ->
+                                        val archive = result.region?.installedFile(mapPackDirectory)
+                                        if (result.region == null || archive != null) {
+                                            stopFollowing()
+                                            if (archive == null) {
+                                                showRecenterOverview = true
+                                            } else if (archive != mapArchive) {
+                                                activateMapPack(archive)
+                                            } else {
+                                                showRecenterOverview = false
                                             }
-                                            mapSearchOpen = false
-                                        },
-                                    )
+                                            mapSearchTarget = result.name
+                                        }
+                                        mapSearchOpen = false
+                                    },
+                                )
+                            }
+
+                            showPicked -> PickedPointRow(onClear = {
+                                pickedPoint = null
+                                following = true
+                                recenterRequest++
+                            })
+
+                            else -> {
+                                val notice = survey.status
+                                val line: String = when {
+                                    busy && notice != null -> stringResource(notice.message)
+                                    !ready && notice != null -> stringResource(notice.message)
+                                    changingProject -> stringResource(R.string.project_opening)
+                                    imageLoading || sharing -> stringResource(R.string.preparing_image)
+                                    status == R.string.csv_imported || status == R.string.csv_import_empty || status == R.string.csv_import_failed -> stringResource(status)
+                                    stopped -> stringResource(R.string.survey_ended)
+                                    status != 0 -> stringResource(status)
+                                    notice?.result != null -> stringResource(notice.message, stringResource(notice.result.label))
+                                    notice != null -> stringResource(notice.message)
+                                    !ready -> stringResource(R.string.loading)
+                                    liveRows != null -> pluralStringResource(R.plurals.survey_checks, liveRows, liveRows)
+                                    else -> stringResource(R.string.map_home_hint)
                                 }
-
-                                showPicked -> PickedPointRow(onClear = {
-                                    pickedPoint = null
-                                    following = true
-                                    recenterRequest++
-                                })
-
-                                else -> {
-                                    val notice = survey.status
-                                    val line: String = when {
-                                        busy && notice != null -> stringResource(notice.message)
-                                        !ready && notice != null -> stringResource(notice.message)
-                                        changingProject -> stringResource(R.string.project_opening)
-                                        imageLoading || sharing -> stringResource(R.string.preparing_image)
-                                        status == R.string.csv_imported || status == R.string.csv_import_empty || status == R.string.csv_import_failed -> stringResource(status)
-                                        stopped -> stringResource(R.string.survey_ended)
-                                        status != 0 -> stringResource(status)
-                                        notice?.result != null -> stringResource(notice.message, stringResource(notice.result.label))
-                                        notice != null -> stringResource(notice.message)
-                                        !ready -> stringResource(R.string.loading)
-                                        liveRows != null -> pluralStringResource(R.plurals.survey_checks, liveRows, liveRows)
-                                        else -> stringResource(R.string.map_home_hint)
-                                    }
-                                    // A status line, not a control, so it only needs room for the text.
-                                    Box(
-                                        Modifier.fillMaxWidth().padding(vertical = Dimens.spaceXs),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
+                                // The idle hint is dropped so the closed dock is just the Log check pill;
+                                // real status messages stay as a small glass chip of plain text.
+                                if (line != stringResource(R.string.map_home_hint)) {
+                                    GlassPanel(shape = GlassActionShape, overContent = mapVisible) {
                                         Text(
                                             line,
-                                            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                            Modifier.padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXs)
+                                                .semantics { liveRegion = LiveRegionMode.Polite },
                                             textAlign = TextAlign.Center,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             style = MaterialTheme.typography.bodyMedium,
                                         )
                                     }
                                 }
                             }
-                            if (mapVisible) {
-                                val actionLabel = stringResource(
-                                    when {
-                                        survey.deleting -> R.string.removing_check
-                                        busy -> R.string.saving
-                                        stopped -> R.string.survey_start
-                                        else -> R.string.log_check
-                                    },
-                                )
-                                val onCheckAction = {
-                                    mapSearchOpen = false
-                                    if (stopped) {
-                                        status = 0
-                                        survey.startSurvey()
-                                    } else {
-                                        options = true
-                                    }
+                        }
+                        // While search is active the bottom shows only the search pill.
+                        if (mapVisible && !searchingMap) {
+                            val actionLabel = stringResource(
+                                when {
+                                    survey.deleting -> R.string.removing_check
+                                    busy -> R.string.saving
+                                    stopped -> R.string.survey_start
+                                    else -> R.string.log_check
+                                },
+                            )
+                            val onCheckAction = {
+                                mapSearchOpen = false
+                                if (stopped) {
+                                    status = 0
+                                    survey.startSurvey()
+                                } else {
+                                    options = true
                                 }
-                                val checkEnabled = ready && !busy && !changingProject
-                                GlassAction(
-                                    onClick = onCheckAction,
-                                    enabled = checkEnabled,
-                                    overContent = true,
-                                    height = Dimens.touchTarget,
-                                    modifier = Modifier.fillMaxWidth().testTag("log-check").semantics { contentDescription = actionLabel },
-                                ) {
-                                    if (busy) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(Dimens.inlineProgress),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            strokeWidth = Dimens.progressStroke,
-                                        )
-                                    } else {
-                                        Icon(if (stopped) Icons.Outlined.PlayArrow else Icons.Outlined.Add, null)
-                                    }
-                                    Spacer(Modifier.size(Dimens.spaceS))
-                                    Text(actionLabel)
+                            }
+                            val checkEnabled = ready && !busy && !changingProject
+                            GlassAction(
+                                onClick = onCheckAction,
+                                enabled = checkEnabled,
+                                overContent = true,
+                                height = Dimens.primaryControl,
+                                modifier = Modifier.fillMaxWidth().testTag("log-check").semantics { contentDescription = actionLabel },
+                            ) {
+                                if (busy) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(Dimens.inlineProgress),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        strokeWidth = Dimens.progressStroke,
+                                    )
+                                } else {
+                                    Icon(if (stopped) Icons.Outlined.PlayArrow else Icons.Outlined.Add, null)
                                 }
+                                Spacer(Modifier.size(Dimens.spaceS))
+                                Text(actionLabel)
                             }
                         }
                     }
@@ -781,7 +777,8 @@ class MainActivity : AppCompatActivity() {
                 SurveyBottomBar(
                     offlineMaps = offlineMaps.takeIf { showOfflineAction && !searchingMap },
                     checkDock = checkDock,
-                    modifier = if (searchingMap) Modifier.imePadding() else Modifier,
+                    // Always lift the dock above the keyboard, whichever way search was opened or closed.
+                    modifier = Modifier.imePadding(),
                 )
             },
         ) { insets ->
