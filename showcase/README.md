@@ -11,6 +11,7 @@ From `source/`:
 1. `npm install`, which installs the fonts and Material icons.
 2. Narration: `pip install "blue-onnx[hebrew]"`, download `notmax123/BlueV3-onnx` from Hugging Face into `models/bluev3`, then run `python vo.py david`. The narration text is in `lines.json`.
 3. Frames: `node render_he.js silent_he.mp4 30` (needs Playwright and ffmpeg). `warp.json` stretches each scene to fit its narration line.
-4. Mix the narration clips at the scene start times and mux them with ffmpeg.
+4. Music: `python music.py` synthesizes the original background track (`music.wav`).
+5. Mix the narration clips at the scene start times, lay the music under them (ducked with ffmpeg `sidechaincompress`) and mux with the video.
 
 `index.html` is the English layout, without narration.
