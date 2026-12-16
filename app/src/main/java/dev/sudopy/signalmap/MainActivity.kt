@@ -719,15 +719,18 @@ class MainActivity : AppCompatActivity() {
                                 // The idle hint is dropped so the closed dock is just the Log check pill;
                                 // real status messages stay as a small glass chip of plain text.
                                 if (line != stringResource(R.string.map_home_hint)) {
-                                    GlassPanel(shape = GlassActionShape, overContent = mapVisible) {
-                                        Text(
-                                            line,
-                                            Modifier.padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXs)
-                                                .semantics { liveRegion = LiveRegionMode.Polite },
-                                            textAlign = TextAlign.Center,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                        )
+                                    // Start edge, the same edge as the map credit, so the two pills line up.
+                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                                        GlassPanel(shape = GlassActionShape, overContent = mapVisible) {
+                                            Text(
+                                                line,
+                                                Modifier.padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXs)
+                                                    .semantics { liveRegion = LiveRegionMode.Polite },
+                                                textAlign = TextAlign.Center,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                            )
+                                        }
                                     }
                                 }
                             }
