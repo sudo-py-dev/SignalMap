@@ -14,12 +14,14 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -75,30 +77,57 @@ import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 internal fun GlassToolbar(
     title: @Composable () -> Unit,
     navigation: (@Composable () -> Unit)? = null,
+    capsule: Boolean = false,
+    overContent: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    Row(
-        Modifier.fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-            .heightIn(min = Dimens.toolbarHeight)
-            .padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXs),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        navigation?.invoke()
-        Box(Modifier.weight(1f)) {
-            ProvideTextStyle(MaterialTheme.typography.titleLarge, title)
+    val bar: @Composable () -> Unit = {
+        Row(
+            Modifier.fillMaxWidth()
+                .heightIn(min = Dimens.toolbarHeight)
+                .padding(horizontal = if (capsule) Dimens.spaceM else Dimens.spaceL, vertical = Dimens.spaceXs),
+            horizontalArrangement = Arrangement.spacedBy(if (capsule) Dimens.spaceS else Dimens.spaceM),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            navigation?.invoke()
+            Box(Modifier.weight(1f)) {
+                ProvideTextStyle(MaterialTheme.typography.titleLarge, title)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS), verticalAlignment = Alignment.CenterVertically, content = actions)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS), verticalAlignment = Alignment.CenterVertically, content = actions)
+    }
+    if (capsule) {
+        // One capsule for the whole top plane, so the picker and actions read as a single bar.
+        Column(
+            Modifier.fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXs),
+        ) {
+            GlassPanel(Modifier.fillMaxWidth(), shape = GlassActionShape, overContent = overContent) { bar() }
+        }
+    } else {
+        Box(
+            Modifier.fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+        ) { bar() }
     }
 }
 
+/** A thin vertical separator between grouped controls in one capsule, the same weight as [GlassDivider]. */
 @Composable
-internal fun ProjectPickerButton(label: String, ready: Boolean, enabled: Boolean, overContent: Boolean, onClick: () -> Unit) {
+internal fun GlassVerticalDivider(modifier: Modifier = Modifier) {
+    Box(
+        modifier.height(Dimens.spaceXl).width(Dimens.border)
+            .background(MaterialTheme.colorScheme.outline.copy(alpha = SignalMapAlpha.divider)),
+    )
+}
+
+@Composable
+internal fun ProjectPickerButton(label: String, ready: Boolean, enabled: Boolean, overContent: Boolean, embedded: Boolean = false, onClick: () -> Unit) {
     val view = LocalView.current
     val actionLabel = stringResource(R.string.projects)
     val colors = MaterialTheme.colorScheme
-    GlassPanel(shape = GlassActionShape, overContent = overContent) {
+    val row: @Composable () -> Unit = {
         Row(
             Modifier.testTag("project-picker").heightIn(min = Dimens.touchTarget)
                 .clickable(enabled = enabled, role = Role.Button, onClickLabel = actionLabel) {
@@ -120,6 +149,8 @@ internal fun ProjectPickerButton(label: String, ready: Boolean, enabled: Boolean
             if (ready) Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.size(Dimens.selectionIcon), colors.onSurfaceVariant)
         }
     }
+    // Embedded drops its own glass; the surrounding capsule already provides it.
+    if (embedded) row() else GlassPanel(shape = GlassActionShape, overContent = overContent) { row() }
 }
 
 @Composable
@@ -385,6 +416,8 @@ internal fun GlassToggleItem(text: String, icon: ImageVector, checked: Boolean, 
         modifier = Modifier.semantics {
             role = Role.Switch
             toggleableState = ToggleableState(checked)
+            // Mirrors the switch state as selection so state checks read the same as on choice items.
+            selected = checked
         },
         leadingIcon = { Icon(icon, contentDescription = null) },
         trailingIcon = { GlassSwitchMark(checked) },

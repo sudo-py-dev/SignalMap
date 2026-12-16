@@ -2,7 +2,7 @@
 
 Test the overview first, then install a published pack for the test area and test in airplane mode. The opt-in device test uses `signalMapVerifyOfflineMap=true`.
 
-- On the home map, compare the overview, offline download, installed map, search with keyboard, and a selected point away from GPS. Repeat in portrait and landscape, at large text, and in Hebrew or Arabic. Search, Layers, and Recenter stay together, the round **+** action is announced as **Log check**, and OpenStreetMap attribution stays clear. Pick a spot after deleting a check and verify that only the current selection is shown. Check that its pin shape is distinguishable from the GPS dot.
+- On the home map, compare the overview, offline download, installed map, search with keyboard, and a selected point away from GPS. Repeat in portrait and landscape, at large text, and in Hebrew or Arabic. Search, Layers, and Recenter stay together in one rail, the labeled **Log check** action is announced, a visible **X** closes search without moving other controls, and OpenStreetMap attribution stays clear. Pick a spot after deleting a check and verify that only the current selection is shown. Check that its pin shape is distinguishable from the GPS dot.
 
 - Check Android 8+ and a current version, first launch, rotation and TalkBack. Verify the primary button and statuses are announced, selection does not rely on color, and feedback is announced once.
 - Use English, Hebrew and Arabic in light, dark and system modes. Verify Settings back direction and rows, bottom sheet controls, keyboard resizing, missing-pin count and an RTL label with signed dBm. Restart and verify both preferences persist. Check large font.

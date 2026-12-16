@@ -563,12 +563,13 @@ class MainActivity : AppCompatActivity() {
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
-                GlassToolbar(title = {
+                GlassToolbar(capsule = true, overContent = mapVisible, title = {
                     ProjectPickerButton(
                         label = if (ready) survey.project.label() else stringResource(R.string.app_name),
                         ready = ready,
                         enabled = ready && !busy && !changingProject && !imageLoading,
                         overContent = mapVisible,
+                        embedded = true,
                     ) {
                         survey.clearProjectError()
                         projectPickerOpen = true
@@ -581,15 +582,18 @@ class MainActivity : AppCompatActivity() {
                         },
                         enabled = !busy && !changingProject,
                         overContent = mapVisible,
+                        framed = false,
                     ) {
                         Icon(
                             if (showSavedChecks) Icons.Outlined.Map else Icons.AutoMirrored.Outlined.List,
                             stringResource(if (showSavedChecks) R.string.return_to_map else R.string.saved_checks),
                         )
                     }
+                    GlassVerticalDivider()
                     MoreMenu(
                         enabled = !busy && !changingProject,
                         overContent = mapVisible,
+                        framed = false,
                         locationNeeded = !mapPermission || !systemLocation,
                         surveyCanEnd = ready && survey.session != null,
                         imageAvailable = survey.pins.isNotEmpty() && !imageLoading,
@@ -649,122 +653,126 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
                 val checkDock: @Composable () -> Unit = {
-                    // One dock on both screens: a status pill, then the actions row with the labeled Log check button.
+                    // One glass level only: the search pill while searching, otherwise the Log check pill,
+                    // with any state line as plain text above it. No glass container wraps another.
                     Column(
-                        Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS),
+                        Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS)
+                            .testTag("home-dock"),
                         verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         val picked = pickedPoint
                         val showPicked = mapVisible && picked != null && !busy && !stopped
-                        if (showPicked && !searchingMap) {
-                            PickedPointRow(onClear = {
+                        when {
+                            mapVisible && searchingMap -> {
+                                val active = mapRegionFor(mapArchive)
+                                val installed = PublishedMapRegions.mapNotNull { region ->
+                                    region.installedFile(mapPackDirectory)?.let { region to it.lastModified() }
+                                }.sortedWith(
+                                    compareByDescending<Pair<MapRegion, Long>> { it.first == active }
+                                        .thenByDescending { it.second }
+                                        .thenBy { it.first.id },
+                                ).map { it.first }
+                                MapSearchBar(
+                                    installed = installed,
+                                    onClose = { mapSearchOpen = false },
+                                    onSelect = { result ->
+                                        val archive = result.region?.installedFile(mapPackDirectory)
+                                        if (result.region == null || archive != null) {
+                                            stopFollowing()
+                                            if (archive == null) {
+                                                showRecenterOverview = true
+                                            } else if (archive != mapArchive) {
+                                                activateMapPack(archive)
+                                            } else {
+                                                showRecenterOverview = false
+                                            }
+                                            mapSearchTarget = result.name
+                                        }
+                                        mapSearchOpen = false
+                                    },
+                                )
+                            }
+
+                            showPicked -> PickedPointRow(onClear = {
                                 pickedPoint = null
                                 following = true
                                 recenterRequest++
                             })
-                        }
-                        run {
-                            val notice = survey.status
-                            val line: String? = when {
-                                busy && notice != null -> stringResource(notice.message)
-                                !ready && notice != null -> stringResource(notice.message)
-                                changingProject -> stringResource(R.string.project_opening)
-                                imageLoading || sharing -> stringResource(R.string.preparing_image)
-                                status == R.string.csv_imported || status == R.string.csv_import_empty || status == R.string.csv_import_failed -> stringResource(status)
-                                stopped -> stringResource(R.string.survey_ended)
-                                status != 0 -> stringResource(status)
-                                showPicked -> null
-                                notice?.result != null -> stringResource(notice.message, stringResource(notice.result.label))
-                                notice != null -> stringResource(notice.message)
-                                !ready -> stringResource(R.string.loading)
-                                liveRows != null -> pluralStringResource(R.plurals.survey_checks, liveRows, liveRows)
-                                else -> null
-                            }
-                            if (line != null && !searchingMap) {
-                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    GlassPanel(shape = GlassControlShape, overContent = mapVisible) {
-                                        Text(
-                                            line,
-                                            Modifier.padding(horizontal = Dimens.spaceM, vertical = Dimens.spaceS)
-                                                .semantics { liveRegion = LiveRegionMode.Polite },
-                                            textAlign = TextAlign.Center,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                        )
+
+                            else -> {
+                                val notice = survey.status
+                                val line: String = when {
+                                    busy && notice != null -> stringResource(notice.message)
+                                    !ready && notice != null -> stringResource(notice.message)
+                                    changingProject -> stringResource(R.string.project_opening)
+                                    imageLoading || sharing -> stringResource(R.string.preparing_image)
+                                    status == R.string.csv_imported || status == R.string.csv_import_empty || status == R.string.csv_import_failed -> stringResource(status)
+                                    stopped -> stringResource(R.string.survey_ended)
+                                    status != 0 -> stringResource(status)
+                                    notice?.result != null -> stringResource(notice.message, stringResource(notice.result.label))
+                                    notice != null -> stringResource(notice.message)
+                                    !ready -> stringResource(R.string.loading)
+                                    liveRows != null -> pluralStringResource(R.plurals.survey_checks, liveRows, liveRows)
+                                    else -> stringResource(R.string.map_home_hint)
+                                }
+                                // The idle hint is dropped so the closed dock is just the Log check pill;
+                                // real status messages stay as a small glass chip of plain text.
+                                if (line != stringResource(R.string.map_home_hint)) {
+                                    // Start edge, the same edge as the map credit, so the two pills line up.
+                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                                        GlassPanel(shape = GlassActionShape, overContent = mapVisible) {
+                                            Text(
+                                                line,
+                                                Modifier.padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXs)
+                                                    .semantics { liveRegion = LiveRegionMode.Polite },
+                                                textAlign = TextAlign.Center,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
-                        val actionLabel = stringResource(
-                            when {
-                                survey.deleting -> R.string.removing_check
-                                busy -> R.string.saving
-                                stopped -> R.string.survey_start
-                                else -> R.string.log_check
-                            },
-                        )
-                        val onCheckAction = {
-                            mapSearchOpen = false
-                            if (stopped) {
-                                status = 0
-                                survey.startSurvey()
-                            } else {
-                                options = true
-                            }
-                        }
-                        val checkEnabled = ready && !busy && !changingProject
-                        val checkIcon: @Composable () -> Unit = {
-                            if (busy) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(Dimens.inlineProgress),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    strokeWidth = Dimens.progressStroke,
-                                )
-                            } else {
-                                Icon(if (stopped) Icons.Outlined.PlayArrow else Icons.Outlined.Add, null)
-                            }
-                        }
-                        if (mapVisible && searchingMap) {
-                            val active = mapRegionFor(mapArchive)
-                            val installed = PublishedMapRegions.mapNotNull { region ->
-                                region.installedFile(mapPackDirectory)?.let { region to it.lastModified() }
-                            }.sortedWith(
-                                compareByDescending<Pair<MapRegion, Long>> { it.first == active }
-                                    .thenByDescending { it.second }
-                                    .thenBy { it.first.id },
-                            ).map { it.first }
-                            MapSearchBar(
-                                installed = installed,
-                                onSelect = { result ->
-                                    val archive = result.region?.installedFile(mapPackDirectory)
-                                    if (result.region == null || archive != null) {
-                                        stopFollowing()
-                                        if (archive == null) {
-                                            showRecenterOverview = true
-                                        } else if (archive != mapArchive) {
-                                            activateMapPack(archive)
-                                        } else {
-                                            showRecenterOverview = false
-                                        }
-                                        mapSearchTarget = result.name
-                                    }
-                                    mapSearchOpen = false
+                        // While search is active the bottom shows only the search pill.
+                        if (mapVisible && !searchingMap) {
+                            val actionLabel = stringResource(
+                                when {
+                                    survey.deleting -> R.string.removing_check
+                                    busy -> R.string.saving
+                                    stopped -> R.string.survey_start
+                                    else -> R.string.log_check
                                 },
                             )
-                        }
-                        if (mapVisible) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
-                                verticalAlignment = Alignment.CenterVertically,
+                            val onCheckAction = {
+                                mapSearchOpen = false
+                                if (stopped) {
+                                    status = 0
+                                    survey.startSurvey()
+                                } else {
+                                    options = true
+                                }
+                            }
+                            val checkEnabled = ready && !busy && !changingProject
+                            GlassAction(
+                                onClick = onCheckAction,
+                                enabled = checkEnabled,
+                                overContent = true,
+                                height = Dimens.primaryControl,
+                                modifier = Modifier.fillMaxWidth().testTag("log-check").semantics { contentDescription = actionLabel },
                             ) {
-                                GlassIconButton(
-                                    onClick = onCheckAction,
-                                    enabled = checkEnabled,
-                                    overContent = true,
-                                    modifier = Modifier.testTag("log-check").semantics { contentDescription = actionLabel },
-                                    content = checkIcon,
-                                )
+                                if (busy) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(Dimens.inlineProgress),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        strokeWidth = Dimens.progressStroke,
+                                    )
+                                } else {
+                                    Icon(if (stopped) Icons.Outlined.PlayArrow else Icons.Outlined.Add, null)
+                                }
+                                Spacer(Modifier.size(Dimens.spaceS))
+                                Text(actionLabel)
                             }
                         }
                     }
@@ -772,7 +780,8 @@ class MainActivity : AppCompatActivity() {
                 SurveyBottomBar(
                     offlineMaps = offlineMaps.takeIf { showOfflineAction && !searchingMap },
                     checkDock = checkDock,
-                    modifier = if (searchingMap) Modifier.imePadding() else Modifier,
+                    // Always lift the dock above the keyboard, whichever way search was opened or closed.
+                    modifier = Modifier.imePadding(),
                 )
             },
         ) { insets ->
@@ -969,21 +978,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     @Composable private fun PickedPointRow(onClear: () -> Unit) {
-        GlassPanel(Modifier.fillMaxWidth(), shape = GlassControlShape, overContent = true) {
-            Row(
-                Modifier.fillMaxWidth().testTag("picked-point").padding(start = Dimens.spaceM, end = Dimens.spaceXs),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Outlined.PinDrop, null, tint = SignalMapMarker.picked)
-                Text(
-                    stringResource(R.string.map_point_picked),
-                    Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                GlassTextAction(onClick = onClear, modifier = Modifier.weight(1f, fill = false)) {
-                    Text(stringResource(R.string.map_use_my_location), textAlign = TextAlign.Center)
-                }
+        // Lives inside the dock capsule, so it draws no glass of its own.
+        Row(
+            Modifier.fillMaxWidth().testTag("picked-point").heightIn(min = Dimens.touchTarget),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.PinDrop, null, tint = SignalMapMarker.picked)
+            Text(
+                stringResource(R.string.map_point_picked),
+                Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.titleSmall,
+            )
+            GlassTextAction(onClick = onClear, modifier = Modifier.weight(1f, fill = false)) {
+                Text(stringResource(R.string.map_use_my_location), textAlign = TextAlign.Center)
             }
         }
     }
@@ -1084,12 +1092,16 @@ class MainActivity : AppCompatActivity() {
                     Text(stringResource(locationNotice), Modifier.padding(Dimens.spaceM).semantics { liveRegion = LiveRegionMode.Polite })
                 }
             }
-            val controls: @Composable () -> Unit = {
-                GlassIconButton(onClick = onSearch, enabled = !survey.busy && !survey.changingProject, overContent = true) {
+            // The map tools form one slim rail capsule on the end edge, centered in the free map area
+            // so it stays put whatever the dock shows.
+            val searchButton: @Composable () -> Unit = {
+                GlassIconButton(onClick = onSearch, enabled = !survey.busy && !survey.changingProject, framed = false) {
                     Icon(Icons.Outlined.Search, stringResource(R.string.search_map))
                 }
+            }
+            val layersButton: @Composable () -> Unit = {
                 Box {
-                    GlassIconButton(onClick = { layerPicker = true }, overContent = true) {
+                    GlassIconButton(onClick = { layerPicker = true }, framed = false) {
                         Icon(Icons.Outlined.Layers, stringResource(mapLayer.label))
                     }
                     GlassMenu(layerPicker, onDismiss = { layerPicker = false }) {
@@ -1114,23 +1126,48 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 }
+            }
+            val recenterButton: @Composable () -> Unit = {
                 RecenterMapButton(
                     following = following && mapPermission && systemLocation,
                     onFollow = ::followMe,
                     onUnfollow = ::stopFollowing,
+                    framed = false,
                 )
             }
             if (!searching) {
                 if (compactMap) {
-                    Row(
-                        Modifier.align(Alignment.TopEnd).padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXs),
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
-                    ) { controls() }
+                    GlassPanel(
+                        Modifier.align(Alignment.TopEnd).padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceXs)
+                            .testTag("map-tools-rail"),
+                        shape = GlassActionShape,
+                        overContent = true,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            searchButton()
+                            GlassVerticalDivider()
+                            layersButton()
+                            GlassVerticalDivider()
+                            recenterButton()
+                        }
+                    }
                 } else {
-                    Column(
-                        Modifier.align(Alignment.BottomEnd).padding(Dimens.spaceL),
-                        verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
-                    ) { controls() }
+                    // One 48dp-wide button column: the dividers fill this width instead of the whole map.
+                    GlassPanel(
+                        Modifier.align(Alignment.CenterEnd).padding(end = Dimens.spaceL)
+                            .width(Dimens.touchTarget)
+                            .testTag("map-tools-rail"),
+                        shape = GlassActionShape,
+                        overContent = true,
+                    ) {
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            searchButton()
+                            GlassDivider(Modifier.padding(horizontal = Dimens.spaceS))
+                            layersButton()
+                            GlassDivider(Modifier.padding(horizontal = Dimens.spaceS))
+                            recenterButton()
+                        }
+                    }
                 }
             }
         }
@@ -1267,8 +1304,8 @@ internal fun OfflineMapsBar(
 }
 
 @Composable
-internal fun RecenterMapButton(following: Boolean, onFollow: () -> Unit, onUnfollow: () -> Unit) {
-    GlassIconButton(onClick = if (following) onUnfollow else onFollow, modifier = Modifier.testTag("follow-me"), overContent = true) {
+internal fun RecenterMapButton(following: Boolean, onFollow: () -> Unit, onUnfollow: () -> Unit, framed: Boolean = true) {
+    GlassIconButton(onClick = if (following) onUnfollow else onFollow, modifier = Modifier.testTag("follow-me"), overContent = true, framed = framed) {
         Icon(
             if (following) Icons.Outlined.MyLocation else Icons.Outlined.LocationSearching,
             stringResource(if (following) R.string.map_stop_following else R.string.map_recenter),

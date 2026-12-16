@@ -176,6 +176,8 @@
     <string name="settings_map">Map</string>
 
     <string name="search_map">Search map</string>
+    <string name="close_search">Close search</string>
+    <string name="map_home_hint">Tap the map to drop a pin</string>
     <string name="no_matching_places">No matching places.</string>
 
     <string name="radio_details">Add details</string>

@@ -177,6 +177,8 @@
     <string name="settings_map">מפה</string>
 
     <string name="search_map">חיפוש במפה</string>
+    <string name="close_search">סגירת חיפוש</string>
+    <string name="map_home_hint">הקש על המפה כדי לבחור נקודה</string>
     <string name="no_matching_places">לא נמצאו מקומות תואמים.</string>
 
     <string name="radio_details">הוספת פרטים</string>

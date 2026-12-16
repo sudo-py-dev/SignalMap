@@ -38,11 +38,12 @@ internal fun MoreMenu(
     onShare: (ShareFormat) -> Unit,
     sharing: Boolean = false,
     onImportCsv: (() -> Unit)? = null,
+    framed: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val dismiss = { expanded = false }
     Box {
-        GlassIconButton(onClick = { expanded = true }, enabled = enabled, overContent = overContent) {
+        GlassIconButton(onClick = { expanded = true }, enabled = enabled, overContent = overContent, framed = framed) {
             Icon(Icons.Outlined.MoreVert, stringResource(R.string.more))
         }
         GlassMenu(expanded = expanded, onDismiss = dismiss) {
