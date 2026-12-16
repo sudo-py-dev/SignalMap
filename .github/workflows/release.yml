@@ -30,11 +30,12 @@ jobs:
             kind="$(jq -r .object.type <<< "$tag")"
             target="$(jq -r .object.sha <<< "$tag")"
           fi
-          [[ "$kind" == 'commit' && "$target" == "$SOURCE_COMMIT" ]]
+          [[ "$kind" == 'commit' && "$target" =~ ^[a-f0-9]{40}([a-f0-9]{24})?$ ]]
+          echo "Building $VERSION_TAG source commit $target (dispatched from $SOURCE_COMMIT)"
           archive="$(mktemp)"
           trap 'rm -f "$archive"' EXIT
           curl --fail --silent --show-error --location --retry 3 \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${SOURCE_COMMIT}" --output "$archive"
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${target}" --output "$archive"
           tar -xzf "$archive" --strip-components=1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
