@@ -135,6 +135,13 @@ class MapsIntegrationTest {
                 if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) {
                     rule.onNodeWithText(later).performClick()
                 }
+                // Log one check so the status chip appears next to the map credit for the alignment capture.
+                rule.onNodeWithTag("log-check").performClick()
+                rule.onNodeWithTag("home-log-check-dialog").assertIsDisplayed()
+                rule.onNodeWithTag("NO_CONTACT").performScrollTo().performClick()
+                rule.onNodeWithTag("home-log-check-dialog").assertDoesNotExist()
+                rule.onNodeWithTag("live-map-attribution").assertIsDisplayed()
+                captureSearchScreen("credit-notice")
                 // Search opens with a visible close; closing it leaves every other control in place.
                 rule.onNodeWithContentDescription(context.getString(R.string.search_map)).performClick()
                 rule.onNodeWithTag("map-search-input").assertIsDisplayed()

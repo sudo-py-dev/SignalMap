@@ -30,7 +30,7 @@ case "${1:?Expected interfaces, offline, or png}" in
         run_test map-layer-reload 1 "$prefix.MapsIntegrationTest#liveMapRemainsReadyAfterChangingLayers"
         copy_png search-map-layer-reload
         reset_app
-        run_test search-radio 3 "$prefix.MapsIntegrationTest#mapSearchCentersOnBundledPlace,$prefix.CheckStoreTest#v5ProjectsUpgradeAndFourRadioValuesSurviveReopenAndCsv,$prefix.CheckSheetTest#optionalRadioFieldsValidateAndSurviveRecreation"
+        run_test search-radio 4 "$prefix.MapsIntegrationTest#mapSearchCentersOnBundledPlace,$prefix.MapsIntegrationTest#homeDockStaysPutAcrossSearchAndPickedSpot,$prefix.CheckStoreTest#v5ProjectsUpgradeAndFourRadioValuesSurviveReopenAndCsv,$prefix.CheckSheetTest#optionalRadioFieldsValidateAndSurviveRecreation"
         for screen in home results log-check radio-details open closed picked cleared home-he; do copy_png "search-$screen"; done
         reset_app
         run_test settings 8 "$prefix.ToolbarPolishTest,$prefix.ThemePickerFeedbackTest,$prefix.SettingsScreenTest,$prefix.MoreSettingsVisualTest"
