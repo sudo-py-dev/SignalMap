@@ -1,0 +1,19 @@
+{
+  "name": "video",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@fontsource/heebo": "^5.3.1",
+    "@fontsource/noto-sans-arabic": "^5.3.1",
+    "@fontsource/noto-sans-hebrew": "^5.3.1",
+    "@fontsource/roboto": "^5.3.1",
+    "@material-design-icons/svg": "^0.14.15"
+  }
+}
