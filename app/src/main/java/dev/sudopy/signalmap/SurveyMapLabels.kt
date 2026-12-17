@@ -17,10 +17,11 @@ internal fun maxSurveyLabelRank(longitudeSpan: Double): Int = when {
     else -> 5
 }
 
-internal fun Canvas.drawSurveyMapNames(anchors: List<Pair<MapName, PointF>>, layer: MapLayer, pins: Collection<PointF>, areaWidth: Float, areaHeight: Float) {
+internal fun Canvas.drawSurveyMapNames(anchors: List<Pair<MapName, PointF>>, layer: MapLayer, pins: Collection<PointF>, areaWidth: Float, areaHeight: Float): List<MapName> {
     val dark = layer == MapLayer.DARK
     val occupied = mutableListOf<RectF>()
     val seen = mutableSetOf<String>()
+    val printed = mutableListOf<MapName>()
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         strokeJoin = Paint.Join.ROUND
@@ -58,5 +59,7 @@ internal fun Canvas.drawSurveyMapNames(anchors: List<Pair<MapName, PointF>>, lay
         drawText(name.text, point.x, baseline, paint)
         occupied.add(box)
         seen.add(name.text)
+        printed.add(name)
     }
+    return printed
 }

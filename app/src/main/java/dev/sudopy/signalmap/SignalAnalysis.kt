@@ -92,7 +92,9 @@ internal fun routeSegments(points: List<PlacedCheck>, maxGapMs: Long, maxJump: F
     .map { (a, b) -> RouteSegment(a, b) }
 
 /** A place where weak or no-contact checks gather. */
-internal data class WeakArea(val x: Float, val y: Float, val radius: Float, val count: Int)
+internal data class WeakArea(val x: Float, val y: Float, val radius: Float, val checks: List<Check>) {
+    val count get() = checks.size
+}
 
 /**
  * Groups weak and no-contact checks that lie within [link] of each other (chained), and returns each group of
@@ -120,7 +122,7 @@ internal fun weakAreas(points: List<PlacedCheck>, link: Float, padding: Float, m
         val cx = group.map { weak[it].x }.average().toFloat()
         val cy = group.map { weak[it].y }.average().toFloat()
         val reach = group.maxOf { hypot(weak[it].x - cx, weak[it].y - cy) }
-        areas += WeakArea(cx, cy, reach + padding, group.size)
+        areas += WeakArea(cx, cy, reach + padding, group.map { weak[it].check })
     }
     return areas.sortedByDescending { it.count }
 }

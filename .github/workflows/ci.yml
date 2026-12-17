@@ -121,7 +121,10 @@ jobs:
             echo "- Without shrinking: $baseline bytes"
             echo "- With R8 and resource shrinking: $optimized bytes"
             echo "- Difference: $((baseline - optimized)) bytes"
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          if unzip -l "$out" assets/osm/street-geometry.bin | grep -q street-geometry.bin; then
+            python3 -c 'import sys, zipfile; index = zipfile.ZipFile(sys.argv[1]).getinfo("assets/osm/street-geometry.bin"); print(f"Offline street geometry: {index.compress_size} bytes in the unsigned APK")' "$out" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
           test -s app/build/outputs/mapping/release/mapping.txt
 
   interactive-html:

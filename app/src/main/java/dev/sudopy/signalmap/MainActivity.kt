@@ -454,7 +454,7 @@ class MainActivity : AppCompatActivity() {
         window.decorView.signalHaptic(SignalHaptic.Confirm)
     }
 
-    private fun shareSurvey(format: ShareFormat, layer: MapLayer, preview: Bitmap? = null) {
+    private fun shareSurvey(format: ShareFormat, layer: MapLayer, preview: Bitmap? = null, filename: String = format.filename) {
         if (sharing) return
         val project = survey.project.id
         val archive = mapArchive
@@ -474,7 +474,7 @@ class MainActivity : AppCompatActivity() {
                                 renderSurveyImage(this@MainActivity, rows, surveyPreferences.imageLayers(archive != null), map)
                             }
                         }
-                        withContext(Dispatchers.IO) { sharePng(image) }
+                        withContext(Dispatchers.IO) { sharePng(image, filename) }
                     }
                 }
                 if (mapForeground) startActivity(Intent.createChooser(send, null))
@@ -925,17 +925,22 @@ class MainActivity : AppCompatActivity() {
             saveFailed = survey.imageSaveFailed,
             initialLayers = surveyPreferences.imageLayers(mapArchive != null),
             onShare = { shareSurvey(ShareFormat.PNG, mapLayer, it) },
-        ) { bitmap ->
-            if (survey.pendingImage == null) {
-                survey.imageSaveFailed = false
-                survey.pendingImage = bitmap
-                try {
-                    exportImage.launch("SignalMap-survey.png")
-                } catch (_: ActivityNotFoundException) {
-                    survey.pendingImage = null
-                    survey.imageSaveFailed = true
-                }
-            }
+            onShareStreet = { bitmap, page -> shareSurvey(ShareFormat.PNG, mapLayer, bitmap, streetImageName(page)) },
+            onExportStreet = { bitmap, page -> saveSurveyImage(bitmap, streetImageName(page)) },
+        ) { bitmap -> saveSurveyImage(bitmap, ShareFormat.PNG.filename) }
+    }
+
+    private fun streetImageName(page: Int) = "SignalMap-streets-$page.png"
+
+    private fun saveSurveyImage(bitmap: Bitmap, filename: String) {
+        if (survey.pendingImage != null) return
+        survey.imageSaveFailed = false
+        survey.pendingImage = bitmap
+        try {
+            exportImage.launch(filename)
+        } catch (_: ActivityNotFoundException) {
+            survey.pendingImage = null
+            survey.imageSaveFailed = true
         }
     }
 
