@@ -79,6 +79,26 @@ class SurveyModel(application: Application) : AndroidViewModel(application) {
     private var olderJob: Job? = null
     internal var pendingImage by mutableStateOf<Bitmap?>(null)
     internal var imageRows by mutableStateOf<List<Check>?>(null)
+    internal var htmlRows by mutableStateOf<List<Check>?>(null)
+    internal var pendingHtml by mutableStateOf<ByteArray?>(null)
+    internal var htmlSaveFailed by mutableStateOf(false)
+
+    internal fun saveHtml(uri: Uri, document: ByteArray) {
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    requireNotNull(getApplication<Application>().contentResolver.openOutputStream(uri)).use { it.write(document) }
+                }
+                htmlRows = null
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                htmlSaveFailed = true
+            } finally {
+                pendingHtml = null
+            }
+        }
+    }
     internal var imageSaveFailed by mutableStateOf(false)
     internal var imageSaved by mutableStateOf(false)
 

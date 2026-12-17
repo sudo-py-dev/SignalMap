@@ -7,6 +7,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Settings
@@ -34,6 +35,7 @@ internal fun MoreMenu(
     onLocation: () -> Unit,
     onEndSurvey: () -> Unit,
     onImage: () -> Unit,
+    onHtml: () -> Unit,
     onCsv: () -> Unit,
     onShare: (ShareFormat) -> Unit,
     sharing: Boolean = false,
@@ -53,6 +55,7 @@ internal fun MoreMenu(
             if (imageAvailable || csvAvailable || onImportCsv != null) GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
             if (imageAvailable) {
                 MoreMenuItem(Icons.Outlined.Image, R.string.image_export, dismiss, onImage)
+                MoreMenuItem(Icons.Outlined.Map, R.string.html_export, dismiss, onHtml)
                 MoreMenuItem(Icons.Outlined.Share, R.string.share_png, dismiss, { onShare(ShareFormat.PNG) }, !sharing)
             }
             if (csvAvailable) {

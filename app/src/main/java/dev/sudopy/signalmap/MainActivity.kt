@@ -155,6 +155,16 @@ class MainActivity : AppCompatActivity() {
         survey.saveImage(uri, bitmap)
     }
 
+    private val exportHtml = registerForActivityResult(ActivityResultContracts.CreateDocument("text/html")) { uri ->
+        val document = survey.pendingHtml
+        if (uri == null || document == null) {
+            survey.pendingHtml = null
+            if (uri != null) survey.htmlSaveFailed = true
+        } else {
+            survey.saveHtml(uri, document)
+        }
+    }
+
     private val importCsv = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val projectId = pendingCsvImportProject
         pendingCsvImportProject = null
@@ -244,7 +254,10 @@ class MainActivity : AppCompatActivity() {
             val defaultLayer = preferredLayer ?: if (dark) MapLayer.DARK else MapLayer.STREET
             SignalMapTheme(dark) {
                 val rowsForImage = survey.imageRows
-                if (rowsForImage != null) {
+                val rowsForHtml = survey.htmlRows
+                if (rowsForHtml != null) {
+                    SurveyHtmlPreview(rowsForHtml)
+                } else if (rowsForImage != null) {
                     SurveyImagePreview(rowsForImage, defaultLayer)
                 } else if (settings) {
                     SettingsScreen(
@@ -450,6 +463,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 val send = when (format) {
                     ShareFormat.CSV -> withContext(Dispatchers.IO) { shareCsv(survey.store, project) }
+                    ShareFormat.HTML -> error("HTML sharing requires an approved preview")
 
                     ShareFormat.PNG -> {
                         val image = preview ?: run {
@@ -605,6 +619,7 @@ class MainActivity : AppCompatActivity() {
                             survey.endSurvey()
                         },
                         onImage = ::openImagePreview,
+                        onHtml = ::openHtmlPreview,
                         onShare = { shareSurvey(it, mapLayer) },
                         sharing = sharing,
                         onImportCsv = if (ready && !survey.deleting && pendingCsvImportProject == null) ::chooseCsvToImport else null,
@@ -827,6 +842,68 @@ class MainActivity : AppCompatActivity() {
                 survey.removeCheck(check)
             }
         }
+    }
+
+    private fun openHtmlPreview() {
+        if (imageLoading || survey.pendingHtml != null) return
+        imageLoading = true
+        val project = survey.project.id
+        lifecycleScope.launch {
+            try {
+                val loaded = withContext(Dispatchers.IO) { runCatching { survey.store.load(project) } }
+                loaded.onSuccess {
+                    if (survey.project.id == project) {
+                        survey.htmlSaveFailed = false
+                        survey.htmlRows = it
+                    }
+                }.onFailure { showStatus(R.string.html_failed) }
+            } finally {
+                imageLoading = false
+            }
+        }
+    }
+
+    @Composable
+    private fun SurveyHtmlPreview(rows: List<Check>) {
+        InteractiveHtmlScreen(
+            rows = rows,
+            active = mapArchive,
+            directory = mapPackDirectory,
+            saving = survey.pendingHtml != null,
+            sharing = sharing,
+            saveFailed = survey.htmlSaveFailed,
+            onBack = { survey.htmlRows = null },
+            onPng = { survey.htmlRows = null; openImagePreview() },
+            onMaps = { survey.htmlRows = null; packSheet = true },
+            onSave = { bytes ->
+                if (survey.pendingHtml == null) {
+                    survey.htmlSaveFailed = false
+                    survey.pendingHtml = bytes
+                    try {
+                        exportHtml.launch(ShareFormat.HTML.filename)
+                    } catch (_: ActivityNotFoundException) {
+                        survey.pendingHtml = null
+                        survey.htmlSaveFailed = true
+                    }
+                }
+            },
+            onShare = { bytes ->
+                if (!sharing) {
+                    sharing = true
+                    lifecycleScope.launch {
+                        try {
+                            val send = withContext(Dispatchers.IO) { shareHtml(bytes) }
+                            if (mapForeground) startActivity(Intent.createChooser(send, null))
+                        } catch (error: Exception) {
+                            if (error is kotlinx.coroutines.CancellationException) throw error
+                            android.widget.Toast.makeText(this@MainActivity, R.string.share_error, android.widget.Toast.LENGTH_SHORT).show()
+                        } finally {
+                            sharing = false
+                        }
+                    }
+                }
+            },
+        )
     }
 
     @Composable

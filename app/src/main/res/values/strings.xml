@@ -195,4 +195,26 @@
     <string name="radio_frequency_error">Enter a positive frequency in MHz or leave blank.</string>
     <string name="radio_snr_value">SNR %1$s dB</string>
     <string name="radio_frequency_value">%1$s MHz</string>
+    <string name="html_export">Interactive HTML</string>
+    <string name="html_share">Share HTML</string>
+    <string name="html_save">Save HTML</string>
+    <string name="html_show">Show map</string>
+    <string name="html_static">Static preview. Open the saved file in an HTML viewer that runs JavaScript to explore the map offline.</string>
+    <string name="html_zoom_in">Zoom in</string>
+    <string name="html_zoom_out">Zoom out</string>
+    <string name="html_reset">Reset</string>
+    <string name="html_checks_count">Checks on map: %1$d</string>
+    <string name="html_size">File size: %1$s bytes</string>
+    <string name="html_no_checks">Select at least one check with a map position.</string>
+    <string name="html_too_large">This area is too large for a 1 MB interactive map. Choose a smaller area or use PNG.</string>
+    <string name="html_missing_pack">Install an offline map that covers the survey area, choose a smaller area, or use PNG.</string>
+    <string name="html_no_streets">This area has no streets in the offline map. You can still export a PNG.</string>
+    <string name="html_failed">Could not prepare or save the HTML map.</string>
+    <string name="html_choose_area">Choose a smaller area</string>
+    <string name="html_smaller_areas">Show smaller areas</string>
+    <string name="html_area_description">Choose an area, then review the preview before saving or sharing.</string>
+    <string name="html_area_option">Area %1$d: %2$d of %3$d checks</string>
+    <string name="html_area_count">Selected area: %1$d of %2$d checks</string>
+    <string name="html_full_area">Use full area</string>
+    <string name="html_privacy">Street names and dots can reveal where you surveyed, even without coordinate labels. Review before sharing.</string>
 </resources>
