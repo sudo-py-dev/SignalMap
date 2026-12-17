@@ -6,6 +6,18 @@ on:
         description: Existing version tag at the selected main SHA (vX.Y.Z or vX.Y.Z-beta.N)
         required: true
         type: string
+      output:
+        description: Candidate artifact format
+        required: true
+        type: choice
+        default: apk_and_bundle
+        options:
+          - apk_and_bundle
+          - encrypted_apk_only
+      recipient_certificate:
+        description: Base64 DER public recipient certificate, required for encrypted APK
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
@@ -18,10 +30,21 @@ jobs:
         env:
           SOURCE_COMMIT: ${{ github.sha }}
           VERSION_TAG: ${{ inputs.version_tag }}
+          CANDIDATE_OUTPUT: ${{ inputs.output }}
+          RECIPIENT_CERTIFICATE: ${{ inputs.recipient_certificate }}
           GH_TOKEN: ${{ github.token }}
         run: |
           [[ "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[1-9][0-9]*)?$ ]]
           [[ "$SOURCE_COMMIT" =~ ^[a-f0-9]{40}([a-f0-9]{24})?$ ]]
+          case "$CANDIDATE_OUTPUT" in
+            encrypted_apk_only)
+              [[ "$RECIPIENT_CERTIFICATE" =~ ^[a-zA-Z0-9+/]{400,4096}={0,2}$ ]]
+              ;;
+            apk_and_bundle)
+              [[ -z "$RECIPIENT_CERTIFICATE" ]]
+              ;;
+            *) exit 1 ;;
+          esac
           ref="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${VERSION_TAG}")"
           kind="$(jq -r .object.type <<< "$ref")"
           target="$(jq -r .object.sha <<< "$ref")"
@@ -32,6 +55,7 @@ jobs:
           fi
           [[ "$kind" == 'commit' && "$target" =~ ^[a-f0-9]{40}([a-f0-9]{24})?$ ]]
           if [[ "$target" != "$SOURCE_COMMIT" ]]; then
+            [[ "$CANDIDATE_OUTPUT" == 'apk_and_bundle' ]]
             if [[ "$VERSION_TAG" == 'v0.2.2' ]]; then
               # Recover the already tagged source without moving the tag.
               [[ "$target" == '932db1bd42b0821b7e5d4f88e7b0204f47a779e3c0de4acbd777389109a7e6ba' ]]
@@ -55,12 +79,21 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Build unsigned release APK and app bundle
+      - name: Build unsigned release output
+        env:
+          CANDIDATE_OUTPUT: ${{ inputs.output }}
         run: |
           echo '497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c
-          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintRelease :app:assembleRelease :app:bundleRelease
+          tasks=(:app:testDebugUnitTest :app:lintRelease :app:assembleRelease)
+          if [[ "$CANDIDATE_OUTPUT" == 'apk_and_bundle' ]]; then
+            tasks+=(:app:bundleRelease)
+          fi
+          ./gradlew --no-daemon "${tasks[@]}"
       - name: Sign and verify candidate
+        shell: bash
         env:
+          CANDIDATE_OUTPUT: ${{ inputs.output }}
+          RECIPIENT_CERTIFICATE: ${{ inputs.recipient_certificate }}
           SIGNING_STORE_B64: ${{ secrets.SIGNALMAP_RELEASE_STORE_B64 }}
           SIGNING_PASSWORD: ${{ secrets.SIGNALMAP_RELEASE_STORE_PASSWORD }}
           EXPECTED_CERT: ${{ vars.SIGNALMAP_RELEASE_CERT_SHA256 }}
@@ -73,24 +106,46 @@ jobs:
           unset SIGNING_STORE_B64
           build_tools="$ANDROID_HOME/build-tools/35.0.0"
           "$build_tools/zipalign" -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$scratch/aligned.apk"
-          mkdir -p "$RUNNER_TEMP/candidate"
-          apk="$RUNNER_TEMP/candidate/SignalMap-release.apk"
+          apk="$scratch/SignalMap-release.apk"
           "$build_tools/apksigner" sign --ks "$scratch/release.p12" --ks-type PKCS12 \
             --ks-key-alias signalmap --ks-pass env:SIGNING_PASSWORD --key-pass env:SIGNING_PASSWORD \
             --out "$apk" "$scratch/aligned.apk"
+          actual="$("$build_tools/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+          [[ "$actual" == "$EXPECTED_CERT" ]]
+          if [[ "$CANDIDATE_OUTPUT" == 'encrypted_apk_only' ]]; then
+            unset SIGNING_PASSWORD
+            printf '%s' "$RECIPIENT_CERTIFICATE" | base64 --decode > "$scratch/cert.der"
+            openssl x509 -inform DER -in "$scratch/cert.der" -out "$scratch/cert.pem"
+            openssl x509 -in "$scratch/cert.pem" -checkend 3600 -noout
+            mkdir -p "$RUNNER_TEMP/encrypted-apk"
+            openssl cms -encrypt -binary -aes-256-gcm -in "$apk" -outform DER \
+              -out "$RUNNER_TEMP/encrypted-apk/SignalMap-release.apk.cms" \
+              -recip "$scratch/cert.pem" -keyopt rsa_padding_mode:oaep -keyopt rsa_oaep_md:sha256
+            exit 0
+          fi
+          [[ "$CANDIDATE_OUTPUT" == 'apk_and_bundle' ]]
+          mkdir -p "$RUNNER_TEMP/candidate"
+          mv "$apk" "$RUNNER_TEMP/candidate/SignalMap-release.apk"
           aab="$RUNNER_TEMP/candidate/SignalMap-release.aab"
           jarsigner -keystore "$scratch/release.p12" -storetype PKCS12 \
             -storepass:env SIGNING_PASSWORD -keypass:env SIGNING_PASSWORD \
             -signedjar "$aab" app/build/outputs/bundle/release/app-release.aab signalmap
           jarsigner -verify "$aab"
           unset SIGNING_PASSWORD
-          actual="$($build_tools/apksigner verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
-          [[ "$actual" == "$EXPECTED_CERT" ]]
           actual_aab="$(keytool -printcert -jarfile "$aab" | sed -n 's/^[[:space:]]*SHA256: //p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')"
           [[ "$actual_aab" == "$EXPECTED_CERT" ]]
           (cd "$RUNNER_TEMP/candidate"; sha256sum SignalMap-release.apk SignalMap-release.aab > SHA256SUMS.txt)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.output == 'apk_and_bundle'
         with:
           name: signalmap-signed-candidate-${{ inputs.version_tag }}
           path: ${{ runner.temp }}/candidate/
           if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.output == 'encrypted_apk_only'
+        with:
+          name: signalmap-encrypted-apk-${{ inputs.version_tag }}
+          path: ${{ runner.temp }}/encrypted-apk/SignalMap-release.apk.cms
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
