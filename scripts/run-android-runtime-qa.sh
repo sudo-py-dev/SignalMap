@@ -22,7 +22,7 @@ reset_app() {
     adb shell pm clear "$pkg" | grep -Fx 'Success'
 }
 
-case "${1:?Expected interfaces, offline, or png}" in
+case "${1:?Expected interfaces, offline, png, or html}" in
     interfaces)
         reset_app
         run_test csv 4 "$prefix.CsvPickerTest,$prefix.CheckStoreTest#importsIntoSelectedProjectWithoutDuplicatingExistingChecks,$prefix.CheckStoreTest#rollsBackTheWholeImportWhenOneInsertFails,$prefix.CheckStoreTest#importRejectsMissingProjectAndRollsBackCancellation"
@@ -66,6 +66,17 @@ case "${1:?Expected interfaces, offline, or png}" in
         copy_png survey-street
         copy_png survey-dark
         for view in en he ar overflow-map overflow-list; do copy_png "weak-circles-$view"; done
+        ;;
+    html)
+        reset_app
+        archive="$RUNNER_TEMP/israel-coast.pmtiles"
+        curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/sudo-py-dev/SignalMap/releases/download/map-data-israel-regions-20261212/israel-coast-20261212.pmtiles \
+            --output "$archive"
+        printf '%s  %s\n' ec78799346ba95f61086ff6facccc07e506727259e39e8972192823b7643fb13 "$archive" | sha256sum -c
+        adb shell run-as "$pkg" mkdir -p files/offline-maps
+        adb shell -T "run-as $pkg sh -c 'cat > files/offline-maps/israel-coast.pmtiles'" < "$archive"
+        run_test interactive-html-export 1 "$prefix.InteractiveHtmlDeviceTest"
         ;;
     *) exit 2 ;;
 esac

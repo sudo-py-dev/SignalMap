@@ -210,4 +210,26 @@
     <string name="radio_frequency_error">יש להזין תדר חיובי ב־MHz או להשאיר ריק.</string>
     <string name="radio_snr_value">יחס אות לרעש %1$s dB</string>
     <string name="radio_frequency_value">%1$s MHz</string>
+    <string name="html_export">HTML אינטראקטיבי</string>
+    <string name="html_share">שיתוף HTML</string>
+    <string name="html_save">שמירת HTML</string>
+    <string name="html_show">הצגת מפה</string>
+    <string name="html_static">תצוגה מקדימה קבועה. כדי לחקור את המפה ללא אינטרנט, פתחו את הקובץ במציג HTML שתומך ב-JavaScript.</string>
+    <string name="html_zoom_in">התקרבות</string>
+    <string name="html_zoom_out">התרחקות</string>
+    <string name="html_reset">איפוס</string>
+    <string name="html_checks_count">בדיקות במפה: %1$d</string>
+    <string name="html_size">גודל הקובץ: %1$s בתים</string>
+    <string name="html_no_checks">יש לבחור לפחות בדיקה אחת עם מיקום במפה.</string>
+    <string name="html_too_large">האזור גדול מדי למפה אינטראקטיבית של 1 MB. בחרו אזור קטן יותר או השתמשו ב-PNG.</string>
+    <string name="html_missing_pack">התקינו מפה לא מקוונת שמכסה את האזור, בחרו אזור קטן יותר או השתמשו ב-PNG.</string>
+    <string name="html_no_streets">אין רחובות לאזור זה במפה הלא מקוונת. עדיין אפשר לייצא ל-PNG.</string>
+    <string name="html_failed">לא ניתן להכין או לשמור את מפת ה-HTML.</string>
+    <string name="html_choose_area">בחירת אזור קטן יותר</string>
+    <string name="html_smaller_areas">הצגת אזורים קטנים יותר</string>
+    <string name="html_area_description">בחרו אזור ובדקו את התצוגה המקדימה לפני שמירה או שיתוף.</string>
+    <string name="html_area_option">אזור %1$d: %2$d מתוך %3$d בדיקות</string>
+    <string name="html_area_count">האזור הנבחר: %1$d מתוך %2$d בדיקות</string>
+    <string name="html_full_area">שימוש באזור המלא</string>
+    <string name="html_privacy">שמות רחובות ונקודות יכולים לחשוף היכן נערך הסקר גם ללא תוויות קואורדינטות. בדקו לפני השיתוף.</string>
 </resources>

@@ -86,6 +86,7 @@ class ToolbarPolishTest {
                         onLocation = {},
                         onEndSurvey = {},
                         onImage = {},
+                        onHtml = {},
                         onCsv = {},
                         onShare = {},
                         onImportCsv = { imports++ },

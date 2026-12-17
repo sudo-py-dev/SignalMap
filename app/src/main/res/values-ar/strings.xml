@@ -222,4 +222,26 @@
     <string name="radio_frequency_error">أدخل ترددًا موجبًا بوحدة MHz أو اترك الحقل فارغًا.</string>
     <string name="radio_snr_value">نسبة الإشارة إلى الضوضاء %1$s dB</string>
     <string name="radio_frequency_value">%1$s MHz</string>
+    <string name="html_export">HTML تفاعلي</string>
+    <string name="html_share">مشاركة HTML</string>
+    <string name="html_save">حفظ HTML</string>
+    <string name="html_show">عرض الخريطة</string>
+    <string name="html_static">معاينة ثابتة. افتح الملف المحفوظ في عارض HTML يشغّل JavaScript لاستكشاف الخريطة دون إنترنت.</string>
+    <string name="html_zoom_in">تكبير</string>
+    <string name="html_zoom_out">تصغير</string>
+    <string name="html_reset">إعادة ضبط</string>
+    <string name="html_checks_count">الفحوص على الخريطة: %1$d</string>
+    <string name="html_size">حجم الملف: %1$s بايت</string>
+    <string name="html_no_checks">اختر فحصًا واحدًا على الأقل له موقع على الخريطة.</string>
+    <string name="html_too_large">المنطقة أكبر من أن تتسع في خريطة تفاعلية بحجم 1 MB. اختر منطقة أصغر أو استخدم PNG.</string>
+    <string name="html_missing_pack">ثبّت خريطة دون اتصال تغطي منطقة المسح، أو اختر منطقة أصغر، أو استخدم PNG.</string>
+    <string name="html_no_streets">لا توجد شوارع في الخريطة دون اتصال لهذه المنطقة. لا يزال بإمكانك التصدير إلى PNG.</string>
+    <string name="html_failed">تعذّر إعداد خريطة HTML أو حفظها.</string>
+    <string name="html_choose_area">اختيار منطقة أصغر</string>
+    <string name="html_smaller_areas">عرض مناطق أصغر</string>
+    <string name="html_area_description">اختر منطقة ثم راجع المعاينة قبل الحفظ أو المشاركة.</string>
+    <string name="html_area_option">المنطقة %1$d: %2$d من %3$d فحص</string>
+    <string name="html_area_count">المنطقة المختارة: %1$d من %2$d فحص</string>
+    <string name="html_full_area">استخدام المنطقة الكاملة</string>
+    <string name="html_privacy">قد تكشف أسماء الشوارع والنقاط مكان المسح حتى دون إظهار الإحداثيات. راجع الخريطة قبل المشاركة.</string>
 </resources>
