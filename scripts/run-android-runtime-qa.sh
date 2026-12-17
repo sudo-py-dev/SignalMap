@@ -61,9 +61,11 @@ case "${1:?Expected interfaces, offline, or png}" in
         adb shell -T "run-as $pkg sh -c 'cat > files/offline-maps/israel-coast.pmtiles'" < "$archive"
         run_test offline-layer-reload 1 "$prefix.MapsIntegrationTest#liveMapRemainsReadyAfterChangingLayers"
         copy_png search-map-layer-reload
-        run_test png 1 "$prefix.SurveyPngQaTest"
+        run_test png 3 "$prefix.SurveyPngQaTest"
+        run_test image-layers 1 "$prefix.FullScreenExportTest"
         copy_png survey-street
         copy_png survey-dark
+        for view in en he ar overflow-map overflow-list; do copy_png "weak-circles-$view"; done
         ;;
     *) exit 2 ;;
 esac

@@ -16,6 +16,10 @@ import org.maplibre.android.snapshotter.MapSnapshot
 import org.maplibre.android.snapshotter.MapSnapshotter
 import java.io.File
 import kotlin.coroutines.resume
+import kotlin.math.atan
+import kotlin.math.ln
+import kotlin.math.sinh
+import kotlin.math.tan
 
 // The snapshot is rendered at twice the layout size so the PNG map stays sharp; coordinates stay in snapshot pixels.
 private val SNAPSHOT_SCALE = SurveyExport.scale.toInt()
@@ -24,7 +28,26 @@ private val SNAPSHOT_HEIGHT = 795 * SNAPSHOT_SCALE
 private val SNAPSHOT_PADDING_SIDE = 40 * SNAPSHOT_SCALE
 private val SNAPSHOT_PADDING_BOTTOM = 55 * SNAPSHOT_SCALE
 
-internal data class SurveyBasemap(val bitmap: Bitmap, val points: Map<Long, PointF>)
+internal data class SurveyBasemap(
+    val bitmap: Bitmap,
+    val points: Map<Long, PointF>,
+    val visible: LatLngBounds? = null,
+    val covered: LatLngBounds? = null,
+    val printedNames: Set<String> = emptySet(),
+)
+
+/** North-up MapLibre image: longitude is linear and latitude follows Web Mercator. */
+internal fun SurveyBasemap.streetPointAt(x: Float, y: Float, width: Float, height: Float): StreetPoint? {
+    val bounds = visible ?: return null
+    fun mercator(latitude: Double) = ln(tan(Math.PI / 4 + Math.toRadians(latitude) / 2))
+    val north = mercator(bounds.latitudeNorth)
+    val south = mercator(bounds.latitudeSouth)
+    val latitude = Math.toDegrees(atan(sinh(north + (south - north) * (y / height))))
+    val longitude = bounds.longitudeWest + (bounds.longitudeEast - bounds.longitudeWest) * (x / width)
+    val coverage = covered ?: return null
+    if (latitude !in coverage.latitudeSouth..coverage.latitudeNorth || longitude !in coverage.longitudeWest..coverage.longitudeEast) return null
+    return StreetPoint(latitude, longitude)
+}
 
 /** Rank of named main roads (motorway to tertiary) in names.bin; see map-data/make-labels.py. */
 private const val MAIN_ROAD_RANK = 4
@@ -86,19 +109,18 @@ internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, laye
     val anchors = (inside.filter { it.rank <= maxRank } + mainRoads)
         .map { it to snapshot.pixelForLatLng(LatLng(it.latitude, it.longitude)) }
     val k = SurveyExport.scale
-    val bitmap = withContext(Dispatchers.Default) {
+    return withContext(Dispatchers.Default) {
         val image = snapshot.bitmap.copy(Bitmap.Config.ARGB_8888, true)
         // Labels are laid out in 1x units and drawn at the snapshot's pixel density.
         val canvas = Canvas(image)
         canvas.scale(k, k)
-        canvas.drawSurveyMapNames(
+        val printed = canvas.drawSurveyMapNames(
             anchors.map { (name, pixel) -> name to PointF(pixel.x / k, pixel.y / k) },
             layer,
             points.values.map { PointF(it.x / k, it.y / k) },
             image.width / k,
             image.height / k,
         )
-        image
+        SurveyBasemap(image, points, visible, covered, printed.flatMap { listOf(it.text) + it.aliases.split('\t') }.filter { it.isNotBlank() }.map(::streetNameKey).toSet())
     }
-    return SurveyBasemap(bitmap, points)
 }
