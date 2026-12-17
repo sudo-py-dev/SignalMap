@@ -124,6 +124,8 @@ internal fun Canvas.drawMapNames(
     scale: Float,
     pins: Collection<PointF>,
     priorityPins: Collection<PointF>,
+    viewportWidth: Float,
+    viewportHeight: Float,
     project: (LatLng) -> PointF,
 ) {
     val span = bounds.longitudeEast - bounds.longitudeWest
@@ -190,7 +192,7 @@ internal fun Canvas.drawMapNames(
             val halfWidth = paint.measureText(name.text) / 2 + 6 * scale
             val halfHeight = paint.textSize * 0.85f
             val box = RectF(point.x - halfWidth, point.y - halfHeight, point.x + halfWidth, point.y + halfHeight)
-            if (box.left < 0 || box.top < 0 || box.right > width || box.bottom > height) continue
+            if (box.left < 0 || box.top < 0 || box.right > viewportWidth || box.bottom > viewportHeight) continue
             if (occupied.any { RectF.intersects(it, box) }) continue
             box.inset(-11 * scale, -11 * scale)
             if (pins.any { box.contains(it.x, it.y) }) continue

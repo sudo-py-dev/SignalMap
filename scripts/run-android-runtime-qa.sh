@@ -80,13 +80,14 @@ case "${1:?Expected interfaces, offline, png, html, or labels}" in
             reset_app
             adb shell run-as "$pkg" mkdir -p files/offline-maps
             adb shell -T "run-as $pkg sh -c 'cat > files/offline-maps/israel-north.pmtiles'" < "$archive"
-            timeout 110 adb shell am instrument -w -r -e liveMapLabelsQa true \
+            timeout 130 adb shell am instrument -w -r -e liveMapLabelsQa "$variant" \
                 -e class "$prefix.LiveMapLabelScreenshotTest" "$runner" | tee "$out/$variant-labels.log"
-            grep -F 'OK (1 test)' "$out/$variant-labels.log"
+            adb logcat -d -s LiveLabelScreenshot:I '*:S' > "$out/$variant-labels-pixels.log"
             for view in wide mid close; do
                 copy_png "live-labels-$view"
                 mv "$out/live-labels-$view.png" "$out/$variant-$view.png"
             done
+            grep -F 'OK (1 test)' "$out/$variant-labels.log"
         done
         run_test live-label-rules 3 "$prefix.LiveMapLabelDrawingTest"
         ;;

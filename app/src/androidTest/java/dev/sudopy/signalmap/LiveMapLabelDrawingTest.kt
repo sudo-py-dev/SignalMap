@@ -80,7 +80,10 @@ class LiveMapLabelDrawingTest {
     ) {
         val image = Bitmap.createBitmap(850, 670, Bitmap.Config.ARGB_8888)
         try {
-            Canvas(image).drawMapNames(LiveMapNameIndex(named, refs), LatLngBounds.from(1.0, span, 0.0, 0.0), false, 1f, pins, priority) {
+            Canvas(image).drawMapNames(
+                LiveMapNameIndex(named, refs), LatLngBounds.from(1.0, span, 0.0, 0.0), false, 1f, pins, priority,
+                image.width.toFloat(), image.height.toFloat(),
+            ) {
                 PointF((it.longitude * 100_000).toFloat(), (it.latitude * 1_000).toFloat())
             }
             inspect(image)

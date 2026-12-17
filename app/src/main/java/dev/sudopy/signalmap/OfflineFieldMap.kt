@@ -374,7 +374,7 @@ internal fun OfflineFieldMap(
         if (instance != null && tilesReady && (!moving || centered) && liveNames != null) {
             val locations = remember(pinned, picked, live) { pinned.mapNotNull { it.fix } + listOfNotNull(picked, live) }
             val priorityLocations = remember(pinned) { pinned.filter { it.result.promotesLiveLabels() }.mapNotNull { it.fix } }
-            Canvas(Modifier.fillMaxSize()) {
+            Canvas(Modifier.fillMaxSize().testTag("live-map-labels")) {
                 // Invalidate only this drawing pass while MapLibre animates.
                 cameraFrame
                 val projection = instance.projection
@@ -387,7 +387,10 @@ internal fun OfflineFieldMap(
                 val pins = projectPins(locations)
                 val priorityPins = projectPins(priorityLocations)
                 drawIntoCanvas {
-                    it.nativeCanvas.drawMapNames(liveNames, bounds, layer == MapLayer.DARK, density, pins, priorityPins, projection::toScreenLocation)
+                    it.nativeCanvas.drawMapNames(
+                        liveNames, bounds, layer == MapLayer.DARK, density, pins, priorityPins,
+                        size.width, size.height, projection::toScreenLocation,
+                    )
                 }
             }
         }
