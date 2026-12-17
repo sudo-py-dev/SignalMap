@@ -52,19 +52,18 @@ internal object MapNames {
         }
     }
 
-    private fun readNames(context: Context, file: String, column: Int): List<MapName> =
-        GZIPInputStream(context.assets.open("osm/$file")).bufferedReader().useLines { lines ->
-            lines.map { line ->
-                val fields = line.split('\t')
-                MapName(
-                    fields[0].toInt(),
-                    fields[1].toDouble() / 1e6,
-                    fields[2].toDouble() / 1e6,
-                    fields[column].ifBlank { fields[3] },
-                    fields.drop(3).joinToString("\t"),
-                )
-            }.toList()
-        }
+    private fun readNames(context: Context, file: String, column: Int): List<MapName> = GZIPInputStream(context.assets.open("osm/$file")).bufferedReader().useLines { lines ->
+        lines.map { line ->
+            val fields = line.split('\t')
+            MapName(
+                fields[0].toInt(),
+                fields[1].toDouble() / 1e6,
+                fields[2].toDouble() / 1e6,
+                fields[column].ifBlank { fields[3] },
+                fields.drop(3).joinToString("\t"),
+            )
+        }.toList()
+    }
 }
 
 internal data class MapSearchResult(val name: MapName, val region: MapRegion?)
