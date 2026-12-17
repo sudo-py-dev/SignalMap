@@ -2,8 +2,8 @@ package dev.sudopy.signalmap
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.util.Log
 import android.os.SystemClock
+import android.util.Log
 import android.view.ViewGroup
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.hasTestTag
@@ -85,13 +85,17 @@ class LiveMapLabelScreenshotTest {
                 }
                 val settled = AtomicBoolean(false)
                 scenario.onActivity {
-                    map.get().animateCamera(CameraUpdateFactory.newLatLngZoom(target, zoom), 350, object : MapLibreMap.CancelableCallback {
-                        override fun onFinish() {
-                            settled.set(true)
-                        }
+                    map.get().animateCamera(
+                        CameraUpdateFactory.newLatLngZoom(target, zoom),
+                        350,
+                        object : MapLibreMap.CancelableCallback {
+                            override fun onFinish() {
+                                settled.set(true)
+                            }
 
-                        override fun onCancel() = Unit
-                    })
+                            override fun onCancel() = Unit
+                        },
+                    )
                 }
                 rule.waitUntil(8_000) { settled.get() }
                 scenario.onActivity {

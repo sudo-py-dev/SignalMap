@@ -388,8 +388,15 @@ internal fun OfflineFieldMap(
                 val priorityPins = projectPins(priorityLocations)
                 drawIntoCanvas {
                     it.nativeCanvas.drawMapNames(
-                        liveNames, bounds, layer == MapLayer.DARK, density, pins, priorityPins,
-                        size.width, size.height, projection::toScreenLocation,
+                        liveNames,
+                        bounds,
+                        layer == MapLayer.DARK,
+                        density,
+                        pins,
+                        priorityPins,
+                        size.width,
+                        size.height,
+                        projection::toScreenLocation,
                     )
                 }
             }
