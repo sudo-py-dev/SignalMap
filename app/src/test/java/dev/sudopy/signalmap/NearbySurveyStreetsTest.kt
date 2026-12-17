@@ -58,6 +58,5 @@ class NearbySurveyStreetsTest {
 
     private fun point(latitude: Double, longitude: Double = 35.0) = StreetPoint(latitude, longitude)
 
-    private fun check(id: Long, latitude: Double, result: Result = Result.WEAK, longitude: Double = 35.0) =
-        Check(id, id, result, 0, GpsFix(latitude, longitude, 8f, 0))
+    private fun check(id: Long, latitude: Double, result: Result = Result.WEAK, longitude: Double = 35.0) = Check(id, id, result, 0, GpsFix(latitude, longitude, 8f, 0))
 }

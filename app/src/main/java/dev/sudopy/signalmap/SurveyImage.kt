@@ -89,9 +89,7 @@ internal data class SurveyImageResult(
     val streetNote: Int? = null,
 )
 
-internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: ImageLayers, basemap: SurveyBasemap? = null): Bitmap {
-    return renderSurveyExport(context, rows, layers, basemap).map
-}
+internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: ImageLayers, basemap: SurveyBasemap? = null): Bitmap = renderSurveyExport(context, rows, layers, basemap).map
 
 internal fun renderSurveyExport(
     context: Context,
@@ -122,12 +120,14 @@ internal fun renderSurveyExport(
     }
     val reach = influenceRadius(placed, e.coverageMinRadius, e.coverageMaxRadius)
     val areas = if (layers.weakAreas || layers.nearbyStreets) weakAreas(placed, link = reach, padding = e.weakAreaPadding) else emptyList()
-    val circles = if (layers.nearbyStreets && basemap != null) areas.mapIndexedNotNull { index, area ->
-        val center = basemap.streetPointAt(area.x, area.y, map.width(), map.height()) ?: return@mapIndexedNotNull null
-        val fixes = area.checks.mapNotNull { it.fix?.streetPoint() }.distinct()
-        if (fixes.size < 2) return@mapIndexedNotNull null
-        val radius = fixes.maxOf { it.distanceTo(center) }
-        SurveyStreetCircle(index + 1, center, radius, area.checks)
+    val circles = if (layers.nearbyStreets && basemap != null) {
+        areas.mapIndexedNotNull { index, area ->
+            val center = basemap.streetPointAt(area.x, area.y, map.width(), map.height()) ?: return@mapIndexedNotNull null
+            val fixes = area.checks.mapNotNull { it.fix?.streetPoint() }.distinct()
+            if (fixes.size < 2) return@mapIndexedNotNull null
+            val radius = fixes.maxOf { it.distanceTo(center) }
+            SurveyStreetCircle(index + 1, center, radius, area.checks)
+        }
     } else {
         emptyList()
     }
@@ -495,8 +495,10 @@ internal fun ImageExportScreen(
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
                 if (mapOption && current?.hasBasemap == false) Text(stringResource(R.string.osm_export_fallback))
-                if (streetPage < 0) current?.export?.streetNote?.let {
-                    Text(stringResource(it), style = MaterialTheme.typography.bodySmall)
+                if (streetPage < 0) {
+                    current?.export?.streetNote?.let {
+                        Text(stringResource(it), style = MaterialTheme.typography.bodySmall)
+                    }
                 }
                 if (pages.isNotEmpty() && streetPage < 0) {
                     GlassOutlinedAction(onClick = { streetPage = 0 }, modifier = Modifier.fillMaxWidth()) {

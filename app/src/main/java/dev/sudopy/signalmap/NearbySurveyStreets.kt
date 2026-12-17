@@ -72,7 +72,9 @@ internal fun streetsAtWeakCircles(
     val seen = mutableSetOf<String>()
     return choices.filter { street ->
         val remaining = quotas.getValue(street.circle)
-        if (remaining == 0 || !seen.add(streetNameKey(street.name))) false else {
+        if (remaining == 0 || !seen.add(streetNameKey(street.name))) {
+            false
+        } else {
             quotas[street.circle] = remaining - 1
             true
         }
