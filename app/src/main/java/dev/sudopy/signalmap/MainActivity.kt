@@ -463,6 +463,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 val send = when (format) {
                     ShareFormat.CSV -> withContext(Dispatchers.IO) { shareCsv(survey.store, project) }
+
                     ShareFormat.HTML -> error("HTML sharing requires an approved preview")
 
                     ShareFormat.PNG -> {
@@ -873,8 +874,14 @@ class MainActivity : AppCompatActivity() {
             sharing = sharing,
             saveFailed = survey.htmlSaveFailed,
             onBack = { survey.htmlRows = null },
-            onPng = { survey.htmlRows = null; openImagePreview() },
-            onMaps = { survey.htmlRows = null; packSheet = true },
+            onPng = {
+                survey.htmlRows = null
+                openImagePreview()
+            },
+            onMaps = {
+                survey.htmlRows = null
+                packSheet = true
+            },
             onSave = { bytes ->
                 if (survey.pendingHtml == null) {
                     survey.htmlSaveFailed = false

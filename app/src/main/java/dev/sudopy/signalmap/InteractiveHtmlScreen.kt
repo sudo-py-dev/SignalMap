@@ -117,11 +117,15 @@ internal fun InteractiveHtmlScreen(
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
         GlassToolbar(
             title = {
-                Text(stringResource(when {
-                    showLayers -> R.string.image_layers
-                    showAreas -> R.string.html_choose_area
-                    else -> R.string.html_export
-                }))
+                Text(
+                    stringResource(
+                        when {
+                            showLayers -> R.string.image_layers
+                            showAreas -> R.string.html_choose_area
+                            else -> R.string.html_export
+                        },
+                    ),
+                )
             },
             navigation = {
                 GlassIconButton(onClick = goBack) {
@@ -154,6 +158,7 @@ internal fun InteractiveHtmlScreen(
                 }
                 GlassAction(onClick = { showLayers = false }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.html_show)) }
             }
+
             showAreas -> {
                 val choices = remember(rows, layers.statuses, areaLevel) { htmlAreas(rows.filter { it.result in layers.statuses }, areaLevel) }
                 val full = rows.count { it.fix != null && it.result in layers.statuses }
@@ -185,6 +190,7 @@ internal fun InteractiveHtmlScreen(
                     }
                 }
             }
+
             else -> {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     when (current) {

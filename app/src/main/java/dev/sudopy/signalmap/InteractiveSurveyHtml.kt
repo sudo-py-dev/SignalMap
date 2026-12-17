@@ -1,6 +1,5 @@
 package dev.sudopy.signalmap
 
-import java.io.IOException
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -204,5 +203,3 @@ private fun escapeHtml(value: String): String = buildString(value.length) {
         )
     }
 }
-
-internal class HtmlMapMissing : IOException()

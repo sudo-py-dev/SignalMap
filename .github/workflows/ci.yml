@@ -143,14 +143,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Report exact formatting fixes if needed
-        run: |
-          if ! ./gradlew --no-daemon spotlessCheck; then
-            cp -r app/src "$RUNNER_TEMP/signalmap-unformatted"
-            ./gradlew --no-daemon spotlessApply
-            diff -ru "$RUNNER_TEMP/signalmap-unformatted" app/src > "$RUNNER_TEMP/signalmap-format.patch" || test "$?" = 1
-            cat "$RUNNER_TEMP/signalmap-format.patch"
-          fi
       - name: Export a demo using the verified offline coast pack
         env:
           SIGNALMAP_HTML_QA_PACK: ${{ runner.temp }}/signalmap-coast.pmtiles
@@ -160,7 +152,7 @@ jobs:
           curl --fail --silent --show-error --location --retry 3 \
             'https://github.com/sudo-py-dev/SignalMap/releases/download/map-data-israel-regions-20261212/israel-coast-20261212.pmtiles' \
             --output "$SIGNALMAP_HTML_QA_PACK"
-          echo "ec78799346ba95f61086ff6facccc07e506727259e39e8972823b7643fb13  $SIGNALMAP_HTML_QA_PACK" | sha256sum -c
+          echo "ec78799346ba95f61086ff6facccc07e506727259e39e8972192823b7643fb13  $SIGNALMAP_HTML_QA_PACK" | sha256sum -c
           ./gradlew --no-daemon :app:testDebugUnitTest --tests '*InteractiveHtmlTest'
           cat "$SIGNALMAP_HTML_QA_OUTPUT/size.txt" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Capture offline HTML overview, zoom, and no-script fallback

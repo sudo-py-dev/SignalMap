@@ -86,6 +86,7 @@ private fun RandomAccessFile.block(offset: Long, bytes: Long, compression: Int):
     readFully(buffer)
     return when (compression) {
         1 -> buffer
+
         2 -> GZIPInputStream(ByteArrayInputStream(buffer)).use {
             val output = ByteArrayOutputStream()
             val chunk = ByteArray(8192)
@@ -97,6 +98,7 @@ private fun RandomAccessFile.block(offset: Long, bytes: Long, compression: Int):
             }
             output.toByteArray()
         }
+
         else -> throw IOException("Unsupported offline map compression")
     }
 }
@@ -107,7 +109,10 @@ private fun readDirectory(bytes: ByteArray): List<HtmlTileEntry> {
     val reader = HtmlWire(bytes)
     val count = reader.number().also { require(it in 0..100_000) }.toInt()
     var id = 0L
-    val ids = LongArray(count) { id += reader.number(); id }
+    val ids = LongArray(count) {
+        id += reader.number()
+        id
+    }
     val runs = LongArray(count) { reader.number() }
     val lengths = LongArray(count) { reader.number() }
     var end = 0L
@@ -275,7 +280,9 @@ private fun clipHtmlSegment(a: HtmlPoint, b: HtmlPoint, bounds: HtmlBounds): Pai
     }
     if (!edge(-dx, a.x - bounds.left) || !edge(dx, bounds.right - a.x) ||
         !edge(-dy, a.y - bounds.top) || !edge(dy, bounds.bottom - a.y)
-    ) return null
+    ) {
+        return null
+    }
     fun point(fraction: Double): HtmlPoint = when (fraction) {
         0.0 -> a
         1.0 -> b
