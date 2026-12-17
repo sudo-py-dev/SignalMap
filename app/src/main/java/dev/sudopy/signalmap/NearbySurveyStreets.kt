@@ -2,62 +2,79 @@ package dev.sudopy.signalmap
 
 import java.text.Normalizer
 import java.util.Locale
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.floor
-import kotlin.math.hypot
 
-private const val SEARCH_METERS = 300.0
-private const val STREET_LIMIT = 6
-private const val METERS_PER_DEGREE = 111_195.0
-private const val BIN_DEGREES = SEARCH_METERS / METERS_PER_DEGREE
+private const val LARGE_CIRCLE_METERS = 75.0
+private const val MAX_SEARCH_METERS = 300.0
+private const val MAX_MATCH_METERS = 45.0
 
-internal data class NearbySurveyStreet(val name: String, val distanceMeters: Double)
+internal data class SurveyStreetCircle(val number: Int, val center: StreetPoint, val radiusMeters: Double, val checks: List<Check>)
+internal data class NearbySurveyStreet(val name: String, val distanceMeters: Double, val circle: Int)
 
-private fun streetKey(text: String) = Normalizer.normalize(text.trim(), Normalizer.Form.NFC).lowercase(Locale.ROOT)
+internal fun streetNameKey(text: String) = Normalizer.normalize(text.trim(), Normalizer.Form.NFC).lowercase(Locale.ROOT)
 
-private fun MapName.streetKeys() = listOf(streetKey(text), streetKey(aliases.substringBefore('\t').ifBlank { text }))
+internal fun GpsFix.streetPoint(): StreetPoint? = StreetPoint(latitude, longitude).takeIf { latitude in -90.0..90.0 && longitude in -180.0..180.0 }
 
-internal fun unlabeledSurveyStreetAnchors(visible: List<MapName>, printed: List<MapName>): List<MapName> {
-    val printedKeys = printed.flatMap { if (it.rank in 4..5) it.streetKeys() else listOf(streetKey(it.text)) }.toSet()
-    return visible.filter { it.rank in 4..5 && it.streetKeys().none { key -> key in printedKeys } }
+private fun GpsFix.streetMatchTolerance(): Double? {
+    if (pickedOnMap) return 12.0
+    if (!accuracyM.isFinite() || accuracyM <= 0f || accuracyM > 30f) return null
+    return accuracyM.toDouble().coerceIn(8.0, 25.0)
 }
 
-/** The offline index stores points on named ways, not full street geometry. */
-internal fun nearestSurveyStreets(anchors: List<MapName>, rows: List<Check>, statuses: Set<Result>): List<NearbySurveyStreet> {
-    fun band(latitude: Double) = floor(latitude / BIN_DEGREES).toInt()
+private fun SurveyRoadIndex.confirmedStreet(fix: GpsFix): Long? {
+    val point = fix.streetPoint() ?: return null
+    val tolerance = fix.streetMatchTolerance() ?: return null
+    val distances = distances(StreetWindow(point, MAX_MATCH_METERS)).entries.sortedBy { it.value }
+    val first = distances.firstOrNull() ?: return null
+    val minSeparation = if (fix.pickedOnMap) 5.0 else (fix.accuracyM / 2.0).coerceAtLeast(5.0)
+    if (name(first.key) == null || first.value > tolerance || distances.drop(1).any { it.value - first.value < minSeparation }) return null
+    return first.key
+}
 
-    // Use the same low-reception cutoff as the Weak areas image layer.
-    val checks = rows.asSequence().filter { it.result in statuses && it.result.score <= Result.WEAK.score }.mapNotNull { it.fix }
-        .filter { it.latitude in -90.0..90.0 && it.longitude in -180.0..180.0 }
-        .groupBy { band(it.latitude) }
-    if (checks.isEmpty()) return emptyList()
+private fun SurveyRoadIndex.possiblyGoodStreets(rows: List<Check>): Set<Long> = buildSet {
+    for (check in rows) {
+        if (check.result != Result.GOOD) continue
+        val fix = check.fix ?: continue
+        val point = fix.streetPoint() ?: continue
+        val tolerance = if (fix.pickedOnMap) 12.0 else fix.accuracyM.toDouble().takeIf { it.isFinite() && it > 0 }?.coerceIn(8.0, MAX_MATCH_METERS) ?: 12.0
+        val nearby = distances(StreetWindow(point, MAX_MATCH_METERS))
+        val first = nearby.values.minOrNull() ?: continue
+        // At a junction, block all plausible good streets instead of guessing which one was measured.
+        val limit = minOf(MAX_MATCH_METERS, maxOf(tolerance, first + 5.0))
+        if (first <= tolerance) addAll(nearby.filter { (road, distance) -> distance <= limit && name(road) != null }.keys)
+    }
+}
 
-    val ranked = anchors.mapNotNull { street ->
-        val center = band(street.latitude)
-        var closest = SEARCH_METERS
-        var found = false
-        for (neighbor in center - 1..center + 1) {
-            for (check in checks[neighbor].orEmpty()) {
-                val north = (street.latitude - check.latitude) * METERS_PER_DEGREE
-                if (abs(north) > closest) continue
-                val longitudeScale = cos(Math.toRadians((street.latitude + check.latitude) / 2)) * METERS_PER_DEGREE
-                val east = shortestTurnDegrees(check.longitude, street.longitude) * longitudeScale
-                if (abs(east) > closest) continue
-                val distance = hypot(north, east)
-                if (distance <= closest) {
-                    closest = distance
-                    found = true
-                }
-            }
+internal fun surveyStreetWindows(circles: List<SurveyStreetCircle>, rows: List<Check>): List<StreetWindow> = buildList {
+    for (circle in circles) {
+        add(StreetWindow(circle.center, minOf(circle.radiusMeters, MAX_SEARCH_METERS)))
+        circle.checks.mapNotNullTo(this) { check -> check.fix?.streetPoint()?.let { StreetWindow(it, MAX_MATCH_METERS) } }
+    }
+    rows.asSequence().filter { it.result == Result.GOOD }.mapNotNull { check -> check.fix?.streetPoint() }
+        .mapTo(this) { StreetWindow(it, MAX_MATCH_METERS) }
+}
+
+internal fun streetsAtWeakCircles(
+    circles: List<SurveyStreetCircle>,
+    rows: List<Check>,
+    roads: SurveyRoadIndex,
+    printedNames: Set<String>,
+): List<NearbySurveyStreet> {
+    val good = roads.possiblyGoodStreets(rows)
+    val choices = circles.flatMap { circle ->
+        val measured = circle.checks.mapNotNull { it.fix?.let(roads::confirmedStreet) }.toSet()
+        roads.distances(StreetWindow(circle.center, minOf(circle.radiusMeters, MAX_SEARCH_METERS))).mapNotNull { (road, distance) ->
+            val name = roads.name(road) ?: return@mapNotNull null
+            if (road !in measured || road in good || name.keys.any { it in printedNames }) return@mapNotNull null
+            NearbySurveyStreet(name.label, distance, circle.number)
         }
-        if (found) street to closest else null
-    }.sortedWith(compareBy<Pair<MapName, Double>> { it.second }.thenBy { streetKey(it.first.text) }.thenBy { it.first.text })
+    }.sortedWith(compareBy<NearbySurveyStreet> { it.distanceMeters }.thenBy { streetNameKey(it.name) }.thenBy { it.circle })
+    val quotas = circles.associate { it.number to if (it.radiusMeters >= LARGE_CIRCLE_METERS) 2 else 1 }.toMutableMap()
     val seen = mutableSetOf<String>()
-    return ranked.asSequence().mapNotNull { (street, distance) ->
-        val keys = street.streetKeys()
-        if (keys.any { it in seen }) return@mapNotNull null
-        seen.addAll(keys)
-        NearbySurveyStreet(street.text, distance)
-    }.take(STREET_LIMIT).toList()
+    return choices.filter { street ->
+        val remaining = quotas.getValue(street.circle)
+        if (remaining == 0 || !seen.add(streetNameKey(street.name))) false else {
+            quotas[street.circle] = remaining - 1
+            true
+        }
+    }.sortedWith(compareBy<NearbySurveyStreet> { it.circle }.thenBy { it.distanceMeters })
 }

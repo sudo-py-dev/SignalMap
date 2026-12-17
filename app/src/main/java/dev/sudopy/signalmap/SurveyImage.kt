@@ -38,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import kotlin.math.cos
 import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 
@@ -81,23 +82,74 @@ internal fun projectChecks(checks: List<Check>): List<PlotPoint> {
     }
 }
 
-internal fun nearbyStreetsForImage(rows: List<Check>, layers: ImageLayers, basemap: SurveyBasemap?): List<NearbySurveyStreet> {
-    if (!layers.nearbyStreets || basemap == null) return emptyList()
-    return nearestSurveyStreets(basemap.unlabeledStreetAnchors, rows, layers.statuses)
+internal data class SurveyImageResult(
+    val map: Bitmap,
+    val streetPages: List<SurveyStreetFooter> = emptyList(),
+    val streets: List<NearbySurveyStreet> = emptyList(),
+    val streetNote: Int? = null,
+)
+
+internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: ImageLayers, basemap: SurveyBasemap? = null): Bitmap {
+    return renderSurveyExport(context, rows, layers, basemap).map
 }
 
-internal fun renderSurveyImage(
+internal fun renderSurveyExport(
     context: Context,
     rows: List<Check>,
     layers: ImageLayers,
     basemap: SurveyBasemap? = null,
-    streets: List<NearbySurveyStreet> = nearbyStreetsForImage(rows, layers, basemap),
-): Bitmap {
+    testRoads: SurveyRoadIndex? = null,
+): SurveyImageResult {
     val e = SurveyExport
     val rtl = context.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
-    val footer = streets.takeIf { it.isNotEmpty() && layers.nearbyStreets && basemap != null }
-        ?.let { SurveyStreetFooter(context, it, layers.streetDistances, rtl) }
-    val bitmap = Bitmap.createBitmap(SURVEY_IMAGE_WIDTH, footer?.imageHeight ?: SURVEY_IMAGE_HEIGHT, Bitmap.Config.ARGB_8888)
+    val selected = rows.filter { it.result in layers.statuses }
+    val plotted = projectChecks(selected)
+    val map = RectF(e.margin, e.mapTop, e.width - e.margin, e.mapTop + (e.width - 2 * e.margin) * e.mapAspect)
+    // Every check in map-local units first, so all layers share the same positions.
+    val placed = plotted.map { point ->
+        val mapped = basemap?.points?.get(point.check.id)
+        val x = if (basemap != null && mapped != null) {
+            mapped.x * map.width() / basemap.bitmap.width
+        } else {
+            map.width() * (e.fallbackX + e.fallbackSpanX * point.x)
+        }
+        val y = if (basemap != null && mapped != null) {
+            mapped.y * map.height() / basemap.bitmap.height
+        } else {
+            map.height() * (e.fallbackY + e.fallbackSpanY * point.y)
+        }
+        PlacedCheck(x, y, point.check)
+    }
+    val reach = influenceRadius(placed, e.coverageMinRadius, e.coverageMaxRadius)
+    val areas = if (layers.weakAreas || layers.nearbyStreets) weakAreas(placed, link = reach, padding = e.weakAreaPadding) else emptyList()
+    val circles = if (layers.nearbyStreets && basemap != null) areas.mapIndexedNotNull { index, area ->
+        val center = basemap.streetPointAt(area.x, area.y, map.width(), map.height()) ?: return@mapIndexedNotNull null
+        val fixes = area.checks.mapNotNull { it.fix?.streetPoint() }.distinct()
+        if (fixes.size < 2) return@mapIndexedNotNull null
+        val radius = fixes.maxOf { it.distanceTo(center) }
+        SurveyStreetCircle(index + 1, center, radius, area.checks)
+    } else {
+        emptyList()
+    }
+    val roads = if (circles.isNotEmpty()) {
+        try {
+            testRoads ?: loadSurveyRoadIndex(context, surveyStreetWindows(circles, rows))
+        } catch (_: IOException) {
+            null
+        }
+    } else {
+        null
+    }
+    val streets = if (roads != null && basemap != null) streetsAtWeakCircles(circles, rows, roads, basemap.printedNames) else emptyList()
+    val streetNote = when {
+        !layers.nearbyStreets || streets.isNotEmpty() -> null
+        basemap == null -> R.string.image_street_map_required
+        circles.isEmpty() -> R.string.image_street_no_circles
+        roads == null -> R.string.image_street_index_unavailable
+        else -> R.string.image_street_none
+    }
+    val streetLayout = layoutSurveyStreets(context, streets, layers.streetDistances)
+    val bitmap = Bitmap.createBitmap(SURVEY_IMAGE_WIDTH, streetLayout.inline?.imageHeight ?: SURVEY_IMAGE_HEIGHT, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     canvas.scale(e.scale, e.scale)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -115,11 +167,8 @@ internal fun renderSurveyImage(
     val soft = e.soft.toArgb()
     val start = if (rtl) e.width - e.margin else e.margin
     val direction = if (rtl) -1f else 1f
-    val selected = rows.filter { it.result in layers.statuses }
-    val plotted = projectChecks(selected)
     text(context.getString(R.string.image_title), start, e.titleBaseline, e.titleSize, ink, true)
     text(context.getString(R.string.image_counts, plotted.size, selected.count { it.fix == null }), start, e.subtitleBaseline, e.subtitleSize, soft)
-    val map = RectF(e.margin, e.mapTop, e.width - e.margin, e.mapTop + (e.width - 2 * e.margin) * e.mapAspect)
     canvas.save()
     canvas.clipPath(android.graphics.Path().apply { addRoundRect(map, e.mapCorner, e.mapCorner, android.graphics.Path.Direction.CW) })
     paint.color = e.mapFallback.toArgb()
@@ -166,22 +215,6 @@ internal fun renderSurveyImage(
         canvas.drawRoundRect(left, center - e.annotationHeight / 2, left + width, center + e.annotationHeight / 2, e.annotationCorner, e.annotationCorner, paint)
         text(value, left + e.annotationPadding, center + e.annotationSize * 0.35f, e.annotationSize, ink, true, false)
     }
-    // Every check in map-local units first, so all layers share the same positions.
-    val placed = plotted.map { point ->
-        val mapped = basemap?.points?.get(point.check.id)
-        val x = if (basemap != null && mapped != null) {
-            mapped.x * map.width() / basemap.bitmap.width
-        } else {
-            map.width() * (e.fallbackX + e.fallbackSpanX * point.x)
-        }
-        val y = if (basemap != null && mapped != null) {
-            mapped.y * map.height() / basemap.bitmap.height
-        } else {
-            map.height() * (e.fallbackY + e.fallbackSpanY * point.y)
-        }
-        PlacedCheck(x, y, point.check)
-    }
-    val reach = influenceRadius(placed, e.coverageMinRadius, e.coverageMaxRadius)
     if (layers.coverage && placed.isNotEmpty()) drawCoverage(canvas, map, coverageGrid(placed, map.width(), map.height(), e.coverageCell, reach))
     if (layers.route) {
         val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -206,7 +239,6 @@ internal fun renderSurveyImage(
             strokeWidth = e.weakAreaStroke
             pathEffect = android.graphics.DashPathEffect(floatArrayOf(e.weakAreaDash, e.weakAreaDash * 0.6f), 0f)
         }
-        val areas = weakAreas(placed, link = reach, padding = e.weakAreaPadding)
         areas.forEach { area ->
             ring.color = Result.WEAK.style.ink.toArgb()
             canvas.drawCircle(map.left + area.x, map.top + area.y, area.radius, ring)
@@ -299,8 +331,8 @@ internal fun renderSurveyImage(
         // Leave the whole map unobstructed and print the license URL on the export itself.
         text(OSM_PNG_CREDIT, start, e.creditBaseline, e.footnoteSize, soft)
     }
-    footer?.draw(canvas, rtl)
-    return bitmap
+    streetLayout.inline?.draw(canvas)
+    return SurveyImageResult(bitmap, streetLayout.pages, streets, streetNote)
 }
 
 /**
@@ -328,7 +360,7 @@ private fun drawCoverage(canvas: Canvas, map: RectF, grid: CoverageGrid) {
     wash.recycle()
 }
 
-private data class RenderedSurvey(val layers: ImageLayers, val bitmap: Bitmap, val hasBasemap: Boolean, val hasStreets: Boolean)
+private data class RenderedSurvey(val layers: ImageLayers, val export: SurveyImageResult, val hasBasemap: Boolean)
 
 @Composable
 internal fun ImageExportScreen(
@@ -341,6 +373,8 @@ internal fun ImageExportScreen(
     saveFailed: Boolean = false,
     initialLayers: ImageLayers = ImageLayers(grid = archive == null),
     onShare: (Bitmap) -> Unit,
+    onShareStreet: (Bitmap, Int) -> Unit = { bitmap, _ -> onShare(bitmap) },
+    onExportStreet: ((Bitmap, Int) -> Unit)? = null,
     onExport: (Bitmap) -> Unit,
 ) {
     val context = LocalContext.current
@@ -350,7 +384,13 @@ internal fun ImageExportScreen(
     var rendered by remember(rows, context, archive, mapLayer, mapOption) { mutableStateOf<RenderedSurvey?>(null) }
     val requestedLayers = layers
     val current = rendered?.takeIf { it.layers == requestedLayers }
-    val preview = current?.bitmap
+    val pages = current?.export?.streetPages.orEmpty()
+    var streetPage by remember(current) { mutableIntStateOf(-1) }
+    var streetBitmap by remember(current, streetPage) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(current, streetPage) {
+        streetBitmap = withContext(Dispatchers.Default) { pages.getOrNull(streetPage)?.render() }
+    }
+    val preview = if (streetPage >= 0) streetBitmap else current?.export?.map
     val canExport = preview != null && !sharing && rows.any { it.fix != null && it.result in layers.statuses }
     var background by remember(rows, layers.statuses, context, archive, mapLayer, mapOption) {
         mutableStateOf<SurveyBasemap?>(null)
@@ -366,20 +406,28 @@ internal fun ImageExportScreen(
             backgroundLoaded = true
         }
         val map = background
-        rendered = withContext(Dispatchers.Default) {
-            val streets = nearbyStreetsForImage(rows, requestedLayers, map)
-            val bitmap = renderSurveyImage(context, rows, requestedLayers, map, streets)
-            RenderedSurvey(requestedLayers, bitmap, map != null, streets.isNotEmpty())
+        rendered = withContext(if (requestedLayers.nearbyStreets) Dispatchers.IO else Dispatchers.Default) {
+            RenderedSurvey(requestedLayers, renderSurveyExport(context, rows, requestedLayers, map), map != null)
         }
     }
     var showLayers by remember { mutableStateOf(false) }
-    val back = { if (showLayers) showLayers = false else onDismiss() }
+    val back = {
+        when {
+            showLayers -> showLayers = false
+            streetPage >= 0 -> streetPage = -1
+            else -> onDismiss()
+        }
+    }
     BackHandler(onBack = back)
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
         GlassToolbar(
             title = {
                 Text(
-                    stringResource(if (showLayers) R.string.image_layers else R.string.image_export),
+                    when {
+                        showLayers -> stringResource(R.string.image_layers)
+                        streetPage >= 0 -> stringResource(R.string.image_street_page, streetPage + 1, pages.size)
+                        else -> stringResource(R.string.image_export)
+                    },
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
@@ -391,7 +439,9 @@ internal fun ImageExportScreen(
             },
             actions = {
                 if (!showLayers) {
-                    GlassIconButton(onClick = { preview?.let(onShare) }, enabled = canExport) {
+                    GlassIconButton(onClick = {
+                        preview?.let { if (streetPage >= 0) onShareStreet(it, streetPage + 1) else onShare(it) }
+                    }, enabled = canExport) {
                         Icon(Icons.Outlined.Share, stringResource(R.string.share_png))
                     }
                 }
@@ -445,9 +495,23 @@ internal fun ImageExportScreen(
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
                 if (mapOption && current?.hasBasemap == false) Text(stringResource(R.string.osm_export_fallback))
-                if (layers.nearbyStreets && current != null && !current.hasStreets) {
-                    val note = if (current.hasBasemap) R.string.image_street_none else R.string.image_street_map_required
-                    Text(stringResource(note), style = MaterialTheme.typography.bodySmall)
+                if (streetPage < 0) current?.export?.streetNote?.let {
+                    Text(stringResource(it), style = MaterialTheme.typography.bodySmall)
+                }
+                if (pages.isNotEmpty() && streetPage < 0) {
+                    GlassOutlinedAction(onClick = { streetPage = 0 }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.image_street_open))
+                    }
+                }
+                if (streetPage >= 0 && pages.size > 1) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
+                        GlassOutlinedAction(onClick = { streetPage-- }, modifier = Modifier.weight(1f), enabled = streetPage > 0) {
+                            Text(stringResource(R.string.image_street_previous))
+                        }
+                        GlassOutlinedAction(onClick = { streetPage++ }, modifier = Modifier.weight(1f), enabled = streetPage < pages.lastIndex) {
+                            Text(stringResource(R.string.image_street_next))
+                        }
+                    }
                 }
                 if (saveFailed) Text(stringResource(R.string.image_error), color = MaterialTheme.colorScheme.error)
                 Text(stringResource(R.string.image_privacy), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -456,17 +520,20 @@ internal fun ImageExportScreen(
                     horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // A real button, the same size as Save beside it.
-                    GlassOutlinedAction(onClick = { showLayers = true }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Outlined.Tune, null, Modifier.size(Dimens.selectionIcon))
-                        Spacer(Modifier.width(Dimens.spaceS))
-                        Text(stringResource(R.string.image_layers), maxLines = 1)
+                    GlassOutlinedAction(onClick = {
+                        if (streetPage >= 0) streetPage = -1 else showLayers = true
+                    }, modifier = Modifier.weight(1f)) {
+                        if (streetPage < 0) {
+                            Icon(Icons.Outlined.Tune, null, Modifier.size(Dimens.selectionIcon))
+                            Spacer(Modifier.width(Dimens.spaceS))
+                        }
+                        Text(stringResource(if (streetPage >= 0) R.string.image_export else R.string.image_layers), maxLines = 1)
                     }
                     GlassAction(
                         onClick = {
                             preview?.let {
                                 view.signalHaptic()
-                                onExport(it)
+                                if (streetPage >= 0 && onExportStreet != null) onExportStreet(it, streetPage + 1) else onExport(it)
                             }
                         },
                         enabled = canExport && !saving,

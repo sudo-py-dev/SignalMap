@@ -5,50 +5,59 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NearbySurveyStreetsTest {
-    @Test fun excludesPrintedNamesAndNonStreetsButKeepsRejectedLabels() {
-        val printed = street("King Street", 32.0, original = "דרך המלך")
-        val secondAnchor = street("King St", 32.002, original = "דרך המלך")
-        val local = street("Local Road", 32.0)
-        val place = MapName(2, 32.0, 35.0, "Town", "Town")
-        val visuallyRepeated = street("Town", 32.0)
-
-        assertEquals(listOf(local), unlabeledSurveyStreetAnchors(listOf(printed, secondAnchor, local, place, visuallyRepeated), listOf(printed, place)))
+    @Test fun smallAndLargeCirclesChooseOneOrTwoByCenterDistance() {
+        val roads = roads(1L to "First", 2L to "Second", 3L to "Third")
+        roads.add(horizontal(1, 32.0001))
+        roads.add(horizontal(2, 32.0004))
+        roads.add(horizontal(3, 32.0008))
+        val weak = listOf(check(1, 32.0001), check(2, 32.0004), check(3, 32.0008))
+        val small = SurveyStreetCircle(1, point(32.0), 70.0, weak)
+        val large = small.copy(radiusMeters = 100.0)
+        assertEquals(listOf("First"), streetsAtWeakCircles(listOf(small), weak, roads, emptySet()).map { it.name })
+        assertEquals(listOf("First", "Second"), streetsAtWeakCircles(listOf(large), weak, roads, emptySet()).map { it.name })
     }
 
-    @Test fun ranksOnlyFromIncludedWeakAndNoContactChecksWithMapPoints() {
-        val checks = listOf(
-            Check(1, 1, Result.WEAK, 0, mapPoint(32.0, 35.0)),
-            Check(2, 2, Result.NO_CONTACT, 0, mapPoint(32.05, 35.0)),
-            Check(3, 3, Result.GOOD, 0, mapPoint(32.0002, 35.0)),
-            Check(4, 4, Result.GOOD, 0, mapPoint(32.03, 35.0)),
-            Check(5, 5, Result.MEDIUM, 0, mapPoint(32.07, 35.0)),
-            Check(6, 6, Result.WEAK, 0, null),
-        )
-        val anchors = listOf(
-            street("Middle", 32.0010),
-            street("Nearest", 32.0020),
-            street("nearest", 32.0002),
-            street("No contact check", 32.05),
-            street("Good check only", 32.03),
-            street("Medium check only", 32.07),
-            street("Too far", 32.0030),
-        )
-        val onlyWeak = nearestSurveyStreets(anchors, checks, setOf(Result.WEAK))
-        assertEquals(listOf("nearest", "Middle"), onlyWeak.map { it.name })
-        assertEquals(22.2, onlyWeak.first().distanceMeters, 0.5)
-        val mixed = nearestSurveyStreets(anchors, checks, Result.entries.toSet())
-        assertEquals(listOf("No contact check", "nearest", "Middle"), mixed.map { it.name })
-        // The Good check is on "nearest" itself, but cannot reduce the distance to zero.
-        assertEquals(onlyWeak, mixed.drop(1))
-        assertTrue(nearestSurveyStreets(anchors, checks, setOf(Result.GOOD, Result.MEDIUM)).isEmpty())
+    @Test fun excludesGoodStreetEvenIfItsGoodCheckIsOffTheImageAndDoesNotListUnknowns() {
+        val roads = roads(1L to "Mixed", 2L to "Low", 3L to "Unknown")
+        roads.add(horizontal(1, 32.0001))
+        roads.add(horizontal(2, 32.0004))
+        roads.add(horizontal(3, 32.0008))
+        val weak = listOf(check(1, 32.0001), check(2, 32.0004))
+        val hiddenGood = check(3, 32.0001, result = Result.GOOD, longitude = 35.002)
+        val medium = check(4, 32.0008, result = Result.MEDIUM)
+        val circle = SurveyStreetCircle(1, point(32.0), 110.0, weak)
+        val selected = streetsAtWeakCircles(listOf(circle), weak + listOf(hiddenGood, medium), roads, emptySet())
+        assertEquals(listOf("Low"), selected.map { it.name })
+        assertEquals(44.5, selected.first().distanceMeters, 0.5)
+        assertTrue(streetsAtWeakCircles(listOf(circle), weak + hiddenGood, roads, setOf("low")).isEmpty())
     }
 
-    @Test fun breaksDistanceTiesByNameAndLimitsTheFooterToSixRows() {
-        val checks = listOf(Check(1, 1, Result.WEAK, 0, mapPoint(32.0, 35.0)))
-        val names = listOf("H", "B", "A", "G", "D", "C", "F", "E")
-        val ranked = nearestSurveyStreets(names.map { street(it, 32.0) }, checks, Result.entries.toSet())
-        assertEquals(listOf("A", "B", "C", "D", "E", "F"), ranked.map { it.name })
+    @Test fun junctionWithAnUnnamedCompetitorIsNotAConfidentMatch() {
+        val roads = roads(1L to "Named")
+        roads.add(horizontal(1, 32.0))
+        roads.add(StreetSegment(-2, point(31.998), point(32.002)))
+        val atJunction = listOf(check(1, 32.0), check(2, 32.0, longitude = 35.00001))
+        val circle = SurveyStreetCircle(1, point(32.0), 40.0, atJunction)
+        assertTrue(streetsAtWeakCircles(listOf(circle), atJunction, roads, emptySet()).isEmpty())
     }
 
-    private fun street(name: String, latitude: Double, original: String = name) = MapName(5, latitude, 35.0, name, "$original\t$name")
+    @Test fun uncertainGoodReadingAtCrossingSuppressesBothPlausibleStreets() {
+        val roads = roads(1L to "Horizontal", 2L to "Vertical")
+        roads.add(horizontal(1, 32.0))
+        roads.add(StreetSegment(2, point(31.998), point(32.002)))
+        val weak = listOf(check(1, 32.0, longitude = 35.0003), check(2, 32.0003))
+        val good = check(3, 32.0, result = Result.GOOD)
+        val circle = SurveyStreetCircle(1, point(32.0), 90.0, weak)
+        assertEquals(2, streetsAtWeakCircles(listOf(circle), weak, roads, emptySet()).size)
+        assertTrue(streetsAtWeakCircles(listOf(circle), weak + good, roads, emptySet()).isEmpty())
+    }
+
+    private fun roads(vararg names: Pair<Long, String>) = SurveyRoadIndex(names.toMap().mapValues { SurveyRoadName(it.value) })
+
+    private fun horizontal(id: Long, latitude: Double) = StreetSegment(id, point(latitude, 34.997), point(latitude, 35.003))
+
+    private fun point(latitude: Double, longitude: Double = 35.0) = StreetPoint(latitude, longitude)
+
+    private fun check(id: Long, latitude: Double, result: Result = Result.WEAK, longitude: Double = 35.0) =
+        Check(id, id, result, 0, GpsFix(latitude, longitude, 8f, 0))
 }

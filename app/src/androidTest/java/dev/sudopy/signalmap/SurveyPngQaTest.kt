@@ -11,7 +11,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
@@ -40,63 +39,94 @@ class SurveyPngQaTest {
         }
     }
 
-    @Test fun exportsOptionalStreetFooterInEnglishHebrewAndArabic() {
+    @Test fun exportsMeasuredStreetsForSmallAndLargeCirclesAndSplitsOverflow() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
         val archive = requireNotNull(PublishedMapRegions.single { it.id == "israel-coast" }.installedFile(app.filesDir.resolve("offline-maps")))
-        val rows = listOf(
-            Check(1, 1, Result.GOOD, 0, mapPoint(32.071, 34.764)),
-            Check(2, 1, Result.WEAK, 0, mapPoint(32.080, 34.778)),
-            Check(3, 1, Result.NO_CONTACT, 0, mapPoint(32.087, 34.796)),
-            Check(4, 1, Result.MEDIUM, 0, mapPoint(32.084, 34.767)),
-        )
-        val standard = ImageLayers(grid = false)
+        val atTelAviv = StreetWindow(StreetPoint(32.080, 34.778), 200.0)
+        val realIndex = loadSurveyRoadIndex(app, listOf(atTelAviv))
+        assertTrue(realIndex.distances(atTelAviv).keys.any { realIndex.name(it) != null })
+        val layers = ImageLayers(grid = false, weakAreas = true, nearbyStreets = true, streetDistances = true)
+        val inline = fixture(extraCircles = 0)
         for (language in listOf("en", "he", "ar")) {
             val context = app.createConfigurationContext(Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) })
-            val map = requireNotNull(runBlocking(Dispatchers.Main) { snapshotSurveyBasemap(context, archive, MapLayer.STREET, rows.filter { it.result in standard.statuses }) })
-            val default = renderSurveyImage(context, rows, standard, map)
-            val showStreets = standard.copy(nearbyStreets = true)
-            val selected = nearbyStreetsForImage(rows, showStreets, map)
-            assertTrue("Expected nearby indexed names in $language", selected.isNotEmpty())
-            assertTrue(selected.size <= 6)
-            val lowReceptionOnly = showStreets.copy(statuses = setOf(Result.WEAK, Result.NO_CONTACT))
-            assertEquals(selected, nearbyStreetsForImage(rows, lowReceptionOnly, map))
-            val strongerOnly = showStreets.copy(statuses = setOf(Result.GOOD, Result.MEDIUM))
-            assertTrue(nearbyStreetsForImage(rows, strongerOnly, map).isEmpty())
-            assertTrue(selected.zipWithNext().all { (first, second) -> first.distanceMeters <= second.distanceMeters })
-            val extended = renderSurveyImage(context, rows, showStreets, map)
-            val distances = renderSurveyImage(context, rows, showStreets.copy(streetDistances = true), map)
-            assertEquals(SURVEY_IMAGE_HEIGHT, default.height)
-            assertEquals(SURVEY_IMAGE_WIDTH, extended.width)
-            assertTrue(extended.height > default.height)
-            assertFalse(extended.sameAs(distances))
-            for (bitmap in listOf(extended, distances)) {
-                // All of the original map and legend pixels are unchanged.
-                val mapAndLegend = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, 2320)
-                val expected = Bitmap.createBitmap(default, 0, 0, default.width, 2320)
-                assertTrue(mapAndLegend.sameAs(expected))
-                mapAndLegend.recycle()
-                expected.recycle()
-            }
-            exportPng(context, distances, "nearby-streets-$language").recycle()
+            val map = requireNotNull(runBlocking(Dispatchers.Main) { snapshotSurveyBasemap(context, archive, MapLayer.STREET, inline.first) })
+            val output = renderSurveyExport(context, inline.first, layers, map, inline.second)
+            assertEquals(setOf("Cedar Lane", "North Clinic Road", "South Clinic Road"), output.streets.map { it.name }.toSet())
+            assertEquals(listOf(1, 2), output.streets.groupBy { it.circle }.values.map { it.size }.sorted())
+            assertTrue(output.streetPages.isEmpty())
+            assertTrue(output.map.height > SURVEY_IMAGE_HEIGHT)
+            exportPng(context, output.map, "weak-circles-$language").recycle()
             if (language == "en") {
-                exportPng(context, default, "nearby-streets-off").recycle()
-                exportPng(context, extended, "nearby-streets-names-only").recycle()
-                val strongerMap = requireNotNull(runBlocking(Dispatchers.Main) {
-                    snapshotSurveyBasemap(context, archive, MapLayer.STREET, rows.filter { it.result in strongerOnly.statuses })
-                })
-                val strongerImage = renderSurveyImage(context, rows, strongerOnly, strongerMap)
-                assertEquals(SURVEY_IMAGE_HEIGHT, strongerImage.height)
-                exportPng(context, strongerImage, "nearby-streets-good-medium-only").recycle()
-                strongerImage.recycle()
-                strongerMap.bitmap.recycle()
-                val noCoverage = renderSurveyImage(context, rows, showStreets)
-                val normalFallback = renderSurveyImage(context, rows, standard)
-                assertTrue(noCoverage.sameAs(normalFallback))
-                noCoverage.recycle()
-                normalFallback.recycle()
+                val hideGood = layers.copy(statuses = Result.entries.toSet() - Result.GOOD)
+                val withoutGood = renderSurveyExport(context, inline.first, hideGood, map, inline.second)
+                assertEquals(output.streets, withoutGood.streets)
+                withoutGood.map.recycle()
+                val noCoverage = renderSurveyExport(context, inline.first, layers)
+                assertEquals(SURVEY_IMAGE_HEIGHT, noCoverage.map.height)
+                assertEquals(R.string.image_street_map_required, noCoverage.streetNote)
+                noCoverage.map.recycle()
+                val withoutLow = renderSurveyExport(context, inline.first, layers.copy(statuses = setOf(Result.GOOD, Result.MEDIUM)), map, inline.second)
+                assertTrue(withoutLow.streets.isEmpty())
+                assertEquals(SURVEY_IMAGE_HEIGHT, withoutLow.map.height)
+                withoutLow.map.recycle()
             }
-            listOf(default, extended, distances, map.bitmap).forEach { it.recycle() }
+            output.map.recycle()
+            map.bitmap.recycle()
         }
+        val overflow = fixture(extraCircles = 4)
+        val context = app.createConfigurationContext(Configuration(app.resources.configuration).apply { setLocale(Locale.ENGLISH) })
+        val map = requireNotNull(runBlocking(Dispatchers.Main) { snapshotSurveyBasemap(context, archive, MapLayer.STREET, overflow.first) })
+        val output = renderSurveyExport(context, overflow.first, layers, map, overflow.second)
+        assertTrue(output.streets.size > 4)
+        assertTrue(output.streetPages.isNotEmpty())
+        assertEquals(SURVEY_IMAGE_HEIGHT, output.map.height)
+        val normal = renderSurveyImage(context, overflow.first, layers.copy(nearbyStreets = false), map)
+        assertTrue(normal.sameAs(output.map))
+        exportPng(context, output.map, "weak-circles-overflow-map").recycle()
+        val list = output.streetPages.first().render()
+        exportPng(context, list, "weak-circles-overflow-list").recycle()
+        list.recycle()
+        normal.recycle()
+        output.map.recycle()
+        map.bitmap.recycle()
+    }
+
+    @Test fun overflowDependsOnWrappedTextNotNumberOfStreets() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val short = List(4) { NearbySurveyStreet("Street $it", 15.0, 1) }
+        val long = short.map { it.copy(name = it.name + " " + "Long example name ".repeat(12)) }
+        assertTrue(layoutSurveyStreets(app, short, showDistances = true).inline != null)
+        assertTrue(layoutSurveyStreets(app, long, showDistances = true).pages.isNotEmpty())
+    }
+
+    private fun fixture(extraCircles: Int): Pair<List<Check>, SurveyRoadIndex> {
+        val rows = mutableListOf<Check>()
+        val segmentNames = mutableMapOf<Long, SurveyRoadName>()
+        val segments = mutableListOf<StreetSegment>()
+        fun pin(latitude: Double, longitude: Double = 34.785, result: Result = Result.WEAK) {
+            val id = rows.size.toLong() + 1
+            rows += Check(id, 1, result, id, GpsFix(latitude, longitude, 8f, 0))
+        }
+        fun road(name: String, latitude: Double) {
+            val id = segmentNames.size.toLong() + 1
+            segmentNames[id] = SurveyRoadName(name)
+            segments += StreetSegment(id, StreetPoint(latitude, 34.783), StreetPoint(latitude, 34.787))
+        }
+        pin(32.04985)
+        pin(32.05015, result = Result.NO_CONTACT)
+        pin(32.04985, longitude = 34.786, result = Result.GOOD)
+        road("Good and weak test street", 32.04987)
+        road("Cedar Lane", 32.05013)
+        for (area in 0..extraCircles) {
+            val center = 32.062 + area * 0.009
+            for (offset in -4..4) pin(center + offset * 0.00021, result = if (offset == 4) Result.NO_CONTACT else Result.WEAK)
+            road(if (area == 0) "North Clinic Road" else "North District Street $area", center + 0.00082)
+            road(if (area == 0) "South Clinic Road" else "South District Street $area", center - 0.00082)
+        }
+        pin(32.053, longitude = 34.789, result = Result.MEDIUM)
+        val index = SurveyRoadIndex(segmentNames)
+        segments.forEach(index::add)
+        return rows to index
     }
 
     private fun exportPng(context: Context, bitmap: Bitmap, name: String): Bitmap {
