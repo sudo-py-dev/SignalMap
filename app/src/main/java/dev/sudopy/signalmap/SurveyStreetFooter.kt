@@ -35,7 +35,7 @@ internal class SurveyStreetFooter(context: Context, streets: List<NearbySurveySt
     }
     private val rowSpacing = 10f
     private val firstRow = top + heading.height + 16f
-    private val contentHeight = rows.sumOf { maxOf(it.first.height, it.second?.height ?: 0) + rowSpacing }
+    private val contentHeight = rows.fold(0f) { height, (name, distance) -> height + maxOf(name.height, distance?.height ?: 0) + rowSpacing }
     val imageHeight = ceil((firstRow + contentHeight + 36f) * e.scale).toInt()
 
     fun draw(canvas: Canvas, rtl: Boolean) {
