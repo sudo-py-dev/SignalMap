@@ -1,7 +1,9 @@
 package dev.sudopy.signalmap
 
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.core.content.IntentCompat
@@ -9,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
@@ -28,16 +31,68 @@ class SurveyPngQaTest {
             val map = requireNotNull(runBlocking(Dispatchers.Main) { snapshotSurveyBasemap(context, archive, layer, rows) })
             assertEquals(rows.size, map.points.size)
             val bitmap = renderSurveyImage(context, rows, ImageLayers(grid = false), map)
-            val share = context.sharePng(bitmap)
-            val uri = requireNotNull(IntentCompat.getParcelableExtra(share, Intent.EXTRA_STREAM, Uri::class.java))
-            val output = context.cacheDir.resolve("survey-${layer.id}.png")
-            requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
-                output.outputStream().use { input.copyTo(it) }
-            }
-            val decoded = requireNotNull(BitmapFactory.decodeFile(output.path))
+            val decoded = exportPng(context, bitmap, "survey-${layer.id}")
             assertEquals(SURVEY_IMAGE_WIDTH, decoded.width)
             assertEquals(SURVEY_IMAGE_HEIGHT, decoded.height)
-            assertTrue(bitmap.sameAs(decoded))
+            decoded.recycle()
+            bitmap.recycle()
+            map.bitmap.recycle()
         }
+    }
+
+    @Test fun exportsOptionalStreetFooterInEnglishHebrewAndArabic() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val archive = requireNotNull(PublishedMapRegions.single { it.id == "israel-coast" }.installedFile(app.filesDir.resolve("offline-maps")))
+        val rows = listOf(
+            Check(1, 1, Result.GOOD, 0, mapPoint(32.071, 34.764)),
+            Check(2, 1, Result.WEAK, 0, mapPoint(32.080, 34.778)),
+            Check(3, 1, Result.NO_CONTACT, 0, mapPoint(32.087, 34.796)),
+        )
+        val standard = ImageLayers(grid = false, statuses = setOf(Result.GOOD, Result.WEAK))
+        for (language in listOf("en", "he", "ar")) {
+            val context = app.createConfigurationContext(Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) })
+            val map = requireNotNull(runBlocking(Dispatchers.Main) { snapshotSurveyBasemap(context, archive, MapLayer.STREET, rows.filter { it.result in standard.statuses }) })
+            val default = renderSurveyImage(context, rows, standard, map)
+            val showStreets = standard.copy(nearbyStreets = true)
+            val selected = nearbyStreetsForImage(rows, showStreets, map)
+            assertTrue("Expected nearby indexed names in $language", selected.isNotEmpty())
+            assertTrue(selected.size <= 6)
+            assertTrue(selected.zipWithNext().all { (first, second) -> first.distanceMeters <= second.distanceMeters })
+            val extended = renderSurveyImage(context, rows, showStreets, map)
+            val distances = renderSurveyImage(context, rows, showStreets.copy(streetDistances = true), map)
+            assertEquals(SURVEY_IMAGE_HEIGHT, default.height)
+            assertEquals(SURVEY_IMAGE_WIDTH, extended.width)
+            assertTrue(extended.height > default.height)
+            assertFalse(extended.sameAs(distances))
+            for (bitmap in listOf(extended, distances)) {
+                // All of the original map and legend pixels are unchanged.
+                val mapAndLegend = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, 2320)
+                val expected = Bitmap.createBitmap(default, 0, 0, default.width, 2320)
+                assertTrue(mapAndLegend.sameAs(expected))
+                mapAndLegend.recycle()
+                expected.recycle()
+            }
+            exportPng(context, distances, "nearby-streets-$language").recycle()
+            if (language == "en") {
+                exportPng(context, default, "nearby-streets-off").recycle()
+                exportPng(context, extended, "nearby-streets-names-only").recycle()
+                val noCoverage = renderSurveyImage(context, rows, showStreets)
+                val normalFallback = renderSurveyImage(context, rows, standard)
+                assertTrue(noCoverage.sameAs(normalFallback))
+                noCoverage.recycle()
+                normalFallback.recycle()
+            }
+            listOf(default, extended, distances, map.bitmap).forEach { it.recycle() }
+        }
+    }
+
+    private fun exportPng(context: Context, bitmap: Bitmap, name: String): Bitmap {
+        val share = context.sharePng(bitmap)
+        val uri = requireNotNull(IntentCompat.getParcelableExtra(share, Intent.EXTRA_STREAM, Uri::class.java))
+        val output = context.cacheDir.resolve("$name.png")
+        requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+            output.outputStream().use { input.copyTo(it) }
+        }
+        return requireNotNull(BitmapFactory.decodeFile(output.path)).also { assertTrue(bitmap.sameAs(it)) }
     }
 }

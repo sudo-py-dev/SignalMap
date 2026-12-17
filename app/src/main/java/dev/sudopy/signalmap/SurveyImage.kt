@@ -50,6 +50,8 @@ internal data class ImageLayers(
     val coverage: Boolean = false,
     val route: Boolean = false,
     val weakAreas: Boolean = false,
+    val nearbyStreets: Boolean = false,
+    val streetDistances: Boolean = false,
 )
 
 /** Exported PNG size in pixels: the 1080x1200 layout drawn at [SurveyExport.scale]. */
@@ -79,14 +81,25 @@ internal fun projectChecks(checks: List<Check>): List<PlotPoint> {
     }
 }
 
-internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: ImageLayers, basemap: SurveyBasemap? = null): Bitmap {
+internal fun nearbyStreetsForImage(rows: List<Check>, layers: ImageLayers, basemap: SurveyBasemap?): List<NearbySurveyStreet> =
+    if (layers.nearbyStreets && basemap != null) nearestSurveyStreets(basemap.unlabeledStreetAnchors, rows, layers.statuses) else emptyList()
+
+internal fun renderSurveyImage(
+    context: Context,
+    rows: List<Check>,
+    layers: ImageLayers,
+    basemap: SurveyBasemap? = null,
+    streets: List<NearbySurveyStreet> = nearbyStreetsForImage(rows, layers, basemap),
+): Bitmap {
     val e = SurveyExport
-    val bitmap = Bitmap.createBitmap(SURVEY_IMAGE_WIDTH, SURVEY_IMAGE_HEIGHT, Bitmap.Config.ARGB_8888)
+    val rtl = context.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
+    val footer = streets.takeIf { it.isNotEmpty() && layers.nearbyStreets && basemap != null }
+        ?.let { SurveyStreetFooter(context, it, layers.streetDistances, rtl) }
+    val bitmap = Bitmap.createBitmap(SURVEY_IMAGE_WIDTH, footer?.imageHeight ?: SURVEY_IMAGE_HEIGHT, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     canvas.scale(e.scale, e.scale)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     canvas.drawColor(e.paper.toArgb())
-    val rtl = context.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
     fun text(value: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean = false, right: Boolean = rtl) {
         paint.color = color
         paint.textSize = size
@@ -284,6 +297,7 @@ internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: Imag
         // Leave the whole map unobstructed and print the license URL on the export itself.
         text(OSM_PNG_CREDIT, start, e.creditBaseline, e.footnoteSize, soft)
     }
+    footer?.draw(canvas, rtl)
     return bitmap
 }
 
@@ -312,6 +326,8 @@ private fun drawCoverage(canvas: Canvas, map: RectF, grid: CoverageGrid) {
     wash.recycle()
 }
 
+private data class RenderedSurvey(val layers: ImageLayers, val bitmap: Bitmap, val hasBasemap: Boolean, val hasStreets: Boolean)
+
 @Composable
 internal fun ImageExportScreen(
     rows: List<Check>,
@@ -329,24 +345,30 @@ internal fun ImageExportScreen(
     val view = LocalView.current
     var layers by remember { mutableStateOf(initialLayers) }
     var mapOption by remember { mutableStateOf(archive != null) }
-    var requestedMapFailed by remember { mutableStateOf(false) }
-    var rendered by remember(rows, context, archive, mapLayer, mapOption) { mutableStateOf<Pair<ImageLayers, Bitmap>?>(null) }
+    var rendered by remember(rows, context, archive, mapLayer, mapOption) { mutableStateOf<RenderedSurvey?>(null) }
     val requestedLayers = layers
-    val preview = rendered?.takeIf { it.first == requestedLayers }?.second
+    val current = rendered?.takeIf { it.layers == requestedLayers }
+    val preview = current?.bitmap
     val canExport = preview != null && !sharing && rows.any { it.fix != null && it.result in layers.statuses }
     var background by remember(rows, layers.statuses, context, archive, mapLayer, mapOption) {
         mutableStateOf<SurveyBasemap?>(null)
     }
+    var backgroundLoaded by remember(rows, layers.statuses, context, archive, mapLayer, mapOption) { mutableStateOf(false) }
     LaunchedEffect(rows, layers, context, archive, mapLayer, mapOption) {
-        val map = background ?: if (mapOption && archive != null) {
-            snapshotSurveyBasemap(context, archive, mapLayer, rows.filter { it.result in requestedLayers.statuses })
-        } else {
-            null
+        if (!backgroundLoaded) {
+            background = if (mapOption && archive != null) {
+                snapshotSurveyBasemap(context, archive, mapLayer, rows.filter { it.result in requestedLayers.statuses })
+            } else {
+                null
+            }
+            backgroundLoaded = true
         }
-        background = map
-        requestedMapFailed = mapOption && map == null
-        val bitmap = withContext(Dispatchers.Default) { renderSurveyImage(context, rows, requestedLayers, map) }
-        rendered = requestedLayers to bitmap
+        val map = background
+        rendered = withContext(Dispatchers.Default) {
+            val streets = nearbyStreetsForImage(rows, requestedLayers, map)
+            val bitmap = renderSurveyImage(context, rows, requestedLayers, map, streets)
+            RenderedSurvey(requestedLayers, bitmap, map != null, streets.isNotEmpty())
+        }
     }
     var showLayers by remember { mutableStateOf(false) }
     val back = { if (showLayers) showLayers = false else onDismiss() }
@@ -403,6 +425,12 @@ internal fun ImageExportScreen(
                     GlassToggleRow(null, stringResource(R.string.image_grid), layers.grid) { layers = layers.copy(grid = it) }
                     GlassToggleRow(null, stringResource(R.string.image_rssi), layers.rssi) { layers = layers.copy(rssi = it) }
                     GlassToggleRow(null, stringResource(R.string.image_coordinate_layer), layers.coordinates) { layers = layers.copy(coordinates = it) }
+                    GlassToggleRow(null, stringResource(R.string.image_nearby_streets), layers.nearbyStreets, hint = stringResource(R.string.image_street_hint)) {
+                        layers = layers.copy(nearbyStreets = it)
+                    }
+                    if (layers.nearbyStreets) {
+                        GlassToggleRow(null, stringResource(R.string.image_street_distances), layers.streetDistances) { layers = layers.copy(streetDistances = it) }
+                    }
                 }
             }
             GlassAction(
@@ -414,7 +442,11 @@ internal fun ImageExportScreen(
                 if (preview == null) CircularProgressIndicator(Modifier.size(Dimens.previewProgress)) else SurveyPreview(preview)
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
-                if (requestedMapFailed) Text(stringResource(R.string.osm_export_fallback))
+                if (mapOption && current?.hasBasemap == false) Text(stringResource(R.string.osm_export_fallback))
+                if (layers.nearbyStreets && current != null && !current.hasStreets) {
+                    val note = if (current.hasBasemap) R.string.image_street_none else R.string.image_street_map_required
+                    Text(stringResource(note), style = MaterialTheme.typography.bodySmall)
+                }
                 if (saveFailed) Text(stringResource(R.string.image_error), color = MaterialTheme.colorScheme.error)
                 Text(stringResource(R.string.image_privacy), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 Row(

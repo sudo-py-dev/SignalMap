@@ -101,6 +101,13 @@
     <string name="image_grid">إظهار الشبكة</string>
     <string name="image_rssi">إظهار قراءات قوة الإشارة</string>
     <string name="image_coordinate_layer">إظهار الإحداثيات</string>
+    <string name="image_nearby_streets">الشوارع القريبة</string>
+    <string name="image_street_hint">إدراج أسماء الشوارع القريبة التي لا تظهر أسماؤها على هذه الخريطة.</string>
+    <string name="image_street_distances">إظهار المسافات التقريبية</string>
+    <string name="image_street_heading">شوارع قريبة لا تظهر أسماؤها على الخريطة</string>
+    <string name="image_street_distance_value">حوالي %1$s م</string>
+    <string name="image_street_none">لم يُعثر على شوارع قريبة لا تظهر أسماؤها على الخريطة غير المتصلة بالإنترنت.</string>
+    <string name="image_street_map_required">لعرض قائمة الشوارع القريبة، يجب أن تتضمن هذه الصورة خريطة غير متصلة بالإنترنت.</string>
     <string name="image_section_signal">عرض الإشارة</string>
     <string name="image_section_checks">أي اختبارات</string>
     <string name="image_section_details">تفاصيل الخريطة</string>

@@ -24,7 +24,11 @@ private val SNAPSHOT_HEIGHT = 795 * SNAPSHOT_SCALE
 private val SNAPSHOT_PADDING_SIDE = 40 * SNAPSHOT_SCALE
 private val SNAPSHOT_PADDING_BOTTOM = 55 * SNAPSHOT_SCALE
 
-internal data class SurveyBasemap(val bitmap: Bitmap, val points: Map<Long, PointF>)
+internal data class SurveyBasemap(
+    val bitmap: Bitmap,
+    val points: Map<Long, PointF>,
+    val unlabeledStreetAnchors: List<MapName> = emptyList(),
+)
 
 /** Rank of named main roads (motorway to tertiary) in names.bin; see map-data/make-labels.py. */
 private const val MAIN_ROAD_RANK = 4
@@ -86,19 +90,18 @@ internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, laye
     val anchors = (inside.filter { it.rank <= maxRank } + mainRoads)
         .map { it to snapshot.pixelForLatLng(LatLng(it.latitude, it.longitude)) }
     val k = SurveyExport.scale
-    val bitmap = withContext(Dispatchers.Default) {
+    return withContext(Dispatchers.Default) {
         val image = snapshot.bitmap.copy(Bitmap.Config.ARGB_8888, true)
         // Labels are laid out in 1x units and drawn at the snapshot's pixel density.
         val canvas = Canvas(image)
         canvas.scale(k, k)
-        canvas.drawSurveyMapNames(
+        val printed = canvas.drawSurveyMapNames(
             anchors.map { (name, pixel) -> name to PointF(pixel.x / k, pixel.y / k) },
             layer,
             points.values.map { PointF(it.x / k, it.y / k) },
             image.width / k,
             image.height / k,
         )
-        image
+        SurveyBasemap(image, points, unlabeledSurveyStreetAnchors(inside, printed))
     }
-    return SurveyBasemap(bitmap, points)
 }
