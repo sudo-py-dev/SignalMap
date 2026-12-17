@@ -85,6 +85,7 @@ class InteractiveHtmlTest {
         result,
         17_766_554,
         GpsFix(lat, lon, 5f, 5),
+        longRange = true,
         station = "private station",
     )
 }
