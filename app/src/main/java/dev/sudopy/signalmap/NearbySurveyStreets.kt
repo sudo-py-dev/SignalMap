@@ -27,7 +27,8 @@ internal fun unlabeledSurveyStreetAnchors(visible: List<MapName>, printed: List<
 internal fun nearestSurveyStreets(anchors: List<MapName>, rows: List<Check>, statuses: Set<Result>): List<NearbySurveyStreet> {
     fun band(latitude: Double) = floor(latitude / BIN_DEGREES).toInt()
 
-    val checks = rows.asSequence().filter { it.result in statuses }.mapNotNull { it.fix }
+    // Use the same low-reception cutoff as the Weak areas image layer.
+    val checks = rows.asSequence().filter { it.result in statuses && it.result.score <= Result.WEAK.score }.mapNotNull { it.fix }
         .filter { it.latitude in -90.0..90.0 && it.longitude in -180.0..180.0 }
         .groupBy { band(it.latitude) }
     if (checks.isEmpty()) return emptyList()

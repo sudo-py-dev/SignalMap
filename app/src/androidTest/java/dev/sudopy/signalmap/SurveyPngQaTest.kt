@@ -47,8 +47,9 @@ class SurveyPngQaTest {
             Check(1, 1, Result.GOOD, 0, mapPoint(32.071, 34.764)),
             Check(2, 1, Result.WEAK, 0, mapPoint(32.080, 34.778)),
             Check(3, 1, Result.NO_CONTACT, 0, mapPoint(32.087, 34.796)),
+            Check(4, 1, Result.MEDIUM, 0, mapPoint(32.084, 34.767)),
         )
-        val standard = ImageLayers(grid = false, statuses = setOf(Result.GOOD, Result.WEAK))
+        val standard = ImageLayers(grid = false)
         for (language in listOf("en", "he", "ar")) {
             val context = app.createConfigurationContext(Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) })
             val map = requireNotNull(runBlocking(Dispatchers.Main) { snapshotSurveyBasemap(context, archive, MapLayer.STREET, rows.filter { it.result in standard.statuses }) })
@@ -57,6 +58,10 @@ class SurveyPngQaTest {
             val selected = nearbyStreetsForImage(rows, showStreets, map)
             assertTrue("Expected nearby indexed names in $language", selected.isNotEmpty())
             assertTrue(selected.size <= 6)
+            val lowReceptionOnly = showStreets.copy(statuses = setOf(Result.WEAK, Result.NO_CONTACT))
+            assertEquals(selected, nearbyStreetsForImage(rows, lowReceptionOnly, map))
+            val strongerOnly = showStreets.copy(statuses = setOf(Result.GOOD, Result.MEDIUM))
+            assertTrue(nearbyStreetsForImage(rows, strongerOnly, map).isEmpty())
             assertTrue(selected.zipWithNext().all { (first, second) -> first.distanceMeters <= second.distanceMeters })
             val extended = renderSurveyImage(context, rows, showStreets, map)
             val distances = renderSurveyImage(context, rows, showStreets.copy(streetDistances = true), map)
@@ -76,6 +81,14 @@ class SurveyPngQaTest {
             if (language == "en") {
                 exportPng(context, default, "nearby-streets-off").recycle()
                 exportPng(context, extended, "nearby-streets-names-only").recycle()
+                val strongerMap = requireNotNull(runBlocking(Dispatchers.Main) {
+                    snapshotSurveyBasemap(context, archive, MapLayer.STREET, rows.filter { it.result in strongerOnly.statuses })
+                })
+                val strongerImage = renderSurveyImage(context, rows, strongerOnly, strongerMap)
+                assertEquals(SURVEY_IMAGE_HEIGHT, strongerImage.height)
+                exportPng(context, strongerImage, "nearby-streets-good-medium-only").recycle()
+                strongerImage.recycle()
+                strongerMap.bitmap.recycle()
                 val noCoverage = renderSurveyImage(context, rows, showStreets)
                 val normalFallback = renderSurveyImage(context, rows, standard)
                 assertTrue(noCoverage.sameAs(normalFallback))

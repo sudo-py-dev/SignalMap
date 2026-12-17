@@ -93,11 +93,11 @@
     <string name="image_rssi">הצגת קריאות אות</string>
     <string name="image_coordinate_layer">הצגת קואורדינטות</string>
     <string name="image_nearby_streets">רחובות סמוכים</string>
-    <string name="image_street_hint">הצגת שמות של רחובות סמוכים שאינם מסומנים במפה זו.</string>
+    <string name="image_street_hint">הצגת רחובות ששמם אינו מופיע במפה ליד בדיקות שסומנו כקליטה חלשה או ללא קשר.</string>
     <string name="image_street_distances">הצגת מרחקים משוערים</string>
-    <string name="image_street_heading">רחובות סמוכים ששמם אינו מופיע במפה</string>
+    <string name="image_street_heading">רחובות ליד בדיקות עם קליטה חלשה או ללא קשר</string>
     <string name="image_street_distance_value">כ־%1$s מ׳</string>
-    <string name="image_street_none">לא נמצאו במפה הלא מקוונת רחובות סמוכים ששמם אינו מופיע.</string>
+    <string name="image_street_none">לא נמצאו רחובות ששמם אינו מופיע במפה ליד הבדיקות עם קליטה חלשה או ללא קשר שמוצגות בתמונה.</string>
     <string name="image_street_map_required">כדי להציג רחובות סמוכים, יש לכלול מפה לא מקוונת בתמונה זו.</string>
     <string name="image_section_signal">תצוגת קליטה</string>
     <string name="image_section_checks">אילו בדיקות</string>

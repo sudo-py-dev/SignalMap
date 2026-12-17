@@ -93,11 +93,11 @@
     <string name="image_rssi">Show signal readings</string>
     <string name="image_coordinate_layer">Show coordinates</string>
     <string name="image_nearby_streets">Nearby streets</string>
-    <string name="image_street_hint">List nearby street names that aren’t labeled on this map.</string>
+    <string name="image_street_hint">List unlabeled streets near checks marked Weak or No contact.</string>
     <string name="image_street_distances">Show approximate distances</string>
-    <string name="image_street_heading">Nearby streets not labeled on this map</string>
+    <string name="image_street_heading">Streets near low-reception checks</string>
     <string name="image_street_distance_value">About %1$s m</string>
-    <string name="image_street_none">No nearby unlabeled streets were found in the offline map.</string>
+    <string name="image_street_none">No unlabeled streets were found near the Weak or No contact checks shown.</string>
     <string name="image_street_map_required">The nearby streets list needs an offline map in this image.</string>
     <string name="image_section_signal">Signal view</string>
     <string name="image_section_checks">Which checks</string>

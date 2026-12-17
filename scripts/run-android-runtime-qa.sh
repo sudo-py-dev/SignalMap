@@ -65,7 +65,7 @@ case "${1:?Expected interfaces, offline, or png}" in
         run_test image-layers 1 "$prefix.FullScreenExportTest"
         copy_png survey-street
         copy_png survey-dark
-        for view in en he ar off names-only; do copy_png "nearby-streets-$view"; done
+        for view in en he ar off names-only good-medium-only; do copy_png "nearby-streets-$view"; done
         ;;
     *) exit 2 ;;
 esac
