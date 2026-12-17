@@ -22,7 +22,7 @@ reset_app() {
     adb shell pm clear "$pkg" | grep -Fx 'Success'
 }
 
-case "${1:?Expected interfaces, offline, png, or html}" in
+case "${1:?Expected interfaces, offline, png, html, or labels}" in
     interfaces)
         reset_app
         run_test csv 4 "$prefix.CsvPickerTest,$prefix.CheckStoreTest#importsIntoSelectedProjectWithoutDuplicatingExistingChecks,$prefix.CheckStoreTest#rollsBackTheWholeImportWhenOneInsertFails,$prefix.CheckStoreTest#importRejectsMissingProjectAndRollsBackCancellation"
@@ -66,6 +66,29 @@ case "${1:?Expected interfaces, offline, png, or html}" in
         copy_png survey-street
         copy_png survey-dark
         for view in en he ar overflow-map overflow-list; do copy_png "weak-circles-$view"; done
+        ;;
+    labels)
+        archive="$RUNNER_TEMP/israel-north.pmtiles"
+        curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/sudo-py-dev/SignalMap/releases/download/map-data-israel-north-20261212/israel-north-20261212.pmtiles \
+            --output "$archive"
+        printf '%s  %s\n' 29b5f30b58bd033297640add858a1ddffa29487e3a5a18ea88179182d55600e9 "$archive" | sha256sum -c
+        for variant in before after; do
+            apk=app/build/outputs/apk/debug/app-debug.apk
+            if [[ "$variant" == before ]]; then apk="$RUNNER_TEMP/label-baseline/$apk"; fi
+            adb install -r "$apk"
+            reset_app
+            adb shell run-as "$pkg" mkdir -p files/offline-maps
+            adb shell -T "run-as $pkg sh -c 'cat > files/offline-maps/israel-north.pmtiles'" < "$archive"
+            timeout 110 adb shell am instrument -w -r -e liveMapLabelsQa true \
+                -e class "$prefix.LiveMapLabelScreenshotTest" "$runner" | tee "$out/$variant-labels.log"
+            grep -F 'OK (1 test)' "$out/$variant-labels.log"
+            for view in wide mid close; do
+                copy_png "live-labels-$view"
+                mv "$out/live-labels-$view.png" "$out/$variant-$view.png"
+            done
+        done
+        run_test live-label-rules 3 "$prefix.LiveMapLabelDrawingTest"
         ;;
     html)
         reset_app

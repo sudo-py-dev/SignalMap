@@ -6,6 +6,10 @@ on:
         description: Run the HTML export path only
         type: boolean
         default: false
+      labels_base:
+        description: Exact baseline commit for a paired live-map label comparison (leave empty for the normal suites)
+        type: string
+        default: ''
   pull_request:
     branches: [main]
     paths: [.github/workflows/android-runtime-qa.yml]
@@ -18,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.html_only && '["html"]' || '["interfaces","offline","png"]') }}
+        suite: ${{ fromJSON(inputs.labels_base != '' && '["labels"]' || inputs.html_only && '["html"]' || '["interfaces","offline","png"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -41,6 +45,22 @@ jobs:
         run: |
           echo '497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c
           ./gradlew --no-daemon spotlessCheck assembleDebug assembleDebugAndroidTest -PsignalMapIsolatedQa=true
+      - name: Build the baseline app for matching label screenshots
+        if: matrix.suite == 'labels'
+        env:
+          SOURCE_REPOSITORY: ${{ github.repository }}
+          BASE_COMMIT: ${{ inputs.labels_base }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE_COMMIT" =~ ^[a-f0-9]{40}([a-f0-9]{24})?$ ]]
+          folder="$RUNNER_TEMP/label-baseline"
+          mkdir -p "$folder"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://api.github.com/repos/${SOURCE_REPOSITORY}/tarball/${BASE_COMMIT}" --output "$folder/source.tar.gz"
+          tar -xzf "$folder/source.tar.gz" --strip-components=1 -C "$folder"
+          cd "$folder"
+          echo '497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c
+          ./gradlew --no-daemon assembleDebug -PsignalMapIsolatedQa=true
       - name: Run the selected suite on a disposable emulator
         env:
           QA_SUITE: ${{ matrix.suite }}

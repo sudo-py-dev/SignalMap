@@ -131,8 +131,8 @@ internal fun OfflineFieldMap(
     var cameraInitialized by remember(view) { mutableStateOf(false) }
     var moving by remember(view) { mutableStateOf(false) }
     var cameraFrame by remember(view) { mutableIntStateOf(0) }
-    val names by produceState(emptyList<MapName>(), archive, context) {
-        value = if (archive == null) emptyList() else MapNames.load(context)
+    val names by produceState<LiveMapNameIndex?>(null, archive, context) {
+        value = if (archive == null) null else MapNames.loadLive(context)
     }
     var tilesReady by remember(view, archive, layer) { mutableStateOf(false) }
     var styleReady by remember(view, archive, layer) { mutableStateOf(false) }
@@ -370,30 +370,24 @@ internal fun OfflineFieldMap(
     ) {
         AndroidView(factory = { view }, modifier = Modifier.fillMaxSize().testTag(if (tilesReady) "map-tiles-ready" else "map-tiles-loading"))
         val instance = map
-        if (instance != null && tilesReady && (!moving || centered) && names.isNotEmpty()) {
-            val nearby = remember(names, previousTarget?.latitude?.times(100)?.toInt(), previousTarget?.longitude?.times(100)?.toInt(), centered) {
-                val fix = previousTarget
-                if (!centered || fix == null) {
-                    names
-                } else {
-                    names.filter {
-                        kotlin.math.abs(it.latitude - fix.latitude) < 0.06 && kotlin.math.abs(it.longitude - fix.longitude) < 0.06
-                    }
-                }
-            }
+        val liveNames = names
+        if (instance != null && tilesReady && (!moving || centered) && liveNames != null) {
             val locations = remember(pinned, picked, live) { pinned.mapNotNull { it.fix } + listOfNotNull(picked, live) }
+            val priorityLocations = remember(pinned) { pinned.filter { it.result.promotesLiveLabels() }.mapNotNull { it.fix } }
             Canvas(Modifier.fillMaxSize()) {
                 // Invalidate only this drawing pass while MapLibre animates.
                 cameraFrame
                 val projection = instance.projection
                 val bounds = projection.visibleRegion.latLngBounds
-                val pins = locations.filter {
+                fun projectPins(fixes: List<GpsFix>) = fixes.filter {
                     it.latitude in bounds.latitudeSouth..bounds.latitudeNorth && it.longitude in bounds.longitudeWest..bounds.longitudeEast
                 }.map {
                     projection.toScreenLocation(LatLng(it.latitude, it.longitude))
                 }
+                val pins = projectPins(locations)
+                val priorityPins = projectPins(priorityLocations)
                 drawIntoCanvas {
-                    it.nativeCanvas.drawMapNames(nearby, bounds, layer == MapLayer.DARK, density, pins, projection::toScreenLocation)
+                    it.nativeCanvas.drawMapNames(liveNames, bounds, layer == MapLayer.DARK, density, pins, priorityPins, projection::toScreenLocation)
                 }
             }
         }
