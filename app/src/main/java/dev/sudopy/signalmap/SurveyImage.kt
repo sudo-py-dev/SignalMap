@@ -81,8 +81,10 @@ internal fun projectChecks(checks: List<Check>): List<PlotPoint> {
     }
 }
 
-internal fun nearbyStreetsForImage(rows: List<Check>, layers: ImageLayers, basemap: SurveyBasemap?): List<NearbySurveyStreet> =
-    if (layers.nearbyStreets && basemap != null) nearestSurveyStreets(basemap.unlabeledStreetAnchors, rows, layers.statuses) else emptyList()
+internal fun nearbyStreetsForImage(rows: List<Check>, layers: ImageLayers, basemap: SurveyBasemap?): List<NearbySurveyStreet> {
+    if (!layers.nearbyStreets || basemap == null) return emptyList()
+    return nearestSurveyStreets(basemap.unlabeledStreetAnchors, rows, layers.statuses)
+}
 
 internal fun renderSurveyImage(
     context: Context,
