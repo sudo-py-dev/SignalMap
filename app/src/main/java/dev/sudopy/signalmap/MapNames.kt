@@ -26,9 +26,12 @@ internal object MapNames {
     private var cached: Pair<String, List<MapName>>? = null
     private var liveCached: Pair<List<MapName>, LiveMapNameIndex>? = null
 
-    suspend fun load(context: Context): List<MapName> = withContext(Dispatchers.IO) {
+    suspend fun load(context: Context): List<MapName> = withContext(Dispatchers.IO) { loadFromAssets(context) }
+
+    /** For export work already running off the UI thread. */
+    fun loadFromAssets(context: Context): List<MapName> {
         val language = context.resources.configuration.locales[0].language
-        synchronized(this@MapNames) {
+        return synchronized(this) {
             cached?.takeIf { it.first == language }?.second ?: run {
                 val column = when (language) {
                     "iw", "he" -> 5

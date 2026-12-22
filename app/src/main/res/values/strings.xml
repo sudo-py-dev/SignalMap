@@ -116,10 +116,7 @@
     <string name="image_route_hint">Joins your checks in the order you made them, colored by signal.</string>
     <string name="image_weak_areas">Weak areas</string>
     <string name="image_weak_areas_hint">Circles places where several weak or no-contact checks are close together.</string>
-    <plurals name="image_weak_area">
-        <item quantity="one">One weak check</item>
-        <item quantity="other">%1$d weak checks</item>
-    </plurals>
+    <string name="image_weak_area_name_unavailable">Place name unavailable</string>
     <string name="image_privacy">The image may reveal where you surveyed even without coordinate labels. Review it before sharing.</string>
     <string name="image_save">Save image</string>
     <string name="image_layers">What to show</string>

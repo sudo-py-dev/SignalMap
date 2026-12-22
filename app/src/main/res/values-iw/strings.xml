@@ -116,11 +116,7 @@
     <string name="image_route_hint">מחבר את הבדיקות לפי הסדר שבו נעשו, בצבע לפי הקליטה.</string>
     <string name="image_weak_areas">אזורים חלשים</string>
     <string name="image_weak_areas_hint">מקיף מקומות שבהם כמה בדיקות חלשות או בלי קשר קרובות זו לזו.</string>
-    <plurals name="image_weak_area">
-        <item quantity="one">בדיקה חלשה אחת</item>
-        <item quantity="two">שתי בדיקות חלשות</item>
-        <item quantity="other">%1$d בדיקות חלשות</item>
-    </plurals>
+    <string name="image_weak_area_name_unavailable">שם המקום לא ידוע</string>
     <string name="image_privacy">התמונה עלולה לחשוף היכן נערך הסקר גם בלי תוויות קואורדינטות. בדקו אותה לפני השיתוף.</string>
     <string name="image_save">שמירת תמונה</string>
     <string name="image_layers">מה להציג</string>

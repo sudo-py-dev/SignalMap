@@ -7,6 +7,8 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.text.TextPaint
+import android.text.TextUtils
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -140,9 +142,20 @@ internal fun renderSurveyExport(
     } else {
         emptyList()
     }
-    val roads = if (circles.isNotEmpty()) {
+    val labelPoints = if (layers.weakAreas) {
+        areas.map { area -> basemap?.streetPointAt(area.x, area.y, map.width(), map.height()) ?: area.checkCenter() }
+    } else {
+        emptyList()
+    }
+    val windows = buildList {
+        if (circles.isNotEmpty()) addAll(surveyStreetWindows(circles, rows))
+        labelPoints.filterNotNull().filter { point ->
+            PublishedMapRegions.any { it.bounds.includes(point.latitude, point.longitude) }
+        }.mapTo(this, ::weakAreaStreetWindow)
+    }
+    val roads = if (windows.isNotEmpty()) {
         try {
-            testRoads ?: loadSurveyRoadIndex(context, surveyStreetWindows(circles, rows))
+            testRoads ?: loadSurveyRoadIndex(context, windows)
         } catch (_: IOException) {
             null
         }
@@ -157,11 +170,19 @@ internal fun renderSurveyExport(
         roads == null -> R.string.image_street_index_unavailable
         else -> R.string.image_street_none
     }
+    val cityNames by lazy {
+        try {
+            MapNames.loadFromAssets(context).filter { it.rank <= 1 }
+        } catch (_: IOException) {
+            emptyList()
+        }
+    }
+    val areaLabels = labelPoints.map { point -> point?.let { roads?.nearestWeakAreaStreet(it) ?: nearestWeakAreaCity(it, cityNames) } }
     val streetLayout = layoutSurveyStreets(context, streets, layers.streetDistances)
     val bitmap = Bitmap.createBitmap(SURVEY_IMAGE_WIDTH, streetLayout.inline?.imageHeight ?: SURVEY_IMAGE_HEIGHT, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     canvas.scale(e.scale, e.scale)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
     canvas.drawColor(e.paper.toArgb())
     fun text(value: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean = false, right: Boolean = rtl) {
         paint.color = color
@@ -216,13 +237,16 @@ internal fun renderSurveyExport(
     fun annotation(value: String, x: Float, y: Float) {
         paint.textSize = e.annotationSize
         paint.typeface = Typeface.DEFAULT_BOLD
-        val width = paint.measureText(value) + 2 * e.annotationPadding
-        val left = (if (x > map.centerX()) x - width - e.annotationGap else x + e.annotationGap)
-            .coerceIn(map.left + e.annotationInset, map.right - e.annotationInset - width)
+        val maxTextWidth = map.width() - 2 * (e.annotationInset + e.annotationPadding)
+        val label = TextUtils.ellipsize(value, paint, maxTextWidth, TextUtils.TruncateAt.END).toString()
+        val width = paint.measureText(label) + 2 * e.annotationPadding
+        val minLeft = map.left + e.annotationInset
+        val maxLeft = (map.right - e.annotationInset - width).coerceAtLeast(minLeft)
+        val left = (if (x > map.centerX()) x - width - e.annotationGap else x + e.annotationGap).coerceIn(minLeft, maxLeft)
         val center = y.coerceIn(map.top + e.annotationInset, map.bottom - e.annotationInset)
         paint.color = e.annotationFill.toArgb()
         canvas.drawRoundRect(left, center - e.annotationHeight / 2, left + width, center + e.annotationHeight / 2, e.annotationCorner, e.annotationCorner, paint)
-        text(value, left + e.annotationPadding, center + e.annotationSize * 0.35f, e.annotationSize, ink, true, false)
+        text(label, left + e.annotationPadding, center + e.annotationSize * 0.35f, e.annotationSize, ink, true, false)
     }
     if (layers.coverage && placed.isNotEmpty()) drawCoverage(canvas, map, coverageGrid(placed, map.width(), map.height(), e.coverageCell, reach))
     if (layers.route) {
@@ -252,9 +276,9 @@ internal fun renderSurveyExport(
             ring.color = Result.WEAK.style.ink.toArgb()
             canvas.drawCircle(map.left + area.x, map.top + area.y, area.radius, ring)
         }
-        areas.forEach { area ->
+        areas.forEachIndexed { index, area ->
             annotation(
-                context.resources.getQuantityString(R.plurals.image_weak_area, area.count, area.count),
+                areaLabels[index] ?: context.getString(R.string.image_weak_area_name_unavailable),
                 map.left + area.x + area.radius,
                 map.top + area.y - area.radius,
             )
@@ -336,7 +360,7 @@ internal fun renderSurveyExport(
     if (manual > 0) {
         text(context.resources.getQuantityString(R.plurals.image_manual_points, manual, manual, plotted.size), start, e.noteBaseline, e.footnoteSize, soft)
     }
-    if (basemap != null) {
+    if (basemap != null || areaLabels.any { it != null }) {
         // Leave the whole map unobstructed and print the license URL on the export itself.
         text(OSM_PNG_CREDIT, start, e.creditBaseline, e.footnoteSize, soft)
     } else if (customNote != null) {
@@ -417,7 +441,7 @@ internal fun ImageExportScreen(
             backgroundLoaded = true
         }
         val map = background
-        rendered = withContext(if (requestedLayers.nearbyStreets) Dispatchers.IO else Dispatchers.Default) {
+        rendered = withContext(if (requestedLayers.nearbyStreets || requestedLayers.weakAreas) Dispatchers.IO else Dispatchers.Default) {
             RenderedSurvey(requestedLayers, renderSurveyExport(context, rows, requestedLayers, map), map != null)
         }
     }
