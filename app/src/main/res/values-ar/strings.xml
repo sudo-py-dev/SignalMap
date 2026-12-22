@@ -218,7 +218,6 @@
     <string name="street_pages_export">صفحات خريطة الشوارع</string>
     <string name="street_pages_number">خريطة الشوارع %1$d من %2$d</string>
     <string name="street_pages_summary">الصور: %1$d · الاختبارات على الخريطة: %2$d</string>
-    <string name="street_pages_area_too_large">المنطقة أكبر من أن تغطيها خرائط شوارع واضحة. استخدم مشروعًا لمنطقة مسح أصغر.</string>
     <string name="street_pages_empty">لا توجد اختبارات لها موقع على الخريطة.</string>
     <string name="street_pages_unmapped">اختبارات بلا موقع على الخريطة: %1$d</string>
     <string name="street_pages_uncovered">صور بلا خريطة شوارع مثبتة: %1$d. ستظل النقاط ظاهرة فيها.</string>

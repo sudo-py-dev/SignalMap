@@ -209,7 +209,6 @@
     <string name="street_pages_export">עמודי מפת רחובות</string>
     <string name="street_pages_number">מפת רחובות %1$d מתוך %2$d</string>
     <string name="street_pages_summary">תמונות: %1$d · בדיקות במפה: %2$d</string>
-    <string name="street_pages_area_too_large">השטח גדול מדי לכיסוי במפות רחובות קריאות. השתמשו בפרויקט עם שטח סקר קטן יותר.</string>
     <string name="street_pages_empty">אין בדיקות עם מיקום במפה.</string>
     <string name="street_pages_unmapped">בדיקות ללא מיקום במפה: %1$d</string>
     <string name="street_pages_uncovered">תמונות ללא מפת רחובות מותקנת: %1$d. הנקודות עדיין יופיעו בתמונות האלה.</string>

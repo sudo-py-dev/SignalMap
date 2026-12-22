@@ -6,30 +6,31 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StreetMapPagesTest {
-    @Test fun tilesTheEntireWidthIncludingTheEmptyAreaBetweenGroups() {
-        val rows = listOf(row(1, 32.075, 34.771), row(2, 32.0752, 34.772), row(3, 32.0751, 34.7875))
+    @Test fun distantPointGroupsGetTightPagesWithoutTheLandInBetween() {
+        val rows = listOf(row(1, 32.0752, 34.771), row(2, 32.0753, 34.772), row(3, 32.0751, 34.7875))
         val plan = streetMapPlan(rows, PublishedMapRegions)
-        assertEquals(listOf(listOf(1L, 2L), emptyList(), listOf(3L)), plan.pages.map { page -> page.rows.map { it.id } })
-        for ((west, east) in plan.pages.zipWithNext()) {
-            assertEquals(west.core.east, east.core.west, 0.0)
-            assertTrue(west.viewport.east > east.core.west)
-            assertTrue(east.viewport.west < west.core.east)
-        }
+        assertEquals(listOf(listOf(1L, 2L), listOf(3L)), plan.pages.map { page -> page.rows.map { it.id } })
+        val (west, east) = plan.pages
+        assertTrue(west.viewport.east < east.viewport.west)
+        assertTrue(west.viewport.east - west.viewport.west < 0.002)
+        assertTrue(east.viewport.east - east.viewport.west < 0.002)
         assertEquals(3, plan.mapped)
         assertEquals(0, plan.unmapped)
     }
 
-    @Test fun rowsOfPagesTouchAndReusedEdgeMarginsOverlap() {
-        val plan = streetMapPlan(listOf(row(1, 32.070, 34.77), row(2, 32.079, 34.77)), emptyList())
-        assertTrue(plan.pages.size >= 2)
-        for ((north, south) in plan.pages.zipWithNext()) {
-            assertEquals(north.core.south, south.core.north, 0.0)
-            assertTrue(north.viewport.south < south.core.north)
-            assertTrue(south.viewport.north > north.core.south)
+    @Test fun aDenseSurveyUsesSmallCropsAndAssignsEveryCheckExactlyOnce() {
+        val rows = List(200) { row(it.toLong(), 32.070 + (it % 8) * 0.0006, 34.77 + (it / 8) * 0.0006) }
+        val plan = streetMapPlan(rows, PublishedMapRegions)
+        assertTrue(plan.pages.size > 1)
+        assertEquals(rows.map { it.id }, plan.pages.flatMap { it.rows }.map { it.id }.sorted())
+        for (page in plan.pages) {
+            assertTrue(page.rows.isNotEmpty())
+            assertTrue(page.viewport.east - page.viewport.west <= 0.00451)
+            assertTrue(page.viewport.north - page.viewport.south <= 0.00371)
         }
     }
 
-    @Test fun boundaryAndCoincidentDotsAppearExactlyOnceWithRoomAtTheEdges() {
+    @Test fun coincidentDotsAndPageEdgesKeepAMarginAndUnlocatedChecksAreCounted() {
         val rows = listOf(
             row(1, 32.076, 34.769),
             row(2, 32.076, 34.775),
@@ -51,22 +52,22 @@ class StreetMapPagesTest {
         assertNull(plan.pages.first().region)
     }
 
-    @Test fun installedMapPriorityIsStableAndUncoveredPagesAreNotDropped() {
+    @Test fun installedMapPriorityIsStableAndUncoveredOccupiedPagesAreNotDropped() {
         val coast = PublishedMapRegions.first { it.id == "israel-coast" }
         val north = PublishedMapRegions.first { it.id == "israel-north" }
-        val plan = streetMapPlan(listOf(row(1, 32.4, 34.9), row(2, 32.4, 34.71)), listOf(north, coast))
+        val plan = streetMapPlan(listOf(row(1, 32.4, 34.9), row(2, 32.4, 34.71), row(3, 45.0, 9.0)), listOf(north, coast))
         val byId = plan.pages.flatMap { page -> page.rows.map { it.id to page } }.toMap()
         assertEquals(north, byId.getValue(1L).region)
         assertEquals(coast, byId.getValue(2L).region)
-        val uncovered = streetMapPlan(listOf(row(3, 45.0, 9.0)), listOf(north, coast))
-        assertNull(uncovered.pages.single().region)
-        assertEquals(1, uncovered.mapped)
+        assertNull(byId.getValue(3L).region)
+        assertEquals(3, plan.mapped)
     }
 
-    @Test fun veryWideAreasAreRejectedInsteadOfReturningAnIncompleteSet() {
-        val plan = streetMapPlan(listOf(row(1, 32.0, 34.0), row(2, 45.0, 9.0)), PublishedMapRegions)
-        assertTrue(plan.areaTooLarge)
-        assertTrue(plan.pages.isEmpty())
+    @Test fun aSparseSurveyIsNotRejectedBecauseItSpansARegion() {
+        val rows = List(401) { row(it.toLong(), 32.0, 20.0 + it * 0.01) }
+        val plan = streetMapPlan(rows, PublishedMapRegions)
+        assertEquals(401, plan.pages.size)
+        assertEquals(rows.map { it.id }, plan.pages.map { it.rows.single().id })
     }
 
     @Test fun numberedFilesSortCorrectlyBeyondNinePages() {

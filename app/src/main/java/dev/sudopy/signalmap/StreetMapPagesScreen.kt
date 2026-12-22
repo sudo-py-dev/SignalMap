@@ -88,22 +88,35 @@ internal fun StreetMapPagesScreen(rows: List<Check>, active: File?, directory: F
                 try {
                     val resolver = context.contentResolver
                     val folder = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-                    for ((index, item) in pages.withIndex()) {
-                        val bitmap = renderStreetPage(context, item, item.region?.let(archives::get), layer, index + 1, pages.size).map
-                        try {
-                            withContext(Dispatchers.IO) {
-                                val filename = streetMapPageFilename(index + 1, pages.size)
-                                val file = requireNotNull(DocumentsContract.createDocument(resolver, folder, "image/png", filename))
-                                created.add(file)
-                                requireNotNull(resolver.openOutputStream(file)).use { output ->
-                                    check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output))
-                                }
-                            }
-                        } finally {
-                            bitmap.recycle()
-                        }
-                        savedCount++
+                    fun createPng(name: String): android.net.Uri {
+                        val file = requireNotNull(DocumentsContract.createDocument(resolver, folder, "image/png", name))
+                        created.add(file)
+                        return file
                     }
+                    withContext(Dispatchers.IO) {
+                        val combined = createPng(STREET_MAP_STACK_FILENAME)
+                        requireNotNull(resolver.openOutputStream(combined)).buffered().use { output ->
+                            StreetMapStackPng(output, pages.size).use { stack ->
+                                for ((index, item) in pages.withIndex()) {
+                                    val bitmap = withContext(Dispatchers.Main) {
+                                        renderStreetPage(context, item, item.region?.let(archives::get), layer, index + 1, pages.size).map
+                                    }
+                                    try {
+                                        val file = createPng(streetMapPageFilename(index + 1, pages.size))
+                                        requireNotNull(resolver.openOutputStream(file)).buffered().use {
+                                            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                                        }
+                                        stack.append(bitmap)
+                                    } finally {
+                                        bitmap.recycle()
+                                    }
+                                    savedCount++
+                                }
+                                stack.finish()
+                            }
+                        }
+                    }
+                    savedCount++
                     completed = true
                 } catch (error: Exception) {
                     // Delete only outputs newly created by this attempt, never existing files in the chosen folder.
@@ -130,13 +143,10 @@ internal fun StreetMapPagesScreen(rows: List<Check>, active: File?, directory: F
                 }
             },
         )
-        if (!plan.areaTooLarge) {
-            Text(stringResource(R.string.street_pages_summary, pages.size, plan.mapped), Modifier.padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS))
-        }
+        Text(stringResource(R.string.street_pages_summary, pages.size, plan.mapped), Modifier.padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS))
         Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
             val visible = preview
             when {
-                plan.areaTooLarge -> Text(stringResource(R.string.street_pages_area_too_large), Modifier.padding(Dimens.spaceL))
                 page == null -> Text(stringResource(R.string.street_pages_empty))
                 previewFailed -> Text(stringResource(R.string.image_error))
                 visible == null -> CircularProgressIndicator(Modifier.size(Dimens.previewProgress))
@@ -173,7 +183,7 @@ internal fun StreetMapPagesScreen(rows: List<Check>, active: File?, directory: F
                     saveFailed = true
                 }
             }, enabled = preview != null && !waitingForFolder && !saving, modifier = Modifier.fillMaxWidth()) {
-                Text(if (saving) stringResource(R.string.street_pages_saving, savedCount, pages.size) else stringResource(R.string.street_pages_save, pages.size))
+                Text(if (saving) stringResource(R.string.street_pages_saving, savedCount, pages.size + 1) else stringResource(R.string.street_pages_save, pages.size + 1))
             }
         }
     }

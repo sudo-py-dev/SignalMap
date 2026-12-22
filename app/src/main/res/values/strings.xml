@@ -209,7 +209,6 @@
     <string name="street_pages_export">Street map pages</string>
     <string name="street_pages_number">Street map %1$d of %2$d</string>
     <string name="street_pages_summary">Images: %1$d · Mapped checks: %2$d</string>
-    <string name="street_pages_area_too_large">This area is too large to cover with readable street maps. Use a project with a smaller survey area.</string>
     <string name="street_pages_empty">No checks have a map position.</string>
     <string name="street_pages_unmapped">Checks without a map position: %1$d</string>
     <string name="street_pages_uncovered">Images without an installed street map: %1$d. Those images still show the dots.</string>

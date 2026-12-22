@@ -103,6 +103,7 @@ case "${1:?Expected interfaces, offline, png, street-pages, or labels}" in
         run_test street-map-pages 1 "$prefix.StreetMapPagesDeviceTest"
         copy_png street-map-page-1
         copy_png street-map-page-2
+        copy_png street-map-combined
         ;;
     *) exit 2 ;;
 esac
