@@ -4,6 +4,7 @@ package dev.sudopy.signalmap
 // At latitude 32 this span is roughly 1.5 km x 1.4 km.
 private const val MAX_GROUP_WIDTH = 0.016
 private const val MAX_GROUP_HEIGHT = 0.013
+
 // A page denser than this splits even inside the span, so labels stay readable.
 private const val MAX_CHECKS_PER_PAGE = 40
 private const val MIN_VIEW_WIDTH = 0.0018
