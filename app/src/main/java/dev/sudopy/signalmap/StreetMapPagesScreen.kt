@@ -231,14 +231,16 @@ internal fun StreetMapPagesScreen(rows: List<Check>, active: File?, directory: F
                 }
             },
         )
-        Row(
+        // Summary and page number each get their own full-width line. In one
+        // row the two long texts collide in RTL (and at large font scales);
+        // stacked start-aligned lines can only wrap, never overlap.
+        Column(
             Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceS),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs),
         ) {
-            Text(stringResource(R.string.street_pages_summary, pages.size, plan.mapped))
+            Text(stringResource(R.string.street_pages_summary, pages.size, plan.mapped), Modifier.fillMaxWidth())
             if (pages.size > 1) {
-                Spacer(Modifier.weight(1f))
-                Text(stringResource(R.string.street_pages_number, pageNumber + 1, pages.size))
+                Text(stringResource(R.string.street_pages_number, pageNumber + 1, pages.size), Modifier.fillMaxWidth())
             }
         }
         // The preview box takes the page's own aspect, so the map fills it
