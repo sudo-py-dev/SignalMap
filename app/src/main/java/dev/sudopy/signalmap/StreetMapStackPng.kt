@@ -12,10 +12,13 @@ import java.util.zip.DeflaterOutputStream
 internal const val STREET_MAP_STACK_FILENAME = "SignalMap-street-map-combined.png"
 
 /** Writes full-resolution pages top to bottom without allocating a bitmap for the entire stack. */
-internal class StreetMapStackPng(output: OutputStream, private val pageCount: Int) : Closeable {
+internal class StreetMapStackPng(
+    output: OutputStream,
+    private val pageCount: Int,
+    private val width: Int = STREET_MAP_IMAGE_WIDTH,
+    private val pageHeight: Int = STREET_MAP_IMAGE_HEIGHT,
+) : Closeable {
     private val output = DataOutputStream(output)
-    private val width = SURVEY_IMAGE_WIDTH
-    private val pageHeight = SURVEY_IMAGE_HEIGHT
     private val pixels = IntArray(width)
     private val row = ByteArray(1 + 4 * width)
     private var pagesWritten = 0

@@ -30,7 +30,7 @@ class StreetMapPagesDeviceTest {
         val fixtures = listOf(
             store.save(Check(0, -1, Result.GOOD, 1, mapPoint(32.07587, 34.77145))),
             store.save(Check(0, -1, Result.WEAK, 2, mapPoint(32.07596, 34.77210))),
-            store.save(Check(0, -1, Result.NO_CONTACT, 3, mapPoint(32.07550, 34.79820))),
+            store.save(Check(0, -1, Result.NO_CONTACT, 3, mapPoint(32.07550, 34.85000))),
         )
         try {
             val plan = streetMapPlan(fixtures, listOf(coast))
@@ -48,8 +48,8 @@ class StreetMapPagesDeviceTest {
                         val rendered = runBlocking(Dispatchers.Main) { renderStreetPage(context, page, archive, MapLayer.STREET, index + 1, plan.pages.size) }
                         try {
                             assertTrue(rendered.hasBasemap)
-                            assertEquals(SURVEY_IMAGE_WIDTH, rendered.map.width)
-                            assertEquals(SURVEY_IMAGE_HEIGHT, rendered.map.height)
+                            assertEquals(STREET_MAP_IMAGE_WIDTH, rendered.map.width)
+                            assertEquals(STREET_MAP_IMAGE_HEIGHT, rendered.map.height)
                             context.cacheDir.resolve("street-map-page-${index + 1}.png").outputStream().use {
                                 assertTrue(rendered.map.compress(Bitmap.CompressFormat.PNG, 100, it))
                             }
@@ -64,11 +64,11 @@ class StreetMapPagesDeviceTest {
             }
             val combined = requireNotNull(BitmapFactory.decodeFile(combinedFile.path))
             try {
-                assertEquals(SURVEY_IMAGE_WIDTH, combined.width)
-                assertEquals(SURVEY_IMAGE_HEIGHT * plan.pages.size, combined.height)
+                assertEquals(STREET_MAP_IMAGE_WIDTH, combined.width)
+                assertEquals(STREET_MAP_IMAGE_HEIGHT * plan.pages.size, combined.height)
                 assertTrue(samples[0] != samples[1])
                 samples.forEachIndexed { index, sample ->
-                    assertEquals(sample, positions.map { (x, y) -> combined.getPixel(x, y + index * SURVEY_IMAGE_HEIGHT) })
+                    assertEquals(sample, positions.map { (x, y) -> combined.getPixel(x, y + index * STREET_MAP_IMAGE_HEIGHT) })
                 }
             } finally {
                 combined.recycle()

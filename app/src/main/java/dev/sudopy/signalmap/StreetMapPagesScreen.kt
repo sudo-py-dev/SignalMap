@@ -32,12 +32,31 @@ import dev.sudopy.signalmap.SignalMapDimensions as Dimens
 internal data class StreetPagePreview(val map: Bitmap, val hasBasemap: Boolean)
 
 internal suspend fun renderStreetPage(context: Context, page: StreetMapPage, archive: File?, layer: MapLayer, number: Int, total: Int): StreetPagePreview {
-    val basemap = archive?.let { snapshotSurveyBasemap(context, it, layer, page.rows, detailedStreets = true, viewport = page.viewport) }
+    val basemap = archive?.let {
+        snapshotSurveyBasemap(
+            context,
+            it,
+            layer,
+            page.rows,
+            detailedStreets = true,
+            viewport = page.viewport,
+            snapshotScale = STREET_MAP_IMAGE_SCALE.toInt(),
+        )
+    }
     val title = context.getString(R.string.street_pages_number, number, total)
     val footer = if (basemap == null) context.getString(R.string.street_pages_no_map) else null
     val bitmap = try {
         withContext(Dispatchers.Default) {
-            renderSurveyExport(context, page.rows, ImageLayers(grid = false), basemap, customTitle = title, customNote = footer, fixedPlotBounds = page.viewport).map
+            renderSurveyExport(
+                context,
+                page.rows,
+                ImageLayers(grid = false),
+                basemap,
+                customTitle = title,
+                customNote = footer,
+                fixedPlotBounds = page.viewport,
+                exportScale = STREET_MAP_IMAGE_SCALE,
+            ).map
         }
     } finally {
         basemap?.bitmap?.recycle()

@@ -50,10 +50,13 @@ internal fun Canvas.drawSurveyMapNames(
         // Leave clear space at the rounded clip and around the small marker, without wasting the whole pin area.
         if (box.left < 12f || box.top < 12f || box.right > areaWidth - 12f || box.bottom > areaHeight - 12f) continue
         if (occupied.any { RectF.intersects(it, box) }) continue
+        // On a wide street page a name anchored near its own check must still
+        // print, so only the dot itself (radius 7 plus outline) is kept clear.
+        val pinClearance = if (detailedStreets) 10f else 16f
         if (pins.any { pin ->
                 val dx = pin.x - pin.x.coerceIn(box.left, box.right)
                 val dy = pin.y - pin.y.coerceIn(box.top, box.bottom)
-                dx * dx + dy * dy < 16f * 16f
+                dx * dx + dy * dy < pinClearance * pinClearance
             }
         ) {
             continue

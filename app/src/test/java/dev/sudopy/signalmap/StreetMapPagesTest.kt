@@ -7,7 +7,7 @@ import org.junit.Test
 
 class StreetMapPagesTest {
     @Test fun distantPointGroupsGetTightPagesWithoutTheLandInBetween() {
-        val rows = listOf(row(1, 32.0752, 34.771), row(2, 32.0753, 34.772), row(3, 32.0751, 34.81))
+        val rows = listOf(row(1, 32.0752, 34.771), row(2, 32.0753, 34.772), row(3, 32.0751, 34.85))
         val plan = streetMapPlan(rows, PublishedMapRegions)
         assertEquals(listOf(listOf(1L, 2L), listOf(3L)), plan.pages.map { page -> page.rows.map { it.id } })
         val (west, east) = plan.pages
@@ -19,15 +19,15 @@ class StreetMapPagesTest {
     }
 
     @Test fun aDenseSurveyUsesSmallCropsAndAssignsEveryCheckExactlyOnce() {
-        val rows = List(200) { row(it.toLong(), 32.070 + (it % 8) * 0.0006, 34.77 + (it / 8) * 0.0006) }
+        val rows = List(200) { row(it.toLong(), 32.070 + (it % 8) * 0.008, 34.77 + (it / 8) * 0.003) }
         val plan = streetMapPlan(rows, PublishedMapRegions)
         assertTrue(plan.pages.size > 1)
         assertEquals(rows.map { it.id }, plan.pages.flatMap { it.rows }.map { it.id }.sorted())
         for (page in plan.pages) {
             assertTrue(page.rows.isNotEmpty())
-            assertTrue(page.viewport.east - page.viewport.west <= 0.01691)
-            assertTrue(page.viewport.north - page.viewport.south <= 0.01391)
-            assertTrue(page.rows.size <= 40)
+            assertTrue(page.viewport.east - page.viewport.west <= 0.05691)
+            assertTrue(page.viewport.north - page.viewport.south <= 0.04591)
+            assertTrue(page.rows.size <= 500)
         }
     }
 
@@ -65,10 +65,10 @@ class StreetMapPagesTest {
     }
 
     @Test fun aSparseSurveyIsNotRejectedBecauseItSpansARegion() {
-        // Checks ~0.94 km apart pair up on a village-scale page instead of one page each.
+        // Checks ~0.94 km apart fill each page to the span cap instead of halving.
         val rows = List(401) { row(it.toLong(), 32.0, 20.0 + it * 0.01) }
         val plan = streetMapPlan(rows, PublishedMapRegions)
-        assertTrue(plan.pages.size in 201..260)
+        assertTrue(plan.pages.size in 60..75)
         assertEquals(rows.map { it.id }, plan.pages.flatMap { it.rows }.map { it.id }.sorted())
     }
 
@@ -78,6 +78,22 @@ class StreetMapPagesTest {
         val plan = streetMapPlan(rows, PublishedMapRegions)
         assertEquals(1, plan.pages.size)
         assertEquals(35, plan.pages.single().rows.size)
+    }
+
+    @Test fun aFullSurveyOf112ChecksFitsOnOnePage() {
+        // 112 checks over roughly 4 km x 3 km: the minimum is one image.
+        val rows = List(112) { row(it.toLong(), 32.84 + (it / 14) * 0.0038, 35.42 + (it % 14) * 0.0032) }
+        val plan = streetMapPlan(rows, PublishedMapRegions)
+        assertEquals(1, plan.pages.size)
+        assertEquals(112, plan.pages.single().rows.size)
+    }
+
+    @Test fun twoVillagesSixKilometresApartGetOnePageEach() {
+        val west = List(56) { row(it.toLong(), 32.84 + (it / 8) * 0.0018, 35.39 + (it % 8) * 0.002) }
+        val east = List(56) { row(100L + it, 32.84 + (it / 8) * 0.0018, 35.455 + (it % 8) * 0.002) }
+        val plan = streetMapPlan(west + east, PublishedMapRegions)
+        assertEquals(2, plan.pages.size)
+        assertEquals(listOf(56, 56), plan.pages.map { it.rows.size }.sorted())
     }
 
     @Test fun manyChecksAtOneFixStayOnOnePage() {

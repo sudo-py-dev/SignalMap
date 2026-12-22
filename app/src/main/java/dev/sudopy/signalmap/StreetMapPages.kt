@@ -1,12 +1,23 @@
 package dev.sudopy.signalmap
 
-// Village scale, like the live map at a readable zoom: many checks per page.
-// At latitude 32 this span is roughly 1.5 km x 1.4 km.
-private const val MAX_GROUP_WIDTH = 0.016
-private const val MAX_GROUP_HEIGHT = 0.013
+// Minimum images: one page covers a whole survey area, roughly 5.3 km x 5.0 km
+// at latitude 32. Street names stay readable because the page is rendered on a
+// larger canvas (see below), not by zooming the same canvas out: at the widest
+// span the map zoom is still about 15, minor streets are drawn, and detailed
+// street labels are 72 px tall in the PNG (they were 56 px on the smaller page).
+private const val MAX_GROUP_WIDTH = 0.056
+private const val MAX_GROUP_HEIGHT = 0.045
 
-// A page denser than this splits even inside the span, so labels stay readable.
-private const val MAX_CHECKS_PER_PAGE = 40
+// Safety bound only, so a huge survey still splits; the span above is what
+// normally decides the page count, not the number of checks.
+private const val MAX_CHECKS_PER_PAGE = 500
+
+// Street pages use the 1080x1200 export layout at 3x instead of 2x, so the
+// wider span keeps the same street-name size in pixels. 3240x3600 stays below
+// common 4096 px bitmap/texture limits; one page bitmap is about 47 MB.
+internal const val STREET_MAP_IMAGE_SCALE = 3f
+internal const val STREET_MAP_IMAGE_WIDTH = 3240
+internal const val STREET_MAP_IMAGE_HEIGHT = 3600
 private const val MIN_VIEW_WIDTH = 0.0018
 private const val MIN_VIEW_HEIGHT = 0.0014
 private const val LABEL_MARGIN = 0.00045
@@ -47,12 +58,18 @@ internal fun streetMapPlan(rows: List<Check>, regions: List<MapRegion>): StreetM
         val gaps = (1 until ordered.size).filter { axis(ordered[it - 1].second) < axis(ordered[it].second) }
         val tooBig = width > MAX_GROUP_WIDTH || height > MAX_GROUP_HEIGHT || group.size > MAX_CHECKS_PER_PAGE
         if (tooBig && gaps.isNotEmpty()) {
-            // Keep large groups balanced by distinct positions, even if many checks share one fix.
-            val trim = if (gaps.size > 32) gaps.size / 4 else 0
-            val split = gaps.subList(trim, gaps.size - trim).maxWithOrNull(
-                compareBy<Int> { axis(ordered[it].second) - axis(ordered[it - 1].second) }
-                    .thenBy { -kotlin.math.abs(it - ordered.size / 2) },
-            ) ?: error("Cannot split a spread group of checks")
+            val axisSpan = if (splitLongitude) width else height
+            val axisCap = if (splitLongitude) MAX_GROUP_WIDTH else MAX_GROUP_HEIGHT
+            val widestGap = gaps.maxBy { axis(ordered[it].second) - axis(ordered[it - 1].second) }
+            val split = if (axis(ordered[widestGap].second) - axis(ordered[widestGap - 1].second) >= axisSpan / 5) {
+                // A real separation between clusters: never export the empty land between them.
+                widestGap
+            } else {
+                // Uniform spread: fill one page to the span cap instead of halving,
+                // which would leave every page half empty and double the images.
+                val fill = gaps.lastOrNull { axis(ordered[it - 1].second) - axis(ordered.first().second) <= axisCap }
+                if (fill == null || fill >= ordered.size - 1) gaps[gaps.size / 2] else fill
+            }
             pending.add(ordered.subList(0, split))
             pending.add(ordered.subList(split, ordered.size))
         } else {

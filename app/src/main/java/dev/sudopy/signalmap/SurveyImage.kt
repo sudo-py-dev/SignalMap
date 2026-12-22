@@ -102,6 +102,7 @@ internal fun renderSurveyExport(
     customTitle: String? = null,
     customNote: String? = null,
     fixedPlotBounds: OfflineRegionBounds? = null,
+    exportScale: Float = SurveyExport.scale,
 ): SurveyImageResult {
     val e = SurveyExport
     val rtl = context.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
@@ -179,9 +180,18 @@ internal fun renderSurveyExport(
     }
     val areaLabels = labelPoints.map { point -> point?.let { roads?.nearestWeakAreaStreet(it) ?: nearestWeakAreaCity(it, cityNames) } }
     val streetLayout = layoutSurveyStreets(context, streets, layers.streetDistances)
-    val bitmap = Bitmap.createBitmap(SURVEY_IMAGE_WIDTH, streetLayout.inline?.imageHeight ?: SURVEY_IMAGE_HEIGHT, Bitmap.Config.ARGB_8888)
+    // A larger exportScale draws the same layout on a bigger canvas, so text and
+    // street labels keep their pixel size while the map covers more ground.
+    // The inline street footer is laid out for the standard scale only.
+    val imageWidth = (e.width * exportScale).toInt()
+    val imageHeight = if (exportScale == e.scale) {
+        streetLayout.inline?.imageHeight ?: SURVEY_IMAGE_HEIGHT
+    } else {
+        (e.height * exportScale).toInt()
+    }
+    val bitmap = Bitmap.createBitmap(imageWidth, imageHeight, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    canvas.scale(e.scale, e.scale)
+    canvas.scale(exportScale, exportScale)
     val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
     canvas.drawColor(e.paper.toArgb())
     fun text(value: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean = false, right: Boolean = rtl) {

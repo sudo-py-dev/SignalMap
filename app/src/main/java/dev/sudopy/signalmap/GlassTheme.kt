@@ -168,7 +168,10 @@ internal object MapLabelStyle {
     val liveHalo = 4f
     val surveyHalo = 4f
     val surveyStreetSize = 17f
-    val surveyDetailStreetSize = 28f
+
+    // Street pages render at 3x, so this is 72 px in the PNG: larger than the
+    // old 28f at 2x (56 px), while fitting more names on one wide page.
+    val surveyDetailStreetSize = 24f
     val surveyDistrictSize = 19f
     val surveyPlaceSize = 23f
 
