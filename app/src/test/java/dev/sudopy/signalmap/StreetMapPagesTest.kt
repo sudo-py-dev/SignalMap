@@ -7,7 +7,7 @@ import org.junit.Test
 
 class StreetMapPagesTest {
     @Test fun distantPointGroupsGetTightPagesWithoutTheLandInBetween() {
-        val rows = listOf(row(1, 32.0752, 34.771), row(2, 32.0753, 34.772), row(3, 32.0751, 34.7875))
+        val rows = listOf(row(1, 32.0752, 34.771), row(2, 32.0753, 34.772), row(3, 32.0751, 34.81))
         val plan = streetMapPlan(rows, PublishedMapRegions)
         assertEquals(listOf(listOf(1L, 2L), listOf(3L)), plan.pages.map { page -> page.rows.map { it.id } })
         val (west, east) = plan.pages
@@ -25,8 +25,9 @@ class StreetMapPagesTest {
         assertEquals(rows.map { it.id }, plan.pages.flatMap { it.rows }.map { it.id }.sorted())
         for (page in plan.pages) {
             assertTrue(page.rows.isNotEmpty())
-            assertTrue(page.viewport.east - page.viewport.west <= 0.00451)
-            assertTrue(page.viewport.north - page.viewport.south <= 0.00371)
+            assertTrue(page.viewport.east - page.viewport.west <= 0.01691)
+            assertTrue(page.viewport.north - page.viewport.south <= 0.01391)
+            assertTrue(page.rows.size <= 40)
         }
     }
 
@@ -64,10 +65,26 @@ class StreetMapPagesTest {
     }
 
     @Test fun aSparseSurveyIsNotRejectedBecauseItSpansARegion() {
+        // Checks ~0.94 km apart pair up on a village-scale page instead of one page each.
         val rows = List(401) { row(it.toLong(), 32.0, 20.0 + it * 0.01) }
         val plan = streetMapPlan(rows, PublishedMapRegions)
-        assertEquals(401, plan.pages.size)
-        assertEquals(rows.map { it.id }, plan.pages.map { it.rows.single().id })
+        assertTrue(plan.pages.size in 201..260)
+        assertEquals(rows.map { it.id }, plan.pages.flatMap { it.rows }.map { it.id }.sorted())
+    }
+
+    @Test fun aVillageScaleSurveyFitsOnOnePageLikeTheLiveMap() {
+        // 35 checks spread over roughly 1.1 km x 0.8 km: one page, like the map screenshot.
+        val rows = List(35) { row(it.toLong(), 32.84 + (it / 7) * 0.0018, 35.42 + (it % 7) * 0.002) }
+        val plan = streetMapPlan(rows, PublishedMapRegions)
+        assertEquals(1, plan.pages.size)
+        assertEquals(35, plan.pages.single().rows.size)
+    }
+
+    @Test fun manyChecksAtOneFixStayOnOnePage() {
+        val rows = List(60) { row(it.toLong(), 32.84, 35.42) }
+        val plan = streetMapPlan(rows, PublishedMapRegions)
+        assertEquals(1, plan.pages.size)
+        assertEquals(60, plan.mapped)
     }
 
     @Test fun numberedFilesSortCorrectlyBeyondNinePages() {

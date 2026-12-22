@@ -1,8 +1,11 @@
 package dev.sudopy.signalmap
 
-// A few city blocks in the bundled map region. The view is fitted to the dots, not to a fixed tile.
-private const val MAX_GROUP_WIDTH = 0.0036
-private const val MAX_GROUP_HEIGHT = 0.0028
+// Village scale, like the live map at a readable zoom: many checks per page, not one crop per check.
+// At latitude 32 this span is roughly 1.5 km x 1.4 km; the 2160px-wide export keeps street names readable.
+private const val MAX_GROUP_WIDTH = 0.016
+private const val MAX_GROUP_HEIGHT = 0.013
+// A page denser than this splits even inside the span, so labels stay readable in a dense survey.
+private const val MAX_CHECKS_PER_PAGE = 40
 private const val MIN_VIEW_WIDTH = 0.0018
 private const val MIN_VIEW_HEIGHT = 0.0014
 private const val LABEL_MARGIN = 0.00045
@@ -35,12 +38,13 @@ internal fun streetMapPlan(rows: List<Check>, regions: List<MapRegion>): StreetM
         )
         val width = points.east - points.west
         val height = points.north - points.south
-        if (width > MAX_GROUP_WIDTH || height > MAX_GROUP_HEIGHT) {
-            val splitLongitude = width / MAX_GROUP_WIDTH >= height / MAX_GROUP_HEIGHT
-            fun axis(fix: GpsFix): Double = if (splitLongitude) fix.longitude else fix.latitude
-            val ordered = group.sortedBy { axis(it.second) }
-            // Split only at a real gap, so checks at the same coordinates stay on the same page.
-            val gaps = (1 until ordered.size).filter { axis(ordered[it - 1].second) < axis(ordered[it].second) }
+        val splitLongitude = width / MAX_GROUP_WIDTH >= height / MAX_GROUP_HEIGHT
+        fun axis(fix: GpsFix): Double = if (splitLongitude) fix.longitude else fix.latitude
+        val ordered = group.sortedBy { axis(it.second) }
+        // Split only at a real gap, so checks at the same coordinates stay on the same page.
+        // A group over the per-page cap but with no gap on the split axis (all one fix) stays one page.
+        val gaps = (1 until ordered.size).filter { axis(ordered[it - 1].second) < axis(ordered[it].second) }
+        if ((width > MAX_GROUP_WIDTH || height > MAX_GROUP_HEIGHT || group.size > MAX_CHECKS_PER_PAGE) && gaps.isNotEmpty()) {
             // Keep large groups balanced by distinct positions, even if many checks share one fix.
             val trim = if (gaps.size > 32) gaps.size / 4 else 0
             val split = gaps.subList(trim, gaps.size - trim).maxWithOrNull(
