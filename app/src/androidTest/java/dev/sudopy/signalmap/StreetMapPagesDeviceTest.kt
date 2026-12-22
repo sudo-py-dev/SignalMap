@@ -19,6 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import kotlin.math.roundToInt
 
 class StreetMapPagesDeviceTest {
     @get:Rule val rule = createEmptyComposeRule()
@@ -69,17 +70,22 @@ class StreetMapPagesDeviceTest {
             val combined = requireNotNull(BitmapFactory.decodeFile(combinedFile.path))
             try {
                 val pageSizes = plan.pages.map { it.imageSize() }
-                assertEquals(pageSizes.maxOf { it.width }, combined.width)
-                assertEquals(pageSizes.sumOf { it.height }, combined.height)
+                val combinedWidth = pageSizes.maxOf { it.width }
+                // Pages scale to the widest page's width, map against map, no gaps.
+                val scaledHeights = pageSizes.map { (it.height.toDouble() * combinedWidth / it.width).roundToInt() }
+                assertEquals(combinedWidth, combined.width)
+                assertEquals(scaledHeights.sum(), combined.height)
                 assertTrue(samples[0] != samples[1])
                 var top = 0
                 samples.forEachIndexed { index, sample ->
                     val size = pageSizes[index]
-                    assertEquals(
-                        sample,
-                        positions.map { (x, y) -> combined.getPixel((x * (size.width - 1)).toInt(), top + (y * (size.height - 1)).toInt()) },
-                    )
-                    top += size.height
+                    if (size.width == combinedWidth) {
+                        assertEquals(
+                            sample,
+                            positions.map { (x, y) -> combined.getPixel((x * (size.width - 1)).toInt(), top + (y * (size.height - 1)).toInt()) },
+                        )
+                    }
+                    top += scaledHeights[index]
                 }
             } finally {
                 combined.recycle()

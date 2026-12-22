@@ -61,7 +61,13 @@ private fun canvasUnitsForAspect(aspect: Double): Pair<Int, Int> {
         height = MAX_CANVAS_UNITS.toDouble()
         width = height * clamped
     }
-    return width.roundToInt() to height.roundToInt()
+    var widthUnits = width.roundToInt()
+    var heightUnits = height.roundToInt()
+    // Rounding both sides up must not spend more than the pixel budget.
+    while (widthUnits.toDouble() * heightUnits > CANVAS_AREA_UNITS) {
+        if (widthUnits >= heightUnits) widthUnits-- else heightUnits--
+    }
+    return widthUnits to heightUnits
 }
 
 /** Layout-unit canvas for a page viewport: full budget, aspect from the cluster bounds. */
