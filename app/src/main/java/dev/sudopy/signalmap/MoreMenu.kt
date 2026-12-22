@@ -35,7 +35,7 @@ internal fun MoreMenu(
     onLocation: () -> Unit,
     onEndSurvey: () -> Unit,
     onImage: () -> Unit,
-    onHtml: () -> Unit,
+    onStreetPages: () -> Unit,
     onCsv: () -> Unit,
     onShare: (ShareFormat) -> Unit,
     sharing: Boolean = false,
@@ -55,7 +55,7 @@ internal fun MoreMenu(
             if (imageAvailable || csvAvailable || onImportCsv != null) GlassDivider(Modifier.padding(horizontal = Dimens.spaceL))
             if (imageAvailable) {
                 MoreMenuItem(Icons.Outlined.Image, R.string.image_export, dismiss, onImage)
-                MoreMenuItem(Icons.Outlined.Map, R.string.html_export, dismiss, onHtml)
+                MoreMenuItem(Icons.Outlined.Map, R.string.street_pages_export, dismiss, onStreetPages)
                 MoreMenuItem(Icons.Outlined.Share, R.string.share_png, dismiss, { onShare(ShareFormat.PNG) }, !sharing)
             }
             if (csvAvailable) {

@@ -55,15 +55,22 @@ private const val MAIN_ROAD_RANK = 4
 private fun squaredDegrees(dLat: Double, dLon: Double) = dLat * dLat + dLon * dLon
 
 /** North-up export from the active installed area only. Uncovered checks keep the plain plot fallback. */
-internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, layer: MapLayer, rows: List<Check>): SurveyBasemap? {
+internal suspend fun snapshotSurveyBasemap(
+    context: Context,
+    archive: File,
+    layer: MapLayer,
+    rows: List<Check>,
+    detailedStreets: Boolean = false,
+    viewport: OfflineRegionBounds? = null,
+): SurveyBasemap? {
     val located = rows.mapNotNull { check -> check.fix?.let { check.id to LatLng(it.latitude, it.longitude) } }
     val bounds = mapRegionFor(archive)?.bounds ?: return null
-    if (located.isEmpty() || located.any { (_, p) -> !bounds.includes(p.latitude, p.longitude) }) return null
-    val north = located.maxOf { it.second.latitude }
-    val south = located.minOf { it.second.latitude }
-    val east = located.maxOf { it.second.longitude }
-    val west = located.minOf { it.second.longitude }
-    val pad = maxOf(maxOf(north - south, east - west) * 0.15, 0.002)
+    if ((located.isEmpty() && viewport == null) || located.any { (_, p) -> !bounds.includes(p.latitude, p.longitude) }) return null
+    val north = viewport?.north ?: located.maxOf { it.second.latitude }
+    val south = viewport?.south ?: located.minOf { it.second.latitude }
+    val east = viewport?.east ?: located.maxOf { it.second.longitude }
+    val west = viewport?.west ?: located.minOf { it.second.longitude }
+    val pad = if (viewport == null) maxOf(maxOf(north - south, east - west) * 0.15, 0.002) else 0.0
     val names = MapNames.load(context)
     val box = LatLngBounds.from(north + pad, east + pad, south - pad, west - pad)
     val snapshot = withTimeoutOrNull(10_000) {
@@ -106,8 +113,19 @@ internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, laye
             .take(MapLabelStyle.surveyMainRoadLimit)
             .toList()
     }
-    val anchors = (inside.filter { it.rank <= maxRank } + mainRoads)
-        .map { it to snapshot.pixelForLatLng(LatLng(it.latitude, it.longitude)) }
+    val labels = (inside.filter { it.rank <= maxRank } + mainRoads).let { visibleNames ->
+        if (!detailedStreets) {
+            visibleNames
+        } else {
+            val centerLat = (north + south) / 2
+            val centerLon = (east + west) / 2
+            visibleNames.sortedWith(
+                compareBy<MapName> { it.rank < MAIN_ROAD_RANK }
+                    .thenBy { squaredDegrees(it.latitude - centerLat, it.longitude - centerLon) },
+            )
+        }
+    }
+    val anchors = labels.map { it to snapshot.pixelForLatLng(LatLng(it.latitude, it.longitude)) }
     val k = SurveyExport.scale
     return withContext(Dispatchers.Default) {
         val image = snapshot.bitmap.copy(Bitmap.Config.ARGB_8888, true)
@@ -120,6 +138,7 @@ internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, laye
             points.values.map { PointF(it.x / k, it.y / k) },
             image.width / k,
             image.height / k,
+            detailedStreets,
         )
         SurveyBasemap(image, points, visible, covered, printed.flatMap { listOf(it.text) + it.aliases.split('\t') }.filter { it.isNotBlank() }.map(::streetNameKey).toSet())
     }

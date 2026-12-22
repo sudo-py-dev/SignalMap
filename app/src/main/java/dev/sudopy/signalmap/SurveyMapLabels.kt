@@ -17,7 +17,14 @@ internal fun maxSurveyLabelRank(longitudeSpan: Double): Int = when {
     else -> 5
 }
 
-internal fun Canvas.drawSurveyMapNames(anchors: List<Pair<MapName, PointF>>, layer: MapLayer, pins: Collection<PointF>, areaWidth: Float, areaHeight: Float): List<MapName> {
+internal fun Canvas.drawSurveyMapNames(
+    anchors: List<Pair<MapName, PointF>>,
+    layer: MapLayer,
+    pins: Collection<PointF>,
+    areaWidth: Float,
+    areaHeight: Float,
+    detailedStreets: Boolean = false,
+): List<MapName> {
     val dark = layer == MapLayer.DARK
     val occupied = mutableListOf<RectF>()
     val seen = mutableSetOf<String>()
@@ -32,11 +39,11 @@ internal fun Canvas.drawSurveyMapNames(anchors: List<Pair<MapName, PointF>>, lay
     for ((name, point) in anchors) {
         if (name.text in seen) continue
         paint.textSize = when (name.rank) {
-            5 -> MapLabelStyle.surveyStreetSize
-            4 -> MapLabelStyle.surveyDistrictSize
+            5 -> if (detailedStreets) MapLabelStyle.surveyDetailStreetSize else MapLabelStyle.surveyStreetSize
+            4 -> if (detailedStreets) MapLabelStyle.surveyDetailStreetSize else MapLabelStyle.surveyDistrictSize
             else -> MapLabelStyle.surveyPlaceSize
         }
-        paint.typeface = if (name.rank < 4) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        paint.typeface = if (detailedStreets || name.rank < 4) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         val baseline = point.y - (paint.ascent() + paint.descent()) / 2
         val halfWidth = paint.measureText(name.text) / 2 + 5f
         val box = RectF(point.x - halfWidth, baseline + paint.ascent() - 3f, point.x + halfWidth, baseline + paint.descent() + 3f)

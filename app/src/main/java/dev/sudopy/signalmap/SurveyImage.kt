@@ -97,6 +97,9 @@ internal fun renderSurveyExport(
     layers: ImageLayers,
     basemap: SurveyBasemap? = null,
     testRoads: SurveyRoadIndex? = null,
+    customTitle: String? = null,
+    customNote: String? = null,
+    fixedPlotBounds: OfflineRegionBounds? = null,
 ): SurveyImageResult {
     val e = SurveyExport
     val rtl = context.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
@@ -108,11 +111,17 @@ internal fun renderSurveyExport(
         val mapped = basemap?.points?.get(point.check.id)
         val x = if (basemap != null && mapped != null) {
             mapped.x * map.width() / basemap.bitmap.width
+        } else if (fixedPlotBounds != null) {
+            val longitude = requireNotNull(point.check.fix).longitude
+            map.width() * ((longitude - fixedPlotBounds.west) / (fixedPlotBounds.east - fixedPlotBounds.west)).toFloat()
         } else {
             map.width() * (e.fallbackX + e.fallbackSpanX * point.x)
         }
         val y = if (basemap != null && mapped != null) {
             mapped.y * map.height() / basemap.bitmap.height
+        } else if (fixedPlotBounds != null) {
+            val latitude = requireNotNull(point.check.fix).latitude
+            map.height() * ((fixedPlotBounds.north - latitude) / (fixedPlotBounds.north - fixedPlotBounds.south)).toFloat()
         } else {
             map.height() * (e.fallbackY + e.fallbackSpanY * point.y)
         }
@@ -167,7 +176,7 @@ internal fun renderSurveyExport(
     val soft = e.soft.toArgb()
     val start = if (rtl) e.width - e.margin else e.margin
     val direction = if (rtl) -1f else 1f
-    text(context.getString(R.string.image_title), start, e.titleBaseline, e.titleSize, ink, true)
+    text(customTitle ?: context.getString(R.string.image_title), start, e.titleBaseline, e.titleSize, ink, true)
     text(context.getString(R.string.image_counts, plotted.size, selected.count { it.fix == null }), start, e.subtitleBaseline, e.subtitleSize, soft)
     canvas.save()
     canvas.clipPath(android.graphics.Path().apply { addRoundRect(map, e.mapCorner, e.mapCorner, android.graphics.Path.Direction.CW) })
@@ -330,6 +339,8 @@ internal fun renderSurveyExport(
     if (basemap != null) {
         // Leave the whole map unobstructed and print the license URL on the export itself.
         text(OSM_PNG_CREDIT, start, e.creditBaseline, e.footnoteSize, soft)
+    } else if (customNote != null) {
+        text(customNote, start, e.creditBaseline, e.footnoteSize, soft)
     }
     streetLayout.inline?.draw(canvas)
     return SurveyImageResult(bitmap, streetLayout.pages, streets, streetNote)
@@ -559,7 +570,7 @@ private fun LayerSection(title: String, content: @Composable ColumnScope.() -> U
 }
 
 @Composable
-private fun SurveyPreview(bitmap: Bitmap) {
+internal fun SurveyPreview(bitmap: Bitmap) {
     var scale by remember(bitmap) { mutableFloatStateOf(1f) }
     var offset by remember(bitmap) { mutableStateOf(Offset.Zero) }
     Image(
