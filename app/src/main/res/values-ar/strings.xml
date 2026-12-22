@@ -125,14 +125,7 @@
     <string name="image_route_hint">يصل اختباراتك بالترتيب الذي أجريتها به، ملوّنًا حسب الإشارة.</string>
     <string name="image_weak_areas">المناطق الضعيفة</string>
     <string name="image_weak_areas_hint">يحيط بالأماكن التي تتقارب فيها عدة اختبارات ضعيفة أو بلا اتصال.</string>
-    <plurals name="image_weak_area">
-        <item quantity="zero">لا اختبارات ضعيفة</item>
-        <item quantity="one">اختبار ضعيف واحد</item>
-        <item quantity="two">اختباران ضعيفان</item>
-        <item quantity="few">%1$d اختبارات ضعيفة</item>
-        <item quantity="many">%1$d اختبارًا ضعيفًا</item>
-        <item quantity="other">%1$d اختبار ضعيف</item>
-    </plurals>
+    <string name="image_weak_area_name_unavailable">اسم المكان غير متاح</string>
     <string name="image_privacy">قد تكشف الصورة مكان المسح حتى من دون إظهار الإحداثيات. راجعها قبل المشاركة.</string>
     <string name="image_save">حفظ الصورة</string>
     <string name="image_layers">ما يظهر في الصورة</string>
