@@ -1,23 +1,39 @@
 package dev.sudopy.signalmap
 
-// Minimum images: one page covers a whole survey area, roughly 5.3 km x 5.0 km
-// at latitude 32. Street names stay readable because the page is rendered on a
-// larger canvas (see below), not by zooming the same canvas out: at the widest
-// span the map zoom is still about 15, minor streets are drawn, and detailed
-// street labels are 72 px tall in the PNG (they were 56 px on the smaller page).
-private const val MAX_GROUP_WIDTH = 0.056
-private const val MAX_GROUP_HEIGHT = 0.045
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.ln
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+import kotlin.math.tan
 
-// Safety bound only, so a huge survey still splits; the span above is what
-// normally decides the page count, not the number of checks.
-private const val MAX_CHECKS_PER_PAGE = 500
-
-// Street pages use the 1080x1200 export layout at 3x instead of 2x, so the
-// wider span keeps the same street-name size in pixels. 3240x3600 stays below
-// common 4096 px bitmap/texture limits; one page bitmap is about 47 MB.
+// Minimum images, map only: a street page is a full-bleed map with no white
+// frame, title band or legend burned into the PNG. The canvas aspect follows
+// the cluster's bounding box (clamped), and the whole pixel budget of the old
+// 3240x3600 page is spent on map, so one page covers more ground at the same
+// map zoom (about 15) and the same 72 px street labels.
 internal const val STREET_MAP_IMAGE_SCALE = 3f
-internal const val STREET_MAP_IMAGE_WIDTH = 3240
-internal const val STREET_MAP_IMAGE_HEIGHT = 3600
+internal const val STREET_MAP_SNAPSHOT_PADDING_UNITS = 24
+
+// Canvas budget in layout units, drawn at STREET_MAP_IMAGE_SCALE: the same
+// area as the old 1080x1200 page (about 47 MB as a bitmap), with no side over
+// 1536 units (4608 px) so elongated clusters still fit one image.
+private const val MAX_CANVAS_UNITS = 1536
+private const val CANVAS_AREA_UNITS = 1080.0 * 1200.0
+private const val MIN_CANVAS_ASPECT = 0.4
+private const val MAX_CANVAS_ASPECT = 2.5
+
+// Zoom floor in layout units per degree of longitude (Mercator degrees for
+// latitude). This is the old page's widest fit: 860 usable units over a
+// 0.0569 degree span, which is map zoom about 15, where minor streets are
+// drawn. A group that would need a smaller value splits into more pages
+// instead of shrinking street names.
+private const val MIN_UNITS_PER_DEGREE = 15114.0
+private const val MAX_SPAN_DEGREES = (MAX_CANVAS_UNITS - 2 * STREET_MAP_SNAPSHOT_PADDING_UNITS) / MIN_UNITS_PER_DEGREE
+
+// Safety bound only, so a huge survey still splits; the zoom floor above is
+// what normally decides the page count, not the number of checks.
+private const val MAX_CHECKS_PER_PAGE = 500
 private const val MIN_VIEW_WIDTH = 0.0018
 private const val MIN_VIEW_HEIGHT = 0.0014
 private const val LABEL_MARGIN = 0.00045
@@ -28,9 +44,78 @@ internal data class StreetMapPlan(val pages: List<StreetMapPage>, val unmapped: 
     val mapped get() = pages.sumOf { it.rows.size }
 }
 
+/** Physical PNG size of a street page; the aspect follows the cluster, so pages differ. */
+internal data class StreetMapPageSize(val width: Int, val height: Int)
+
+internal fun mercatorDegrees(latitude: Double): Double = Math.toDegrees(ln(tan(PI / 4 + Math.toRadians(latitude) / 2)))
+
+private fun canvasUnitsForAspect(aspect: Double): Pair<Int, Int> {
+    val clamped = aspect.coerceIn(MIN_CANVAS_ASPECT, MAX_CANVAS_ASPECT)
+    var width = sqrt(CANVAS_AREA_UNITS * clamped)
+    var height = CANVAS_AREA_UNITS / width
+    if (width > MAX_CANVAS_UNITS) {
+        width = MAX_CANVAS_UNITS.toDouble()
+        height = width / clamped
+    }
+    if (height > MAX_CANVAS_UNITS) {
+        height = MAX_CANVAS_UNITS.toDouble()
+        width = height * clamped
+    }
+    return width.roundToInt() to height.roundToInt()
+}
+
+/** Layout-unit canvas for a page viewport: full budget, aspect from the cluster bounds. */
+internal fun streetMapCanvasUnits(viewport: OfflineRegionBounds): Pair<Int, Int> {
+    val widthDegrees = viewport.east - viewport.west
+    val heightDegrees = mercatorDegrees(viewport.north) - mercatorDegrees(viewport.south)
+    return canvasUnitsForAspect(widthDegrees / heightDegrees)
+}
+
+internal fun StreetMapPage.imageSize(): StreetMapPageSize {
+    val (widthUnits, heightUnits) = streetMapCanvasUnits(viewport)
+    val scale = STREET_MAP_IMAGE_SCALE.toInt()
+    return StreetMapPageSize(widthUnits * scale, heightUnits * scale)
+}
+
+/** Map zoom of a page in layout units per degree; pages are planned to stay at or above the floor. */
+internal fun streetMapUnitsPerDegree(viewport: OfflineRegionBounds): Double {
+    val (widthUnits, heightUnits) = streetMapCanvasUnits(viewport)
+    val usableWidth = widthUnits - 2 * STREET_MAP_SNAPSHOT_PADDING_UNITS
+    val usableHeight = heightUnits - 2 * STREET_MAP_SNAPSHOT_PADDING_UNITS
+    return minOf(
+        usableWidth / (viewport.east - viewport.west),
+        usableHeight / (mercatorDegrees(viewport.north) - mercatorDegrees(viewport.south)),
+    )
+}
+
+private fun fitsAtZoomFloor(widthDegrees: Double, heightDegrees: Double): Boolean {
+    val (widthUnits, heightUnits) = canvasUnitsForAspect(widthDegrees / heightDegrees)
+    return widthDegrees * MIN_UNITS_PER_DEGREE <= widthUnits - 2 * STREET_MAP_SNAPSHOT_PADDING_UNITS &&
+        heightDegrees * MIN_UNITS_PER_DEGREE <= heightUnits - 2 * STREET_MAP_SNAPSHOT_PADDING_UNITS
+}
+
+/** Largest span on one axis that still fits at the zoom floor beside [otherDegrees], or 0 if that side alone is too big. */
+private fun axisSpanCap(otherDegrees: Double, longitudeAxis: Boolean): Double {
+    fun fits(span: Double) = if (longitudeAxis) fitsAtZoomFloor(span, otherDegrees) else fitsAtZoomFloor(otherDegrees, span)
+    if (!fits(0.0001)) return 0.0
+    var low = 0.0
+    var high = MAX_SPAN_DEGREES
+    repeat(40) {
+        val mid = (low + high) / 2
+        if (fits(mid)) low = mid else high = mid
+    }
+    return low
+}
+
 private fun OfflineRegionBounds.covers(other: OfflineRegionBounds): Boolean = west <= other.west && south <= other.south && east >= other.east && north >= other.north
 
-/** Partition the checks themselves, then give each occupied cluster a padded view. No intermediate empty land is exported. */
+private fun viewportFor(points: OfflineRegionBounds): OfflineRegionBounds {
+    val xPad = maxOf(LABEL_MARGIN, (MIN_VIEW_WIDTH - (points.east - points.west)) / 2)
+    val yPad = maxOf(LABEL_MARGIN, (MIN_VIEW_HEIGHT - (points.north - points.south)) / 2)
+    return OfflineRegionBounds(points.west - xPad, points.south - yPad, points.east + xPad, points.north + yPad)
+}
+
+/** Partition the checks themselves, then give each occupied cluster a padded full-bleed view. */
 internal fun streetMapPlan(rows: List<Check>, regions: List<MapRegion>): StreetMapPlan {
     val positioned = rows.mapNotNull { row ->
         val fix = row.fix ?: return@mapNotNull null
@@ -48,34 +133,43 @@ internal fun streetMapPlan(rows: List<Check>, regions: List<MapRegion>): StreetM
             group.maxOf { it.second.longitude },
             group.maxOf { it.second.latitude },
         )
-        val width = points.east - points.west
-        val height = points.north - points.south
-        val splitLongitude = width / MAX_GROUP_WIDTH >= height / MAX_GROUP_HEIGHT
+        val viewport = viewportFor(points)
+        val widthDegrees = viewport.east - viewport.west
+        val heightDegrees = mercatorDegrees(viewport.north) - mercatorDegrees(viewport.south)
+        val tooBig = !fitsAtZoomFloor(widthDegrees, heightDegrees) || group.size > MAX_CHECKS_PER_PAGE
+        // Split along the longer side in Mercator degrees, so a tall cluster
+        // is never cut across its short side into thin fragments.
+        val splitLongitude = widthDegrees >= heightDegrees
         fun axis(fix: GpsFix): Double = if (splitLongitude) fix.longitude else fix.latitude
         val ordered = group.sortedBy { axis(it.second) }
         // Split only at a real gap, so checks at the same coordinates stay together.
-        // A group over the cap with no gap on the split axis stays one page.
         val gaps = (1 until ordered.size).filter { axis(ordered[it - 1].second) < axis(ordered[it].second) }
-        val tooBig = width > MAX_GROUP_WIDTH || height > MAX_GROUP_HEIGHT || group.size > MAX_CHECKS_PER_PAGE
         if (tooBig && gaps.isNotEmpty()) {
-            val axisSpan = if (splitLongitude) width else height
-            val axisCap = if (splitLongitude) MAX_GROUP_WIDTH else MAX_GROUP_HEIGHT
+            val axisSpan = axis(ordered.last().second) - axis(ordered.first().second)
             val widestGap = gaps.maxBy { axis(ordered[it].second) - axis(ordered[it - 1].second) }
             val split = if (axis(ordered[widestGap].second) - axis(ordered[widestGap - 1].second) >= axisSpan / 5) {
                 // A real separation between clusters: never export the empty land between them.
                 widestGap
             } else {
-                // Uniform spread: fill one page to the span cap instead of halving,
-                // which would leave every page half empty and double the images.
-                val fill = gaps.lastOrNull { axis(ordered[it - 1].second) - axis(ordered.first().second) <= axisCap }
-                if (fill == null || fill >= ordered.size - 1) gaps[gaps.size / 2] else fill
+                // Fill one page to the largest span that fits at the zoom floor
+                // beside the other side, instead of halving into half-empty pages.
+                // When the other side alone is too big, cut a full-width strip and
+                // let the next split divide it along the other axis.
+                val spanDegrees = if (splitLongitude) widthDegrees else heightDegrees
+                val cap = axisSpanCap(if (splitLongitude) heightDegrees else widthDegrees, splitLongitude)
+                    .takeIf { it > 0 } ?: MAX_SPAN_DEGREES
+                val target = if (spanDegrees <= 2 * cap) minOf(cap, spanDegrees / 2) else cap
+                val midLatitude = (points.south + points.north) / 2
+                val degreesPerAxisUnit = if (splitLongitude) 1.0 else 1.0 / cos(Math.toRadians(midLatitude))
+                val fill = gaps.lastOrNull {
+                    it <= MAX_CHECKS_PER_PAGE &&
+                        (axis(ordered[it - 1].second) - axis(ordered.first().second)) * degreesPerAxisUnit <= target
+                }
+                fill ?: gaps[gaps.size / 2]
             }
             pending.add(ordered.subList(0, split))
             pending.add(ordered.subList(split, ordered.size))
         } else {
-            val xPad = maxOf(LABEL_MARGIN, (MIN_VIEW_WIDTH - width) / 2)
-            val yPad = maxOf(LABEL_MARGIN, (MIN_VIEW_HEIGHT - height) / 2)
-            val viewport = OfflineRegionBounds(points.west - xPad, points.south - yPad, points.east + xPad, points.north + yPad)
             val region = regions.firstOrNull { it.bounds.covers(viewport) } ?: regions.firstOrNull { it.bounds.covers(points) }
             pages.add(StreetMapPage(group.map { it.first }.sortedBy { it.checkedAtMs }, points, viewport, region))
         }

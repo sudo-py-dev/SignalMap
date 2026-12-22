@@ -2,6 +2,7 @@ package dev.sudopy.signalmap
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -30,30 +31,33 @@ class StreetMapPagesDeviceTest {
         val fixtures = listOf(
             store.save(Check(0, -1, Result.GOOD, 1, mapPoint(32.07587, 34.77145))),
             store.save(Check(0, -1, Result.WEAK, 2, mapPoint(32.07596, 34.77210))),
-            store.save(Check(0, -1, Result.NO_CONTACT, 3, mapPoint(32.07550, 34.85000))),
+            store.save(Check(0, -1, Result.NO_CONTACT, 3, mapPoint(32.25000, 34.77100))),
         )
         try {
             val plan = streetMapPlan(fixtures, listOf(coast))
             assertEquals(2, plan.pages.size)
             assertEquals(3, plan.mapped)
-            assertEquals(listOf(2, 1), plan.pages.map { it.rows.size })
-            assertTrue(plan.pages[0].viewport.east < plan.pages[1].viewport.west)
+            assertEquals(listOf(1, 2), plan.pages.map { it.rows.size })
+            assertTrue(plan.pages[0].viewport.south > plan.pages[1].viewport.north)
             assertTrue(plan.pages.all { it.viewport.east - it.viewport.west < 0.002 })
             val combinedFile = context.cacheDir.resolve("street-map-combined.png")
             val samples = mutableListOf<List<Int>>()
-            val positions = listOf(0 to 0, 700 to 500, 1100 to 1100, 1200 to 1500, 1500 to 2000)
+            val positions = listOf(0.0 to 0.0, 0.25 to 0.2, 0.5 to 0.5, 0.75 to 0.8, 0.99 to 0.99)
             combinedFile.outputStream().buffered().use { output ->
-                StreetMapStackPng(output, plan.pages.size).use { stack ->
+                StreetMapStackPng(output, plan.pages.map { it.imageSize() }).use { stack ->
                     for ((index, page) in plan.pages.withIndex()) {
-                        val rendered = runBlocking(Dispatchers.Main) { renderStreetPage(context, page, archive, MapLayer.STREET, index + 1, plan.pages.size) }
+                        val rendered = runBlocking(Dispatchers.Main) { renderStreetPage(context, page, archive, MapLayer.STREET) }
                         try {
                             assertTrue(rendered.hasBasemap)
-                            assertEquals(STREET_MAP_IMAGE_WIDTH, rendered.map.width)
-                            assertEquals(STREET_MAP_IMAGE_HEIGHT, rendered.map.height)
+                            assertEquals(page.imageSize().width, rendered.map.width)
+                            assertEquals(page.imageSize().height, rendered.map.height)
+                            // Full-bleed map: no white square frame around the page.
+                            val corners = listOf(0 to 0, rendered.map.width - 1 to 0, 0 to rendered.map.height - 1, rendered.map.width - 1 to rendered.map.height - 1)
+                            assertTrue(corners.any { (x, y) -> rendered.map.getPixel(x, y) != Color.WHITE })
                             context.cacheDir.resolve("street-map-page-${index + 1}.png").outputStream().use {
                                 assertTrue(rendered.map.compress(Bitmap.CompressFormat.PNG, 100, it))
                             }
-                            samples.add(positions.map { (x, y) -> rendered.map.getPixel(x, y) })
+                            samples.add(positions.map { (x, y) -> rendered.map.getPixel((x * (rendered.map.width - 1)).toInt(), (y * (rendered.map.height - 1)).toInt()) })
                             stack.append(rendered.map)
                         } finally {
                             rendered.map.recycle()
@@ -64,11 +68,18 @@ class StreetMapPagesDeviceTest {
             }
             val combined = requireNotNull(BitmapFactory.decodeFile(combinedFile.path))
             try {
-                assertEquals(STREET_MAP_IMAGE_WIDTH, combined.width)
-                assertEquals(STREET_MAP_IMAGE_HEIGHT * plan.pages.size, combined.height)
+                val pageSizes = plan.pages.map { it.imageSize() }
+                assertEquals(pageSizes.maxOf { it.width }, combined.width)
+                assertEquals(pageSizes.sumOf { it.height }, combined.height)
                 assertTrue(samples[0] != samples[1])
+                var top = 0
                 samples.forEachIndexed { index, sample ->
-                    assertEquals(sample, positions.map { (x, y) -> combined.getPixel(x, y + index * STREET_MAP_IMAGE_HEIGHT) })
+                    val size = pageSizes[index]
+                    assertEquals(
+                        sample,
+                        positions.map { (x, y) -> combined.getPixel((x * (size.width - 1)).toInt(), top + (y * (size.height - 1)).toInt()) },
+                    )
+                    top += size.height
                 }
             } finally {
                 combined.recycle()

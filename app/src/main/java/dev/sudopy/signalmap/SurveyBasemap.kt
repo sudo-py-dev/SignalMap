@@ -60,6 +60,12 @@ internal suspend fun snapshotSurveyBasemap(
     detailedStreets: Boolean = false,
     viewport: OfflineRegionBounds? = null,
     snapshotScale: Int = SNAPSHOT_SCALE,
+    // Street pages pass their full-bleed canvas size and a small padding, so
+    // the map fills the whole PNG; the survey export keeps its framed layout.
+    snapshotWidthUnits: Int = 940,
+    snapshotHeightUnits: Int = 795,
+    snapshotPaddingUnits: Int = 40,
+    snapshotBottomPaddingUnits: Int = 55,
 ): SurveyBasemap? {
     val located = rows.mapNotNull { check -> check.fix?.let { check.id to LatLng(it.latitude, it.longitude) } }
     val bounds = mapRegionFor(archive)?.bounds ?: return null
@@ -74,10 +80,15 @@ internal suspend fun snapshotSurveyBasemap(
     val snapshot = withTimeoutOrNull(if (detailedStreets) 20_000 else 10_000) {
         suspendCancellableCoroutine<MapSnapshot?> { continuation ->
             MapLibre.getInstance(context.applicationContext)
-            val options = MapSnapshotter.Options(940 * snapshotScale, 795 * snapshotScale)
+            val options = MapSnapshotter.Options(snapshotWidthUnits * snapshotScale, snapshotHeightUnits * snapshotScale)
                 .withStyleBuilder(Style.Builder().fromJson(offlineStyle(context, layer, archive)))
                 .withRegion(box)
-                .withPadding(40 * snapshotScale, 40 * snapshotScale, 40 * snapshotScale, 55 * snapshotScale)
+                .withPadding(
+                    snapshotPaddingUnits * snapshotScale,
+                    snapshotPaddingUnits * snapshotScale,
+                    snapshotPaddingUnits * snapshotScale,
+                    snapshotBottomPaddingUnits * snapshotScale,
+                )
                 .withLogo(false)
                 .withAttribution(false)
             val snapshotter = MapSnapshotter(context, options)

@@ -7,7 +7,7 @@ import org.junit.Test
 
 class StreetMapPagesTest {
     @Test fun distantPointGroupsGetTightPagesWithoutTheLandInBetween() {
-        val rows = listOf(row(1, 32.0752, 34.771), row(2, 32.0753, 34.772), row(3, 32.0751, 34.85))
+        val rows = listOf(row(1, 32.0752, 34.771), row(2, 32.0753, 34.772), row(3, 32.0751, 35.05))
         val plan = streetMapPlan(rows, PublishedMapRegions)
         assertEquals(listOf(listOf(1L, 2L), listOf(3L)), plan.pages.map { page -> page.rows.map { it.id } })
         val (west, east) = plan.pages
@@ -18,17 +18,50 @@ class StreetMapPagesTest {
         assertEquals(0, plan.unmapped)
     }
 
-    @Test fun aDenseSurveyUsesSmallCropsAndAssignsEveryCheckExactlyOnce() {
+    @Test fun aDenseSurveyFitsOneFullBleedPageAndAssignsEveryCheckExactlyOnce() {
+        // The full pixel budget is map now, so this 6.8 x 6.2 km survey is one image.
         val rows = List(200) { row(it.toLong(), 32.070 + (it % 8) * 0.008, 34.77 + (it / 8) * 0.003) }
         val plan = streetMapPlan(rows, PublishedMapRegions)
-        assertTrue(plan.pages.size > 1)
+        assertEquals(1, plan.pages.size)
+        assertEquals(rows.map { it.id }, plan.pages.flatMap { it.rows }.map { it.id }.sorted())
+    }
+
+    @Test fun aWiderSurveySplitsIntoPagesThatKeepTheZoomFloor() {
+        val rows = List(200) { row(it.toLong(), 32.070 + (it % 8) * 0.012, 34.77 + (it / 8) * 0.004) }
+        val plan = streetMapPlan(rows, PublishedMapRegions)
+        assertTrue(plan.pages.size in 2..4)
         assertEquals(rows.map { it.id }, plan.pages.flatMap { it.rows }.map { it.id }.sorted())
         for (page in plan.pages) {
             assertTrue(page.rows.isNotEmpty())
-            assertTrue(page.viewport.east - page.viewport.west <= 0.05691)
-            assertTrue(page.viewport.north - page.viewport.south <= 0.04591)
             assertTrue(page.rows.size <= 500)
+            // Street names never shrink: every page stays at or above the zoom floor.
+            assertTrue(streetMapUnitsPerDegree(page.viewport) >= 15114.0 * 0.99)
+            val size = page.imageSize()
+            assertTrue(size.width <= 4608 && size.height <= 4608)
+            assertTrue(size.width.toLong() * size.height <= 3240L * 3600L)
+            val aspect = size.width.toDouble() / size.height
+            assertTrue(aspect in 0.39..2.51)
         }
+    }
+
+    @Test fun anElongatedSurveyGetsAWidePageInsteadOfSquareCrops() {
+        // 112 checks over roughly 8 x 2 km: one wide image, aspect clamped at 2.5.
+        val rows = List(112) { row(it.toLong(), 32.84 + (it / 28) * 0.006, 35.42 + (it % 28) * 0.00317) }
+        val plan = streetMapPlan(rows, PublishedMapRegions)
+        assertEquals(1, plan.pages.size)
+        val size = plan.pages.single().imageSize()
+        assertEquals(4608, size.width)
+        assertTrue(size.width.toDouble() / size.height in 2.49..2.51)
+    }
+
+    @Test fun aTallSurveyGetsATallPageInsteadOfSquareCrops() {
+        // 112 checks over roughly 2 x 8 km: one tall image, aspect clamped at 0.4.
+        val rows = List(112) { row(it.toLong(), 32.84 + (it / 4) * 0.00267, 35.42 + (it % 4) * 0.0071) }
+        val plan = streetMapPlan(rows, PublishedMapRegions)
+        assertEquals(1, plan.pages.size)
+        val size = plan.pages.single().imageSize()
+        assertEquals(4608, size.height)
+        assertTrue(size.width.toDouble() / size.height in 0.39..0.41)
     }
 
     @Test fun coincidentDotsAndPageEdgesKeepAMarginAndUnlocatedChecksAreCounted() {
@@ -68,7 +101,7 @@ class StreetMapPagesTest {
         // Checks ~0.94 km apart fill each page to the span cap instead of halving.
         val rows = List(401) { row(it.toLong(), 32.0, 20.0 + it * 0.01) }
         val plan = streetMapPlan(rows, PublishedMapRegions)
-        assertTrue(plan.pages.size in 60..75)
+        assertTrue(plan.pages.size in 38..45)
         assertEquals(rows.map { it.id }, plan.pages.flatMap { it.rows }.map { it.id }.sorted())
     }
 
@@ -88,12 +121,15 @@ class StreetMapPagesTest {
         assertEquals(112, plan.pages.single().rows.size)
     }
 
-    @Test fun twoVillagesSixKilometresApartGetOnePageEach() {
+    @Test fun twoVillagesSixKilometresApartFitOnOnePage() {
+        // Minimum images: the land between them is map, not a white frame, so
+        // both villages share one full-bleed page at the same street-name size.
         val west = List(56) { row(it.toLong(), 32.84 + (it / 8) * 0.0018, 35.39 + (it % 8) * 0.002) }
         val east = List(56) { row(100L + it, 32.84 + (it / 8) * 0.0018, 35.455 + (it % 8) * 0.002) }
         val plan = streetMapPlan(west + east, PublishedMapRegions)
-        assertEquals(2, plan.pages.size)
-        assertEquals(listOf(56, 56), plan.pages.map { it.rows.size }.sorted())
+        assertEquals(1, plan.pages.size)
+        assertEquals(112, plan.pages.single().rows.size)
+        assertTrue(streetMapUnitsPerDegree(plan.pages.single().viewport) >= 15114.0 * 0.99)
     }
 
     @Test fun manyChecksAtOneFixStayOnOnePage() {

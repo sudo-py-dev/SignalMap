@@ -241,6 +241,16 @@ internal object SurveyExport {
     val dotShadow = Color(0x550F2034)
     val annotationFill = Color(0xF2FFFFFF)
 
+    // Full-bleed street pages carry no title or legend; only this small
+    // translucent credit chip sits over a map corner.
+    val streetCreditSize = 11f
+    val streetCreditPadding = 8f
+    val streetCreditInset = 12f
+    val streetCreditCorner = 8f
+    val streetCreditFill = Color(0xB3FFFFFF)
+    val streetCreditFillDark = Color(0xB319212E)
+    val streetCreditInkDark = Color.White
+
     // Weak-spot layers, in the same 1080-wide layout units.
     val coverageCell = 6f
     val coverageMinRadius = 36f
