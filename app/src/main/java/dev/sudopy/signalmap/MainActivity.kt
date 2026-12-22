@@ -470,8 +470,9 @@ class MainActivity : AppCompatActivity() {
                         val image = preview ?: run {
                             val rows = withContext(Dispatchers.IO) { survey.store.load(project) }
                             val map = archive?.let { snapshotSurveyBasemap(this@MainActivity, it, layer, rows) }
-                            withContext(Dispatchers.Default) {
-                                renderSurveyImage(this@MainActivity, rows, surveyPreferences.imageLayers(archive != null), map)
+                            val layers = surveyPreferences.imageLayers(archive != null)
+                            withContext(if (layers.weakAreas || layers.nearbyStreets) Dispatchers.IO else Dispatchers.Default) {
+                                renderSurveyImage(this@MainActivity, rows, layers, map)
                             }
                         }
                         withContext(Dispatchers.IO) { sharePng(image, filename) }
