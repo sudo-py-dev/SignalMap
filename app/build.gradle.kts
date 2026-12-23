@@ -129,7 +129,7 @@ val testToolConfigurations = listOf(
     "unified-test-platform-core",
     "unified-test-platform-android-test-plugin-host-emulator-control",
 )
-val testToolNettyVersion = "4.1.137.Final"
+val testToolNettyVersion = "4.2.22.Final"
 configurations.configureEach {
     if (name in testToolConfigurations) {
         withDependencies {
@@ -182,9 +182,6 @@ tasks.register("verifyKotlinBuildPlugin") {
             .map { it.version }
             .toSet()
         check(kotlin == setOf("2.4.21")) { "Unexpected Kotlin Gradle plugin versions: $kotlin" }
-        val home = System.getenv("ANDROID_HOME") ?: "unset"
-        val platforms = java.io.File(home, "platforms").list()?.sorted()?.joinToString(",") ?: "none"
-        println("::warning file=app/build.gradle.kts,line=1,title=DIAG SDK::home=$home platforms=$platforms")
     }
 }
 
@@ -219,4 +216,3 @@ tasks.register("verifyAndroidBuildHelpers") {
         }
     }
 }
-
