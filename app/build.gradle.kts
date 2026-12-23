@@ -217,21 +217,18 @@ tasks.register("verifyAndroidBuildHelpers") {
     }
 }
 
-// TEMP diagnostic: surface CI failure as annotation (logs not readable via API).
-gradle.buildFinished {
-    failure?.let { f ->
-        var cur: Throwable? = f
-        var depth = 0
-        while (cur != null && depth < 6) {
-            val msg = (cur.message ?: cur.toString()).replace("\n", " | ").take(900)
-            println("::error title=DIAG depth=$depth ${cur.javaClass.simpleName}::$msg")
-            cur = cur.cause
-            depth++
-        }
-    }
-}
+// TEMP diagnostic: stage markers as annotations (logs not readable via API).
 afterEvaluate {
-    val sdk = android.sdkDirectory
-    val platforms = sdk.resolve("platforms").list()?.sorted()?.joinToString(",") ?: "none"
-    println("::notice title=DIAG SDK::dir=$sdk platforms=$platforms compileSdk=${android.compileSdk} minor=${android.compileSdkMinor}")
+    val home = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: "unset"
+    val platforms = java.io.File(home, "platforms").list()?.sorted()?.joinToString(",") ?: "none"
+    println("::notice title=DIAG SDK::home=$home platforms=$platforms")
+}
+listOf(
+    "spotlessCheck", "checkDebugAarMetadata", "compileDebugKotlin", "processDebugResources",
+    "mergeDebugResources", "lintDebug", "testDebugUnitTest", "assembleDebug", "bundleRelease",
+    "compileDebugAndroidTestKotlin", "assembleDebugAndroidTest",
+).forEach { taskName ->
+    tasks.matching { it.name == taskName }.configureEach {
+        doFirst { println("::notice title=DIAG TASK::$taskName") }
+    }
 }
