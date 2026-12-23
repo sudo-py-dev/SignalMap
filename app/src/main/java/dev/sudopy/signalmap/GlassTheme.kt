@@ -168,6 +168,10 @@ internal object MapLabelStyle {
     val liveHalo = 4f
     val surveyHalo = 4f
     val surveyStreetSize = 17f
+
+    // Street pages render at 3x, so this is 72 px in the PNG: larger than the
+    // old 28f at 2x (56 px), while fitting more names on one wide page.
+    val surveyDetailStreetSize = 24f
     val surveyDistrictSize = 19f
     val surveyPlaceSize = 23f
 
@@ -236,6 +240,16 @@ internal object SurveyExport {
     val dotRing = Color.White
     val dotShadow = Color(0x550F2034)
     val annotationFill = Color(0xF2FFFFFF)
+
+    // Full-bleed street pages carry no title or legend; only this small
+    // translucent credit chip sits over a map corner.
+    val streetCreditSize = 11f
+    val streetCreditPadding = 8f
+    val streetCreditInset = 12f
+    val streetCreditCorner = 8f
+    val streetCreditFill = Color(0xB3FFFFFF)
+    val streetCreditFillDark = Color(0xB319212E)
+    val streetCreditInkDark = Color.White
 
     // Weak-spot layers, in the same 1080-wide layout units.
     val coverageCell = 6f

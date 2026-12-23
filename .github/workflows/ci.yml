@@ -127,9 +127,9 @@ jobs:
           fi
           test -s app/build/outputs/mapping/release/mapping.txt
 
-  interactive-html:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+  street-map-pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Fetch exact source snapshot
         env:
@@ -146,30 +146,46 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Export a demo using the verified offline coast pack
-        env:
-          SIGNALMAP_HTML_QA_PACK: ${{ runner.temp }}/signalmap-coast.pmtiles
-          SIGNALMAP_HTML_QA_OUTPUT: ${{ runner.temp }}/interactive-html
+      - name: Build the isolated preview and device tests
         run: |
           echo '497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c
-          curl --fail --silent --show-error --location --retry 3 \
-            'https://github.com/sudo-py-dev/SignalMap/releases/download/map-data-israel-regions-20261212/israel-coast-20261212.pmtiles' \
-            --output "$SIGNALMAP_HTML_QA_PACK"
-          echo "ec78799346ba95f61086ff6facccc07e506727259e39e8972192823b7643fb13  $SIGNALMAP_HTML_QA_PACK" | sha256sum -c
-          ./gradlew --no-daemon :app:testDebugUnitTest --tests '*InteractiveHtmlTest'
-          cat "$SIGNALMAP_HTML_QA_OUTPUT/size.txt" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Capture offline HTML overview, zoom, and no-script fallback
-        env:
-          SIGNALMAP_HTML_QA_OUTPUT: ${{ runner.temp }}/interactive-html
-          NODE_PATH: ${{ runner.temp }}/signalmap-playwright/node_modules
+          ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest -PsignalMapIsolatedQa=true
+      - name: Export and verify numbered map pages on Android
+        timeout-minutes: 15
+        shell: bash
         run: |
-          npm install --prefix "$RUNNER_TEMP/signalmap-playwright" --no-audit --no-fund playwright@1.58.2
-          "$RUNNER_TEMP/signalmap-playwright/node_modules/.bin/playwright" install --with-deps chromium webkit
-          node scripts/verify-interactive-html.cjs
-          cat "$SIGNALMAP_HTML_QA_OUTPUT/verified.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          image='system-images;android-35;google_apis;x86_64'
+          cmdline="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$cmdline/sdkmanager" --install emulator "$image"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/signalmap-avds"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/signalmap-android"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          printf 'no\n' | "$cmdline/avdmanager" create avd --force --name signalmap-street-pages \
+            --package "$image" --path "$ANDROID_AVD_HOME/signalmap-street-pages.avd"
+          test -f "$ANDROID_AVD_HOME/signalmap-street-pages.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx signalmap-street-pages
+          "$ANDROID_HOME/emulator/emulator" -avd signalmap-street-pages -no-window -no-audio -no-boot-anim \
+            -gpu swiftshader_indirect -no-snapshot -camera-back none -camera-front none \
+            > "$RUNNER_TEMP/signalmap-emulator.log" 2>&1 &
+          emulator_pid=$!
+          trap 'kill "$emulator_pid" 2>/dev/null || true; tail -80 "$RUNNER_TEMP/signalmap-emulator.log"' EXIT
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          timeout 240 bash -c 'until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do
+            kill -0 "$1" || exit 1
+            sleep 3
+          done' _ "$emulator_pid"
+          adb shell input keyevent 82
+          adb install -r app/build/outputs/apk/debug/app-debug.apk
+          adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          bash scripts/run-android-runtime-qa.sh street-pages
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: interactive-html-visual-qa
-          path: ${{ runner.temp }}/interactive-html/*.png
+          name: street-map-pages-visual-qa
+          path: ${{ runner.temp }}/offline-runtime/
           if-no-files-found: warn
