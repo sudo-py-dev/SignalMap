@@ -216,3 +216,17 @@ tasks.register("verifyAndroidBuildHelpers") {
         }
     }
 }
+
+// TEMP diagnostic for PR #108 CI: mark which build tasks complete.
+listOf(
+    "spotlessCheck",
+    "testDebugUnitTest",
+    "lintDebug",
+    "assembleDebug",
+    "assembleDebugAndroidTest",
+    "bundleRelease",
+).forEach { taskName ->
+    tasks.matching { it.name == taskName }.configureEach {
+        doLast { println("::warning title=DIAG108::$taskName completed") }
+    }
+}
