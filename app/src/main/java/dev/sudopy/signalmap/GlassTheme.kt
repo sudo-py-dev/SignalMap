@@ -469,10 +469,12 @@ internal fun GlassSheet(
         containerColor = LocalGlassFinish.current.overlay,
         contentColor = MaterialTheme.colorScheme.onSurface,
         scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.22f),
-        windowInsets = if (respectHorizontalInsets) {
-            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-        } else {
-            BottomSheetDefaults.windowInsets
+        contentWindowInsets = {
+            if (respectHorizontalInsets) {
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+            } else {
+                BottomSheetDefaults.windowInsets
+            }
         },
     ) {
         BlurBehindGlass()
