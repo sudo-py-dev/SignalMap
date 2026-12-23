@@ -92,6 +92,7 @@ jobs:
       - name: Sign and verify candidate
         shell: bash
         env:
+          VERSION_TAG: ${{ inputs.version_tag }}
           CANDIDATE_OUTPUT: ${{ inputs.output }}
           RECIPIENT_CERTIFICATE: ${{ inputs.recipient_certificate }}
           SIGNING_STORE_B64: ${{ secrets.SIGNALMAP_RELEASE_STORE_B64 }}
@@ -106,7 +107,9 @@ jobs:
           unset SIGNING_STORE_B64
           build_tools="$ANDROID_HOME/build-tools/35.0.0"
           "$build_tools/zipalign" -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$scratch/aligned.apk"
-          apk="$scratch/SignalMap-release.apk"
+          # The website finds the download by this name (SignalMap-v0.2.3.apk).
+          name="SignalMap-$VERSION_TAG"
+          apk="$scratch/$name.apk"
           "$build_tools/apksigner" sign --ks "$scratch/release.p12" --ks-type PKCS12 \
             --ks-key-alias signalmap --ks-pass env:SIGNING_PASSWORD --key-pass env:SIGNING_PASSWORD \
             --out "$apk" "$scratch/aligned.apk"
@@ -119,14 +122,14 @@ jobs:
             openssl x509 -in "$scratch/cert.pem" -checkend 3600 -noout
             mkdir -p "$RUNNER_TEMP/encrypted-apk"
             openssl cms -encrypt -binary -aes-256-gcm -in "$apk" -outform DER \
-              -out "$RUNNER_TEMP/encrypted-apk/SignalMap-release.apk.cms" \
+              -out "$RUNNER_TEMP/encrypted-apk/$name.apk.cms" \
               -recip "$scratch/cert.pem" -keyopt rsa_padding_mode:oaep -keyopt rsa_oaep_md:sha256
             exit 0
           fi
           [[ "$CANDIDATE_OUTPUT" == 'apk_and_bundle' ]]
           mkdir -p "$RUNNER_TEMP/candidate"
-          mv "$apk" "$RUNNER_TEMP/candidate/SignalMap-release.apk"
-          aab="$RUNNER_TEMP/candidate/SignalMap-release.aab"
+          mv "$apk" "$RUNNER_TEMP/candidate/$name.apk"
+          aab="$RUNNER_TEMP/candidate/$name.aab"
           jarsigner -keystore "$scratch/release.p12" -storetype PKCS12 \
             -storepass:env SIGNING_PASSWORD -keypass:env SIGNING_PASSWORD \
             -signedjar "$aab" app/build/outputs/bundle/release/app-release.aab signalmap
@@ -134,7 +137,7 @@ jobs:
           unset SIGNING_PASSWORD
           actual_aab="$(keytool -printcert -jarfile "$aab" | sed -n 's/^[[:space:]]*SHA256: //p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')"
           [[ "$actual_aab" == "$EXPECTED_CERT" ]]
-          (cd "$RUNNER_TEMP/candidate"; sha256sum SignalMap-release.apk SignalMap-release.aab > SHA256SUMS.txt)
+          (cd "$RUNNER_TEMP/candidate"; sha256sum "$name.apk" "$name.aab" > SHA256SUMS.txt)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.output == 'apk_and_bundle'
         with:
@@ -145,7 +148,7 @@ jobs:
         if: inputs.output == 'encrypted_apk_only'
         with:
           name: signalmap-encrypted-apk-${{ inputs.version_tag }}
-          path: ${{ runner.temp }}/encrypted-apk/SignalMap-release.apk.cms
+          path: ${{ runner.temp }}/encrypted-apk/SignalMap-${{ inputs.version_tag }}.apk.cms
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
