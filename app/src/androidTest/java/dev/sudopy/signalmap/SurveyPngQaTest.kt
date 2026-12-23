@@ -80,7 +80,7 @@ class SurveyPngQaTest {
         assertTrue(output.streets.size > 4)
         assertTrue(output.streetPages.isNotEmpty())
         assertEquals(SURVEY_IMAGE_HEIGHT, output.map.height)
-        val normal = renderSurveyImage(context, overflow.first, layers.copy(nearbyStreets = false), map)
+        val normal = renderSurveyExport(context, overflow.first, layers.copy(nearbyStreets = false), map, overflow.second).map
         assertTrue(normal.sameAs(output.map))
         exportPng(context, output.map, "weak-circles-overflow-map").recycle()
         val list = output.streetPages.first().render()
