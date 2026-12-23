@@ -184,18 +184,7 @@ tasks.register("verifyKotlinBuildPlugin") {
         check(kotlin == setOf("2.4.21")) { "Unexpected Kotlin Gradle plugin versions: $kotlin" }
         val home = System.getenv("ANDROID_HOME") ?: "unset"
         val platforms = java.io.File(home, "platforms").list()?.sorted()?.joinToString(",") ?: "none"
-        println("::warning title=DIAG SDK::home=$home platforms=$platforms")
-        listOf("debugCompileClasspath", "debugRuntimeClasspath", "debugAndroidTestCompileClasspath").forEach { name ->
-            try {
-                val comps = configurations.getByName(name).incoming.resolutionResult.allComponents
-                    .mapNotNull { it.moduleVersion }
-                    .map { "${it.group}:${it.name}:${it.version}" }
-                    .sorted()
-                println("::warning title=DIAG $name::" + comps.joinToString(" ").take(3000))
-            } catch (e: Exception) {
-                println("::warning title=DIAG $name FAIL::" + (e.message ?: e.toString()).replace("\n", " | ").take(1500))
-            }
-        }
+        println("::warning file=app/build.gradle.kts,line=1,title=DIAG SDK::home=$home platforms=$platforms")
     }
 }
 
