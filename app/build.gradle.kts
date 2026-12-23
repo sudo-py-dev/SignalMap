@@ -6,6 +6,15 @@ plugins {
     id("com.diffplug.spotless") version "8.12.0"
 }
 
+// TEMP diagnostic for PR #108 CI: report runner SDK contents as an annotation.
+run {
+    val sdk = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: "unset"
+    val platforms = java.io.File(sdk, "platforms").list()?.sorted()?.joinToString(",") ?: "none"
+    val buildTools = java.io.File(sdk, "build-tools").list()?.sorted()?.joinToString(",") ?: "none"
+    val javaVersion = System.getProperty("java.version")
+    println("::warning title=DIAG108::sdk=$sdk platforms=$platforms buildTools=$buildTools java=$javaVersion")
+}
+
 spotless {
     kotlin {
         target("src/**/*.kt")
@@ -217,12 +226,3 @@ tasks.register("verifyAndroidBuildHelpers") {
     }
 }
 
-// TEMP diagnostic for PR #108 CI: report runner SDK contents as an annotation.
-tasks.matching { it.name == "preBuild" }.configureEach {
-    doFirst {
-        val sdk = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: "unset"
-        val platforms = java.io.File(sdk, "platforms").list()?.sorted()?.joinToString(",") ?: "none"
-        val buildTools = java.io.File(sdk, "build-tools").list()?.sorted()?.joinToString(",") ?: "none"
-        println("::warning title=DIAG108::sdk=$sdk platforms=$platforms buildTools=$buildTools java=${System.getProperty("java.version")}")
-    }
-}
