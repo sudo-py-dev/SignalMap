@@ -6,7 +6,6 @@ plugins {
     id("com.diffplug.spotless") version "8.12.0"
 }
 
-
 spotless {
     kotlin {
         target("src/**/*.kt")
@@ -162,7 +161,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui")
-    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
     implementation("org.maplibre.gl:android-sdk:13.8.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.2")
@@ -217,4 +216,3 @@ tasks.register("verifyAndroidBuildHelpers") {
         }
     }
 }
-
