@@ -215,6 +215,17 @@
     <string name="radio_frequency_error">أدخل ترددًا موجبًا بوحدة MHz أو اترك الحقل فارغًا.</string>
     <string name="radio_snr_value">نسبة الإشارة إلى الضوضاء %1$s dB</string>
     <string name="radio_frequency_value">%1$s MHz</string>
+    <string name="street_pages_export">صفحات خريطة الشوارع</string>
+    <string name="street_pages_number">خريطة الشوارع %1$d من %2$d</string>
+    <string name="street_pages_summary">الصور: %1$d · الاختبارات على الخريطة: %2$d</string>
+    <string name="street_pages_empty">لا توجد اختبارات لها موقع على الخريطة.</string>
+    <string name="street_pages_unmapped">اختبارات بلا موقع على الخريطة: %1$d</string>
+    <string name="street_pages_uncovered">صور بلا خريطة شوارع مثبتة: %1$d. ستظل النقاط ظاهرة فيها.</string>
+    <string name="street_pages_no_map">خريطة الشوارع غير متاحة لهذه الصورة</string>
+    <string name="street_pages_save">حفظ كل صور PNG ‏(%1$d)</string>
+    <string name="street_pages_saving">جارٍ حفظ %1$d من %2$d</string>
+    <string name="street_pages_saved">صور PNG المحفوظة: %1$d</string>
+    <string name="street_pages_failed">تعذّر حفظ جميع صور الخريطة.</string>
     <string name="html_export">HTML تفاعلي</string>
     <string name="html_share">مشاركة HTML</string>
     <string name="html_save">حفظ HTML</string>

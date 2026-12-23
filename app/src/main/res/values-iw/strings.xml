@@ -206,6 +206,17 @@
     <string name="radio_frequency_error">יש להזין תדר חיובי ב־MHz או להשאיר ריק.</string>
     <string name="radio_snr_value">יחס אות לרעש %1$s dB</string>
     <string name="radio_frequency_value">%1$s MHz</string>
+    <string name="street_pages_export">עמודי מפת רחובות</string>
+    <string name="street_pages_number">מפת רחובות %1$d מתוך %2$d</string>
+    <string name="street_pages_summary">תמונות: %1$d · בדיקות במפה: %2$d</string>
+    <string name="street_pages_empty">אין בדיקות עם מיקום במפה.</string>
+    <string name="street_pages_unmapped">בדיקות ללא מיקום במפה: %1$d</string>
+    <string name="street_pages_uncovered">תמונות ללא מפת רחובות מותקנת: %1$d. הנקודות עדיין יופיעו בתמונות האלה.</string>
+    <string name="street_pages_no_map">מפת רחובות לא זמינה לתמונה זו</string>
+    <string name="street_pages_save">שמירת כל תמונות PNG ‏(%1$d)</string>
+    <string name="street_pages_saving">נשמרו %1$d מתוך %2$d</string>
+    <string name="street_pages_saved">תמונות PNG שנשמרו: %1$d</string>
+    <string name="street_pages_failed">לא ניתן היה לשמור את כל תמונות המפה.</string>
     <string name="html_export">HTML אינטראקטיבי</string>
     <string name="html_share">שיתוף HTML</string>
     <string name="html_save">שמירת HTML</string>

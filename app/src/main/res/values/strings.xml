@@ -206,6 +206,17 @@
     <string name="radio_frequency_error">Enter a positive frequency in MHz or leave blank.</string>
     <string name="radio_snr_value">SNR %1$s dB</string>
     <string name="radio_frequency_value">%1$s MHz</string>
+    <string name="street_pages_export">Street map pages</string>
+    <string name="street_pages_number">Street map %1$d of %2$d</string>
+    <string name="street_pages_summary">Images: %1$d · Mapped checks: %2$d</string>
+    <string name="street_pages_empty">No checks have a map position.</string>
+    <string name="street_pages_unmapped">Checks without a map position: %1$d</string>
+    <string name="street_pages_uncovered">Images without an installed street map: %1$d. Those images still show the dots.</string>
+    <string name="street_pages_no_map">Street map unavailable for this image</string>
+    <string name="street_pages_save">Save all PNGs (%1$d)</string>
+    <string name="street_pages_saving">Saving %1$d of %2$d</string>
+    <string name="street_pages_saved">PNG images saved: %1$d</string>
+    <string name="street_pages_failed">Could not save the full set of map images.</string>
     <string name="html_export">Interactive HTML</string>
     <string name="html_share">Share HTML</string>
     <string name="html_save">Save HTML</string>
