@@ -154,7 +154,7 @@ tasks.register("verifyTestToolNetty") {
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
-    implementation("androidx.activity:activity-compose:1.9.0")
+    implementation("androidx.activity:activity-compose:1.13.1")
     implementation("androidx.fragment:fragment:1.9.2")
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.compose.foundation:foundation")
@@ -162,9 +162,9 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.core:core-ktx:1.20.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
     implementation("org.maplibre.gl:android-sdk:13.8.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.2")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
@@ -217,18 +217,3 @@ tasks.register("verifyAndroidBuildHelpers") {
     }
 }
 
-// TEMP diagnostic: stage markers as annotations (logs not readable via API).
-afterEvaluate {
-    val home = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: "unset"
-    val platforms = java.io.File(home, "platforms").list()?.sorted()?.joinToString(",") ?: "none"
-    println("::notice title=DIAG SDK::home=$home platforms=$platforms")
-}
-listOf(
-    "spotlessCheck", "checkDebugAarMetadata", "compileDebugKotlin", "processDebugResources",
-    "mergeDebugResources", "lintDebug", "testDebugUnitTest", "assembleDebug", "bundleRelease",
-    "compileDebugAndroidTestKotlin", "assembleDebugAndroidTest",
-).forEach { taskName ->
-    tasks.matching { it.name == taskName }.configureEach {
-        doFirst { println("::notice title=DIAG TASK::$taskName") }
-    }
-}
