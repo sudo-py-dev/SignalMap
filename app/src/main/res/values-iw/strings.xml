@@ -116,11 +116,7 @@
     <string name="image_route_hint">מחבר את הבדיקות לפי הסדר שבו נעשו, בצבע לפי הקליטה.</string>
     <string name="image_weak_areas">אזורים חלשים</string>
     <string name="image_weak_areas_hint">מקיף מקומות שבהם כמה בדיקות חלשות או בלי קשר קרובות זו לזו.</string>
-    <plurals name="image_weak_area">
-        <item quantity="one">בדיקה חלשה אחת</item>
-        <item quantity="two">שתי בדיקות חלשות</item>
-        <item quantity="other">%1$d בדיקות חלשות</item>
-    </plurals>
+    <string name="image_weak_area_name_unavailable">שם המקום לא ידוע</string>
     <string name="image_privacy">התמונה עלולה לחשוף היכן נערך הסקר גם בלי תוויות קואורדינטות. בדקו אותה לפני השיתוף.</string>
     <string name="image_save">שמירת תמונה</string>
     <string name="image_layers">מה להציג</string>
@@ -210,6 +206,17 @@
     <string name="radio_frequency_error">יש להזין תדר חיובי ב־MHz או להשאיר ריק.</string>
     <string name="radio_snr_value">יחס אות לרעש %1$s dB</string>
     <string name="radio_frequency_value">%1$s MHz</string>
+    <string name="street_pages_export">עמודי מפת רחובות</string>
+    <string name="street_pages_number">מפת רחובות %1$d מתוך %2$d</string>
+    <string name="street_pages_summary">תמונות: %1$d · בדיקות במפה: %2$d</string>
+    <string name="street_pages_empty">אין בדיקות עם מיקום במפה.</string>
+    <string name="street_pages_unmapped">בדיקות ללא מיקום במפה: %1$d</string>
+    <string name="street_pages_uncovered">תמונות ללא מפת רחובות מותקנת: %1$d. הנקודות עדיין יופיעו בתמונות האלה.</string>
+    <string name="street_pages_no_map">מפת רחובות לא זמינה לתמונה זו</string>
+    <string name="street_pages_save">שמירת כל תמונות PNG ‏(%1$d)</string>
+    <string name="street_pages_saving">נשמרו %1$d מתוך %2$d</string>
+    <string name="street_pages_saved">תמונות PNG שנשמרו: %1$d</string>
+    <string name="street_pages_failed">לא ניתן היה לשמור את כל תמונות המפה.</string>
     <string name="html_export">HTML אינטראקטיבי</string>
     <string name="html_share">שיתוף HTML</string>
     <string name="html_save">שמירת HTML</string>

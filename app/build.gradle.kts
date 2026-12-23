@@ -125,7 +125,7 @@ val testToolConfigurations = listOf(
     "unified-test-platform-core",
     "unified-test-platform-android-test-plugin-host-emulator-control",
 )
-val testToolNettyVersion = "4.1.137.Final"
+val testToolNettyVersion = "4.2.22.Final"
 configurations.configureEach {
     if (name in testToolConfigurations) {
         withDependencies {
@@ -151,7 +151,7 @@ tasks.register("verifyTestToolNetty") {
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
     implementation("androidx.activity:activity-compose:1.9.0")
-    implementation("androidx.fragment:fragment:1.9.1")
+    implementation("androidx.fragment:fragment:1.9.2")
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")

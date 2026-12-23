@@ -21,12 +21,9 @@ import kotlin.math.ln
 import kotlin.math.sinh
 import kotlin.math.tan
 
-// The snapshot is rendered at twice the layout size so the PNG map stays sharp; coordinates stay in snapshot pixels.
+// The snapshot is rendered at the export scale so the PNG map stays sharp; coordinates stay in snapshot pixels.
+// Street pages pass a larger scale, which keeps street labels the same pixel size over a wider span.
 private val SNAPSHOT_SCALE = SurveyExport.scale.toInt()
-private val SNAPSHOT_WIDTH = 940 * SNAPSHOT_SCALE
-private val SNAPSHOT_HEIGHT = 795 * SNAPSHOT_SCALE
-private val SNAPSHOT_PADDING_SIDE = 40 * SNAPSHOT_SCALE
-private val SNAPSHOT_PADDING_BOTTOM = 55 * SNAPSHOT_SCALE
 
 internal data class SurveyBasemap(
     val bitmap: Bitmap,
@@ -55,24 +52,43 @@ private const val MAIN_ROAD_RANK = 4
 private fun squaredDegrees(dLat: Double, dLon: Double) = dLat * dLat + dLon * dLon
 
 /** North-up export from the active installed area only. Uncovered checks keep the plain plot fallback. */
-internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, layer: MapLayer, rows: List<Check>): SurveyBasemap? {
+internal suspend fun snapshotSurveyBasemap(
+    context: Context,
+    archive: File,
+    layer: MapLayer,
+    rows: List<Check>,
+    detailedStreets: Boolean = false,
+    viewport: OfflineRegionBounds? = null,
+    snapshotScale: Int = SNAPSHOT_SCALE,
+    // Street pages pass their full-bleed canvas size and a small padding, so
+    // the map fills the whole PNG; the survey export keeps its framed layout.
+    snapshotWidthUnits: Int = 940,
+    snapshotHeightUnits: Int = 795,
+    snapshotPaddingUnits: Int = 40,
+    snapshotBottomPaddingUnits: Int = 55,
+): SurveyBasemap? {
     val located = rows.mapNotNull { check -> check.fix?.let { check.id to LatLng(it.latitude, it.longitude) } }
     val bounds = mapRegionFor(archive)?.bounds ?: return null
-    if (located.isEmpty() || located.any { (_, p) -> !bounds.includes(p.latitude, p.longitude) }) return null
-    val north = located.maxOf { it.second.latitude }
-    val south = located.minOf { it.second.latitude }
-    val east = located.maxOf { it.second.longitude }
-    val west = located.minOf { it.second.longitude }
-    val pad = maxOf(maxOf(north - south, east - west) * 0.15, 0.002)
+    if ((located.isEmpty() && viewport == null) || located.any { (_, p) -> !bounds.includes(p.latitude, p.longitude) }) return null
+    val north = viewport?.north ?: located.maxOf { it.second.latitude }
+    val south = viewport?.south ?: located.minOf { it.second.latitude }
+    val east = viewport?.east ?: located.maxOf { it.second.longitude }
+    val west = viewport?.west ?: located.minOf { it.second.longitude }
+    val pad = if (viewport == null) maxOf(maxOf(north - south, east - west) * 0.15, 0.002) else 0.0
     val names = MapNames.load(context)
     val box = LatLngBounds.from(north + pad, east + pad, south - pad, west - pad)
-    val snapshot = withTimeoutOrNull(10_000) {
+    val snapshot = withTimeoutOrNull(if (detailedStreets) 20_000 else 10_000) {
         suspendCancellableCoroutine<MapSnapshot?> { continuation ->
             MapLibre.getInstance(context.applicationContext)
-            val options = MapSnapshotter.Options(SNAPSHOT_WIDTH, SNAPSHOT_HEIGHT)
+            val options = MapSnapshotter.Options(snapshotWidthUnits * snapshotScale, snapshotHeightUnits * snapshotScale)
                 .withStyleBuilder(Style.Builder().fromJson(offlineStyle(context, layer, archive)))
                 .withRegion(box)
-                .withPadding(SNAPSHOT_PADDING_SIDE, SNAPSHOT_PADDING_SIDE, SNAPSHOT_PADDING_SIDE, SNAPSHOT_PADDING_BOTTOM)
+                .withPadding(
+                    snapshotPaddingUnits * snapshotScale,
+                    snapshotPaddingUnits * snapshotScale,
+                    snapshotPaddingUnits * snapshotScale,
+                    snapshotBottomPaddingUnits * snapshotScale,
+                )
                 .withLogo(false)
                 .withAttribution(false)
             val snapshotter = MapSnapshotter(context, options)
@@ -93,7 +109,9 @@ internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, laye
         maxOf(visible.latitudeSouth, bounds.south),
         maxOf(visible.longitudeWest, bounds.west),
     )
-    val maxRank = maxSurveyLabelRank(visible.longitudeEast - visible.longitudeWest)
+    // Street pages exist to show street names, so minor streets (rank 5) are
+    // always candidates there; collision layout decides what actually prints.
+    val maxRank = if (detailedStreets) 5 else maxSurveyLabelRank(visible.longitudeEast - visible.longitudeWest)
     val inside = names.filter { it.latitude in covered.latitudeSouth..covered.latitudeNorth && it.longitude in covered.longitudeWest..covered.longitudeEast }
     // Places first so they win any overlap. On wide areas, add the names of the main roads closest to the checks,
     // a limited number, so the image reads like a road map without filling up with text.
@@ -106,9 +124,23 @@ internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, laye
             .take(MapLabelStyle.surveyMainRoadLimit)
             .toList()
     }
-    val anchors = (inside.filter { it.rank <= maxRank } + mainRoads)
-        .map { it to snapshot.pixelForLatLng(LatLng(it.latitude, it.longitude)) }
-    val k = SurveyExport.scale
+    val labels = (inside.filter { it.rank <= maxRank } + mainRoads).let { visibleNames ->
+        if (!detailedStreets || located.isEmpty()) {
+            visibleNames
+        } else {
+            // One page now covers several villages, so names compete for space.
+            // Streets nearest a check print first; empty land loses its labels
+            // before a surveyed street does.
+            visibleNames.sortedWith(
+                compareBy<MapName> { it.rank < MAIN_ROAD_RANK }
+                    .thenBy { name ->
+                        located.minOf { (_, p) -> squaredDegrees(name.latitude - p.latitude, name.longitude - p.longitude) }
+                    },
+            )
+        }
+    }
+    val anchors = labels.map { it to snapshot.pixelForLatLng(LatLng(it.latitude, it.longitude)) }
+    val k = snapshotScale.toFloat()
     return withContext(Dispatchers.Default) {
         val image = snapshot.bitmap.copy(Bitmap.Config.ARGB_8888, true)
         // Labels are laid out in 1x units and drawn at the snapshot's pixel density.
@@ -120,6 +152,7 @@ internal suspend fun snapshotSurveyBasemap(context: Context, archive: File, laye
             points.values.map { PointF(it.x / k, it.y / k) },
             image.width / k,
             image.height / k,
+            detailedStreets,
         )
         SurveyBasemap(image, points, visible, covered, printed.flatMap { listOf(it.text) + it.aliases.split('\t') }.filter { it.isNotBlank() }.map(::streetNameKey).toSet())
     }

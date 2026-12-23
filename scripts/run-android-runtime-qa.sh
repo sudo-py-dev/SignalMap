@@ -22,7 +22,7 @@ reset_app() {
     adb shell pm clear "$pkg" | grep -Fx 'Success'
 }
 
-case "${1:?Expected interfaces, offline, png, html, or labels}" in
+case "${1:?Expected interfaces, offline, png, street-pages, or labels}" in
     interfaces)
         reset_app
         run_test csv 4 "$prefix.CsvPickerTest,$prefix.CheckStoreTest#importsIntoSelectedProjectWithoutDuplicatingExistingChecks,$prefix.CheckStoreTest#rollsBackTheWholeImportWhenOneInsertFails,$prefix.CheckStoreTest#importRejectsMissingProjectAndRollsBackCancellation"
@@ -91,7 +91,7 @@ case "${1:?Expected interfaces, offline, png, html, or labels}" in
         done
         run_test live-label-rules 3 "$prefix.LiveMapLabelDrawingTest"
         ;;
-    html)
+    street-pages)
         reset_app
         archive="$RUNNER_TEMP/israel-coast.pmtiles"
         curl --fail --silent --show-error --location --retry 3 \
@@ -100,7 +100,10 @@ case "${1:?Expected interfaces, offline, png, html, or labels}" in
         printf '%s  %s\n' ec78799346ba95f61086ff6facccc07e506727259e39e8972192823b7643fb13 "$archive" | sha256sum -c
         adb shell run-as "$pkg" mkdir -p files/offline-maps
         adb shell -T "run-as $pkg sh -c 'cat > files/offline-maps/israel-coast.pmtiles'" < "$archive"
-        run_test interactive-html-export 1 "$prefix.InteractiveHtmlDeviceTest"
+        run_test street-map-pages 1 "$prefix.StreetMapPagesDeviceTest"
+        copy_png street-map-page-1
+        copy_png street-map-page-2
+        copy_png street-map-combined
         ;;
     *) exit 2 ;;
 esac

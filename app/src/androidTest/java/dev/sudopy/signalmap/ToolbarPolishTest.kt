@@ -86,7 +86,7 @@ class ToolbarPolishTest {
                         onLocation = {},
                         onEndSurvey = {},
                         onImage = {},
-                        onHtml = {},
+                        onStreetPages = {},
                         onCsv = {},
                         onShare = {},
                         onImportCsv = { imports++ },

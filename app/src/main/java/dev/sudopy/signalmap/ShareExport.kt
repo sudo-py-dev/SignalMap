@@ -12,7 +12,6 @@ import java.util.concurrent.TimeUnit
 internal enum class ShareFormat(val mime: String, val filename: String) {
     CSV("text/csv", "SignalMap-checks.csv"),
     PNG("image/png", "SignalMap-survey.png"),
-    HTML("text/html", "SignalMap-survey.html"),
 }
 
 internal fun Context.shareCsv(store: CheckStore, projectId: Long): Intent = prepareShare(ShareFormat.CSV) { stream ->
@@ -22,8 +21,6 @@ internal fun Context.shareCsv(store: CheckStore, projectId: Long): Intent = prep
 internal fun Context.sharePng(image: Bitmap, filename: String = ShareFormat.PNG.filename): Intent = prepareShare(ShareFormat.PNG, filename) { stream ->
     check(image.compress(Bitmap.CompressFormat.PNG, 100, stream))
 }
-
-internal fun Context.shareHtml(bytes: ByteArray): Intent = prepareShare(ShareFormat.HTML) { it.write(bytes) }
 
 // Give the chosen recipient access to a single immutable copy. Never reuse an earlier URI.
 private fun Context.prepareShare(format: ShareFormat, filename: String = format.filename, write: (OutputStream) -> Unit): Intent {
