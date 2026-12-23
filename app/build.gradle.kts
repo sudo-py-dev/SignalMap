@@ -125,7 +125,7 @@ val testToolConfigurations = listOf(
     "unified-test-platform-core",
     "unified-test-platform-android-test-plugin-host-emulator-control",
 )
-val testToolNettyVersion = "4.1.137.Final"
+val testToolNettyVersion = "4.2.22.Final"
 configurations.configureEach {
     if (name in testToolConfigurations) {
         withDependencies {
