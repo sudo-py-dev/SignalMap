@@ -1,4 +1,6 @@
 import org.gradle.api.artifacts.Configuration
+import org.gradle.api.Action
+import org.gradle.BuildResult
 
 plugins {
     id("com.android.application") version "9.3.1"
@@ -217,3 +219,21 @@ tasks.register("verifyAndroidBuildHelpers") {
     }
 }
 
+// TEMP diagnostic: surface CI failure as warning annotation.
+gradle.buildFinished(
+    Action<BuildResult> { result ->
+        result.failure?.let { f ->
+            var cur: Throwable? = f
+            var depth = 0
+            while (cur != null && depth < 8) {
+                val msg = (cur.message ?: cur.toString()).replace("\n", " | ").take(900)
+                println("::warning title=DIAG depth=$depth ${cur.javaClass.simpleName}::$msg")
+                cur = cur.cause
+                depth++
+            }
+        }
+        val home = System.getenv("ANDROID_HOME") ?: "unset"
+        val platforms = java.io.File(home, "platforms").list()?.sorted()?.joinToString(",") ?: "none"
+        println("::warning title=DIAG SDK::home=$home platforms=$platforms")
+    },
+)
