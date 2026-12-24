@@ -191,6 +191,8 @@ class DrivingMapTest {
             map.get().moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(fix.latitude, fix.longitude), 4.0))
         }
         fun cameraLongitude() = requireNotNull(map.get().cameraPosition.target).longitude
+        // The swipe goes through the phone, so on a phone that just started another window can still take it.
+        rule.waitUntil("The map is not in front", 15_000) { rule.runOnUiThread { root.hasWindowFocus() } }
         val swipe = rule.runOnUiThread {
             val view = root.descendants.filterIsInstance<MapView>().first()
             val origin = IntArray(2).also(view::getLocationOnScreen)
