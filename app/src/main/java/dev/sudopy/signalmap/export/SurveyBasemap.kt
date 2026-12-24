@@ -9,6 +9,7 @@ import dev.sudopy.signalmap.map.MapLabelStyle
 import dev.sudopy.signalmap.map.MapLayer
 import dev.sudopy.signalmap.map.MapName
 import dev.sudopy.signalmap.map.MapNames
+import dev.sudopy.signalmap.map.mercatorRadians
 import dev.sudopy.signalmap.map.offlineStyle
 import dev.sudopy.signalmap.offline.OfflineRegionBounds
 import dev.sudopy.signalmap.offline.mapRegionFor
@@ -25,9 +26,7 @@ import org.maplibre.android.snapshotter.MapSnapshotter
 import java.io.File
 import kotlin.coroutines.resume
 import kotlin.math.atan
-import kotlin.math.ln
 import kotlin.math.sinh
-import kotlin.math.tan
 
 // The snapshot is rendered at the export scale so the PNG map stays sharp; coordinates stay in snapshot pixels.
 // Street pages pass a larger scale, which keeps street labels the same pixel size over a wider span.
@@ -44,9 +43,8 @@ internal data class SurveyBasemap(
 /** North-up MapLibre image: longitude is linear and latitude follows Web Mercator. */
 internal fun SurveyBasemap.streetPointAt(x: Float, y: Float, width: Float, height: Float): StreetPoint? {
     val bounds = visible ?: return null
-    fun mercator(latitude: Double) = ln(tan(Math.PI / 4 + Math.toRadians(latitude) / 2))
-    val north = mercator(bounds.latitudeNorth)
-    val south = mercator(bounds.latitudeSouth)
+    val north = mercatorRadians(bounds.latitudeNorth)
+    val south = mercatorRadians(bounds.latitudeSouth)
     val latitude = Math.toDegrees(atan(sinh(north + (south - north) * (y / height))))
     val longitude = bounds.longitudeWest + (bounds.longitudeEast - bounds.longitudeWest) * (x / width)
     val coverage = covered ?: return null

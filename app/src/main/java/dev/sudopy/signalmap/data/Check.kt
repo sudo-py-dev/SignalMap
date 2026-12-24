@@ -56,14 +56,16 @@ internal data class RadioMeasurements(
 )
 
 /** What the user entered on the details page, in the same words the saved check will show. */
-internal fun RadioMeasurements.labels(context: android.content.Context): List<String> {
+internal fun RadioMeasurements.labels(context: android.content.Context): List<String> = radioLabels(context, station, rssi?.let { context.getString(R.string.raw_rssi_value, it) }, snrDb, frequencyMhz)
+
+private fun radioLabels(context: android.content.Context, station: String?, signal: String?, snrDb: Double?, frequencyMhz: Double?): List<String> {
     val numbers = NumberFormat.getNumberInstance(context.resources.configuration.locales[0]).apply {
         isGroupingUsed = false
         maximumFractionDigits = 15
     }
     return listOfNotNull(
         station?.let { context.getString(R.string.radio_station_value, it) },
-        rssi?.let { context.getString(R.string.raw_rssi_value, it) },
+        signal,
         snrDb?.let { context.getString(R.string.radio_snr_value, numbers.format(it)) },
         frequencyMhz?.let { context.getString(R.string.radio_frequency_value, numbers.format(it)) },
     )
@@ -121,18 +123,7 @@ internal fun hasCsvFormulaPrefix(value: String): Boolean = value.firstOrNull { !
 internal fun Check.signalLabel(context: android.content.Context): String? = rawRssi?.let { context.getString(R.string.raw_rssi_value, it) }
     ?: rssiDbm?.let { context.getString(R.string.rssi_value, it) }
 
-internal fun Check.measurementLabels(context: android.content.Context): List<String> {
-    val numbers = NumberFormat.getNumberInstance(context.resources.configuration.locales[0]).apply {
-        isGroupingUsed = false
-        maximumFractionDigits = 15
-    }
-    return listOfNotNull(
-        station?.let { context.getString(R.string.radio_station_value, it) },
-        signalLabel(context),
-        snrDb?.let { context.getString(R.string.radio_snr_value, numbers.format(it)) },
-        frequencyMhz?.let { context.getString(R.string.radio_frequency_value, numbers.format(it)) },
-    )
-}
+internal fun Check.measurementLabels(context: android.content.Context): List<String> = radioLabels(context, station, signalLabel(context), snrDb, frequencyMhz)
 
 internal fun parseRssi(raw: String): Int? {
     val value = raw.trim().replace('−', '-')

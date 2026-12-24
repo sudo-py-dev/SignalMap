@@ -58,10 +58,9 @@ internal fun GlassPanel(
         Brush.linearGradient(0f to finish.highlight, 0.48f to finish.tint, 1f to finish.highlight.copy(alpha = finish.highlight.alpha * 0.58f))
     }
     Surface(
-        modifier = modifier,
+        modifier = modifier.glassShadow(if (overContent) Dimens.elevationHigh else 0.dp, shape),
         shape = shape,
         color = Color.Transparent,
-        shadowElevation = if (overContent) 6.dp else 0.dp,
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = glassRim(),
     ) {

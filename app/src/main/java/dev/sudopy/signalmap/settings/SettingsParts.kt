@@ -15,7 +15,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,8 +32,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import dev.sudopy.signalmap.R
 import dev.sudopy.signalmap.project.label
 import dev.sudopy.signalmap.ui.Dimens
@@ -45,7 +42,6 @@ import dev.sudopy.signalmap.ui.GlassDialog
 import dev.sudopy.signalmap.ui.GlassDivider
 import dev.sudopy.signalmap.ui.GlassListRow
 import dev.sudopy.signalmap.ui.GlassMenu
-import dev.sudopy.signalmap.ui.GlassPanel
 import dev.sudopy.signalmap.ui.GlassRowArrow
 import dev.sudopy.signalmap.ui.signalHaptic
 import dev.sudopy.signalmap.ui.topScrollFade
@@ -65,19 +61,6 @@ internal fun SettingsPage(title: Int, onBack: () -> Unit, content: @Composable C
             )
         }
     }
-}
-
-@Composable
-internal fun SettingsGroup(title: Int?, content: @Composable ColumnScope.() -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
-    if (title != null) {
-        Text(
-            stringResource(title),
-            Modifier.padding(horizontal = Dimens.spaceL).semantics { heading() },
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.tertiary,
-        )
-    }
-    GlassPanel(Modifier.fillMaxWidth()) { Column(content = content) }
 }
 
 @Composable

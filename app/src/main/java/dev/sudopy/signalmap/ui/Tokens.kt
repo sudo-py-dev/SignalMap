@@ -54,7 +54,9 @@ internal object SignalMapAlpha {
     val progressTrack = 0.18f
     val badge = 0.10f
     val topShade = 0.88f
-    val mapTint = 0.68f
+    val mapTint = 0.88f
+    val glassShadow = 0.24f
+    val sheetOverBlur = 0.82f
     val accuracyHalo = 0.16f
 }
 

@@ -30,6 +30,7 @@ import androidx.core.graphics.drawable.toBitmap
 import dev.sudopy.signalmap.BuildConfig
 import dev.sudopy.signalmap.R
 import dev.sudopy.signalmap.ui.Dimens
+import dev.sudopy.signalmap.ui.GlassGroup
 import dev.sudopy.signalmap.ui.GlassLinkRow
 
 private const val SOURCE_URL = "https://github.com/sudo-py-dev/SignalMap"
@@ -48,7 +49,7 @@ internal fun AboutScreen(onLicense: () -> Unit, onBack: () -> Unit) = SettingsPa
         Text(BuildConfig.VERSION_NAME, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(stringResource(R.string.about_app), textAlign = TextAlign.Center)
     }
-    SettingsGroup(null) {
+    GlassGroup(null) {
         GlassLinkRow(Icons.Outlined.Code, stringResource(R.string.about_source), trailingIcon = Icons.AutoMirrored.Outlined.OpenInNew) { open(SOURCE_URL) }
         SettingsLine()
         GlassLinkRow(Icons.Outlined.PrivacyTip, stringResource(R.string.settings_privacy_policy), trailingIcon = Icons.AutoMirrored.Outlined.OpenInNew) { open(PRIVACY_POLICY_URL) }

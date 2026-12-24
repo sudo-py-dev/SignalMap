@@ -16,7 +16,6 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 
-private const val METERS_PER_DEGREE = 111_195.0
 private const val ROAD_SEARCH_METERS = 24.0
 private const val MAX_SNAP_METERS = 8.0
 private const val MAX_RETAIN_METERS = 11.0

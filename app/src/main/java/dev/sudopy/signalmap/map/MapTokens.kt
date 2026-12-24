@@ -53,6 +53,7 @@ internal object MapLabelStyle {
     val liveStreetSize = 13f
     val livePlaceSize = 16f
     val liveHalo = 4f
+    val creditHalo = 3.dp
     val surveyHalo = 4f
     val surveyStreetSize = 17f
 

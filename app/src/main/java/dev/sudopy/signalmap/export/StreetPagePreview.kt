@@ -12,6 +12,7 @@ import androidx.core.graphics.createBitmap
 import dev.sudopy.signalmap.R
 import dev.sudopy.signalmap.map.MapLayer
 import dev.sudopy.signalmap.map.OSM_PNG_CREDIT
+import dev.sudopy.signalmap.map.mercatorDegrees
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File

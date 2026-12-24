@@ -47,6 +47,16 @@ internal fun GlassRowCard(selected: Boolean = false, content: @Composable () -> 
     )
 }
 
+/** The size and spacing every row shares. */
+@Composable
+private fun GlassRowFrame(modifier: Modifier, content: @Composable RowScope.() -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = Dimens.primaryControl).then(modifier)
+        .padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM),
+    horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
+    verticalAlignment = Alignment.CenterVertically,
+    content = content,
+)
+
 @Composable
 internal fun GlassSheetRow(
     icon: ImageVector,
@@ -54,12 +64,7 @@ internal fun GlassSheetRow(
     highlighted: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = Dimens.primaryControl).then(modifier)
-            .padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    GlassRowFrame(modifier) {
         val colors = MaterialTheme.colorScheme
         Icon(icon, null, tint = if (highlighted) colors.tertiary else colors.onSurfaceVariant)
         content()
@@ -77,12 +82,7 @@ internal fun GlassListRow(
     trailing: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = Dimens.primaryControl).then(modifier)
-            .padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.spaceM),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    GlassRowFrame(modifier) {
         if (icon != null) Icon(icon, null, tint = colors.onSurfaceVariant)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.spaceXs)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)

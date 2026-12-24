@@ -71,16 +71,9 @@ internal fun MapPacksSheet(
                                 // Plain "31 MB", in the app language's number format.
                                 val size = remember(region, context) { Formatter.formatShortFileSize(context, region.download.pack.sizeBytes) }
                                 val ready = when {
-                                    isDownloading && progress > 0 -> {
-                                        val locale = LocalConfiguration.current.locales[0]
-                                        val percent = remember(locale) { NumberFormat.getPercentInstance(locale) }.format(progress / 100.0)
-                                        stringResource(R.string.osm_region_download_percent, percent)
-                                    }
-
+                                    isDownloading && progress > 0 -> stringResource(R.string.osm_region_download_percent, percentText(progress))
                                     isDownloading -> stringResource(R.string.osm_region_downloading)
-
                                     installed != null -> stringResource(R.string.osm_pack_ready)
-
                                     else -> size
                                 }
                                 Text(ready, style = MaterialTheme.typography.bodySmall)
@@ -125,6 +118,13 @@ internal fun MapPacksSheet(
             }
         }
     }
+}
+
+/** "37%", written the way the app language writes it. */
+@Composable
+internal fun percentText(progress: Int): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(locale) { NumberFormat.getPercentInstance(locale) }.format(progress / 100.0)
 }
 
 @Composable

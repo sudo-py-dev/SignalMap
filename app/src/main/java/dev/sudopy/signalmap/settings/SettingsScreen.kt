@@ -24,6 +24,7 @@ import dev.sudopy.signalmap.export.imageLayers
 import dev.sudopy.signalmap.location.LocationAccess
 import dev.sudopy.signalmap.map.MapLayer
 import dev.sudopy.signalmap.offline.MapRegion
+import dev.sudopy.signalmap.ui.GlassGroup
 import dev.sudopy.signalmap.ui.GlassLinkRow
 import dev.sudopy.signalmap.ui.GlassToggleRow
 
@@ -38,14 +39,14 @@ internal fun SettingsScreen(
     onAbout: () -> Unit,
     onBack: () -> Unit,
 ) = SettingsPage(R.string.settings, onBack) {
-    SettingsGroup(R.string.appearance) {
+    GlassGroup(R.string.appearance) {
         SettingPicker(Icons.Outlined.Contrast, R.string.theme_title, preferences.theme, ThemeChoice.entries, ThemeChoice::label, preferences::chooseTheme)
         SettingsLine()
         SettingPicker(Icons.Outlined.Language, R.string.app_language, LanguageChoice.current(), LanguageChoice.entries, LanguageChoice::label) {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it.tag))
         }
     }
-    SettingsGroup(R.string.settings_map) {
+    GlassGroup(R.string.settings_map) {
         SettingPicker(
             Icons.Outlined.Layers,
             R.string.osm_default_layer,
@@ -58,7 +59,7 @@ internal fun SettingsScreen(
         GlassLinkRow(Icons.Outlined.Download, stringResource(R.string.osm_offline_maps), stringResource(region?.label ?: R.string.osm_map_overview_short), onClick = onMaps)
     }
     val survey = preferences.survey
-    SettingsGroup(R.string.settings_survey) {
+    GlassGroup(R.string.settings_survey) {
         GlassToggleRow(Icons.Outlined.PhoneAndroid, stringResource(R.string.settings_keep_awake), survey.keepScreenOn, stringResource(R.string.settings_keep_awake_hint)) {
             preferences.saveSurvey(survey.copy(keepScreenOn = it))
         }
@@ -71,7 +72,7 @@ internal fun SettingsScreen(
             onClick = access::openAppSettings,
         )
     }
-    SettingsGroup(R.string.settings_export_defaults) {
+    GlassGroup(R.string.settings_export_defaults) {
         GlassToggleRow(Icons.Outlined.GridOn, stringResource(R.string.image_grid), survey.imageLayers(region != null).grid) {
             preferences.saveSurvey(survey.copy(exportGrid = it))
         }
@@ -81,7 +82,7 @@ internal fun SettingsScreen(
         }
     }
     val open = rememberLinkOpener()
-    SettingsGroup(R.string.settings_support) {
+    GlassGroup(R.string.settings_support) {
         GlassLinkRow(Icons.Outlined.Feedback, stringResource(R.string.settings_feedback), trailingIcon = Icons.AutoMirrored.Outlined.OpenInNew) { open(FEEDBACK_URL) }
         SettingsLine()
         GlassLinkRow(Icons.Outlined.Info, stringResource(R.string.settings_about), BuildConfig.VERSION_NAME, onClick = onAbout)
