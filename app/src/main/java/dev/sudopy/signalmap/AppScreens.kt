@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -63,7 +64,7 @@ internal fun AppScreens(survey: SurveyModel, preferences: AppPreferences, dark: 
     val import = rememberCsvImport(survey)
     val layer = preferences.mapLayer ?: if (dark) MapLayer.DARK else MapLayer.STREET
     val home = { screen = Screen.HOME }
-    val notice: @Composable () -> Unit = { SurveyNotice(survey, entry::undo) }
+    val notice: @Composable () -> Unit = { SurveyNotice(survey, entry::undo, Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(vertical = Dimens.spaceS)) }
 
     when (screen) {
         Screen.HOME -> HomeScreen(survey, preferences, maps, access, place, entry, layer, map, onCheck = { openCheck = it.id }, onOpen = { screen = it }, onSheet = { sheet = it }, onImport = import)

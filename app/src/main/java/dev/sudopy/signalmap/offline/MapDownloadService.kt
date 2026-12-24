@@ -9,10 +9,12 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import dev.sudopy.signalmap.MainActivity
 import dev.sudopy.signalmap.R
 import kotlinx.coroutines.CancellationException
@@ -56,7 +58,8 @@ class MapDownloadService : Service() {
             notifications.createNotificationChannel(
                 NotificationChannel(MAP_DOWNLOAD_CHANNEL, getString(R.string.osm_offline_maps), NotificationManager.IMPORTANCE_LOW),
             )
-            ServiceCompat.startForeground(this, MAP_DOWNLOAD_NOTIFICATION, notification(region, 0), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
+            ServiceCompat.startForeground(this, MAP_DOWNLOAD_NOTIFICATION, notification(region, 0), type)
             foreground = true
         } catch (_: RuntimeException) {
             mutableStatus.value = MapDownloadStatus(failedId = region.id)
@@ -82,7 +85,7 @@ class MapDownloadService : Service() {
                     }
                     region.installedFile(directory) ?: downloadOfflineMapPack(directory, region.download, check, progress)
                 }
-                getSharedPreferences("appearance", MODE_PRIVATE).edit().putString("offline-map-region", region.id).apply()
+                getSharedPreferences("appearance", MODE_PRIVATE).edit { putString("offline-map-region", region.id) }
                 mutableStatus.value = MapDownloadStatus(installed = archive)
             } catch (error: Exception) {
                 mutableStatus.value = MapDownloadStatus(failedId = region.id)

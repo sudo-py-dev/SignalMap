@@ -139,7 +139,7 @@ private fun HomeNotice(survey: SurveyModel, entry: CheckEntry) {
         else -> null
     }
     if (busy == null) {
-        SurveyNotice(survey, entry::undo, Modifier)
+        SurveyNotice(survey, entry::undo)
     } else {
         NoticeBar(stringResource(busy), lasting = true, modifier = Modifier.padding(horizontal = Dimens.spaceL)) {}
     }

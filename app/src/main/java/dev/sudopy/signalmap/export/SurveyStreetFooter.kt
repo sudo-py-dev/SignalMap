@@ -10,6 +10,8 @@ import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withTranslation
 import dev.sudopy.signalmap.R
 import dev.sudopy.signalmap.map.OSM_PNG_CREDIT
 import java.text.NumberFormat
@@ -59,12 +61,7 @@ internal class SurveyStreetFooter(
     val imageHeight = ceil((if (credit == null) firstRow + contentHeight + 36f else creditY + credit.height + 36f) * e.scale).toInt()
 
     fun draw(canvas: Canvas) {
-        fun drawAt(layout: StaticLayout, x: Float, y: Float) {
-            canvas.save()
-            canvas.translate(x, y)
-            layout.draw(canvas)
-            canvas.restore()
-        }
+        fun drawAt(layout: StaticLayout, x: Float, y: Float) = canvas.withTranslation(x, y) { layout.draw(this) }
         drawAt(heading, e.margin, top)
         var y = firstRow
         for ((group, name, distance) in rows) {
@@ -80,7 +77,7 @@ internal class SurveyStreetFooter(
     }
 
     fun render(): Bitmap {
-        val bitmap = Bitmap.createBitmap(SURVEY_IMAGE_WIDTH, imageHeight, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(SURVEY_IMAGE_WIDTH, imageHeight)
         val canvas = Canvas(bitmap)
         canvas.scale(e.scale, e.scale)
         canvas.drawColor(e.paper.toArgb())

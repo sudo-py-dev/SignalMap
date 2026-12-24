@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import androidx.core.database.sqlite.transaction
 
 internal class CheckStore(context: Context, name: String = "checks.db") : SQLiteOpenHelper(context, name, null, CHECK_TABLES_VERSION) {
     companion object {
@@ -107,10 +108,8 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
         if (checks.isEmpty()) return 0
         val missing = checks.groupingBy { it }.eachCount().toMutableMap()
         val alreadyPresent = mutableMapOf<Check, Int>()
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            db.rawQuery("SELECT 1 FROM projects WHERE id = ?", arrayOf(projectId.toString())).use { cursor ->
+        return writableDatabase.transaction {
+            rawQuery("SELECT 1 FROM projects WHERE id = ?", arrayOf(projectId.toString())).use { cursor ->
                 require(cursor.moveToFirst()) { "CSV destination project no longer exists" }
             }
             select("WHERE project_id = ?", arrayOf(projectId.toString())).use { cursor ->
@@ -136,10 +135,7 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
                 }
             }
             checkActive()
-            db.setTransactionSuccessful()
-            return imported
-        } finally {
-            db.endTransaction()
+            imported
         }
     }
 

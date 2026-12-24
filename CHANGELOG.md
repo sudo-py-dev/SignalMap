@@ -2,6 +2,14 @@
 
 All notable changes to SignalMap are listed here.
 
+## [Unreleased]
+
+- **Log a check in one tap:** the four results are always on the map, with Undo.
+- **No lost checks:** a check is stored before GPS answers, so closing the app no longer loses it. A deleted check can be brought back with Undo.
+- **One Export screen** for the map image, street map pages and the spreadsheet. The HTML report is gone.
+- **Simpler Settings and saved checks**, a new About screen, and better layouts for large text, small phones and tablets.
+- The app is now under the MIT license.
+
 ## [0.2.0] - 2026-12-15
 
 First public release.

@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -67,8 +68,8 @@ private fun AppIcon() {
 
 @Composable
 internal fun LicenseScreen(onBack: () -> Unit) = SettingsPage(R.string.about_license, onBack) {
-    val context = LocalContext.current
-    val text = remember(context) { context.resources.openRawResource(R.raw.license).bufferedReader().use { it.readText() }.unwrapped() }
+    val resources = LocalResources.current
+    val text = remember(resources) { resources.openRawResource(R.raw.license).bufferedReader().use { it.readText() }.unwrapped() }
     Text(text, Modifier.padding(bottom = Dimens.spaceXl), style = MaterialTheme.typography.bodyMedium)
 }
 

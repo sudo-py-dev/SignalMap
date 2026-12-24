@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.createBitmap
 import dev.sudopy.signalmap.R
 import dev.sudopy.signalmap.map.MapLayer
 import dev.sudopy.signalmap.map.OSM_PNG_CREDIT
@@ -41,7 +42,7 @@ internal suspend fun renderStreetPage(context: Context, page: StreetMapPage, arc
             snapshotBottomPaddingUnits = STREET_MAP_SNAPSHOT_PADDING_UNITS,
         )
     }
-    val bitmap = basemap?.bitmap ?: Bitmap.createBitmap(widthUnits * scale, heightUnits * scale, Bitmap.Config.ARGB_8888)
+    val bitmap = basemap?.bitmap ?: createBitmap(widthUnits * scale, heightUnits * scale)
     withContext(Dispatchers.Default) {
         val e = SurveyExport
         val rtl = context.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL

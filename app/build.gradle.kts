@@ -1,19 +1,19 @@
 import org.gradle.api.artifacts.Configuration
 
 plugins {
-    id("com.android.application") version "9.3.1"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
-    id("com.diffplug.spotless") version "8.12.0"
+    alias(libs.plugins.android)
+    alias(libs.plugins.compose)
+    alias(libs.plugins.spotless)
 }
 
 spotless {
     kotlin {
         target("src/**/*.kt")
-        ktlint("1.8.0")
+        ktlint(libs.versions.ktlint.get())
     }
     kotlinGradle {
         target("build.gradle.kts", "../settings.gradle.kts")
-        ktlint("1.8.0")
+        ktlint(libs.versions.ktlint.get())
     }
 }
 
@@ -95,6 +95,15 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     val shrinkRelease = providers.gradleProperty("signalMapShrinkRelease").map(String::toBoolean).orElse(true)
+    signingConfigs {
+        // This key is worth nothing. It only lets test builds update each other.
+        create("preview") {
+            storeFile = rootProject.file("test.p12")
+            storePassword = "testtest"
+            keyAlias = "test"
+            keyPassword = "testtest"
+        }
+    }
     buildTypes {
         debug {
             if (isolatedQa.get()) applicationIdSuffix = ".glassqa"
@@ -103,6 +112,14 @@ android {
             isMinifyEnabled = shrinkRelease.get()
             isShrinkResources = shrinkRelease.get()
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        // Built like the release, with its own id, so it sits next to the real app.
+        create("preview") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".test"
+            versionNameSuffix = "-test"
+            signingConfig = signingConfigs.getByName("preview")
+            matchingFallbacks += "release"
         }
     }
     buildFeatures {
@@ -117,7 +134,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    lint { warningsAsErrors = false }
+    lint { warningsAsErrors = true }
     // Tests that need no real map run on the computer and on a device.
     sourceSets {
         getByName("test").kotlin.directories.add("src/sharedTest/java")
@@ -167,31 +184,31 @@ tasks.register("verifyTestToolNetty") {
 }
 
 dependencies {
-    implementation(platform("androidx.compose:compose-bom:2024.06.00"))
-    implementation("androidx.activity:activity-compose:1.9.0")
-    implementation("androidx.fragment:fragment:1.9.2")
-    implementation("androidx.appcompat:appcompat:1.8.0")
-    implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
-    implementation("org.maplibre.gl:android-sdk:13.8.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.2")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.2")
-    testImplementation("junit:junit:4.13.2")
-    testImplementation(platform("androidx.compose:compose-bom:2024.06.00"))
-    testImplementation("androidx.compose.ui:ui-test-junit4")
-    testImplementation("androidx.test.ext:junit:1.3.0")
-    testImplementation("androidx.test.espresso:espresso-core:3.7.0")
-    testImplementation("org.robolectric:robolectric:4.18.1")
-    androidTestImplementation(platform("androidx.compose:compose-bom:2024.06.00"))
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
-    androidTestImplementation("androidx.test.ext:junit:1.3.0")
-    androidTestImplementation("androidx.test:runner:1.7.0")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    implementation(platform(libs.compose.bom))
+    implementation(libs.activity.compose)
+    implementation(libs.fragment)
+    implementation(libs.appcompat)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.icons)
+    implementation(libs.compose.ui)
+    implementation(libs.core)
+    implementation(libs.lifecycle.runtime)
+    implementation(libs.maplibre)
+    implementation(libs.lifecycle.compose)
+    implementation(libs.lifecycle.viewmodel)
+    testImplementation(libs.junit)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.test)
+    testImplementation(libs.test.junit)
+    testImplementation(libs.test.espresso)
+    testImplementation(libs.robolectric)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.test)
+    androidTestImplementation(libs.test.junit)
+    androidTestImplementation(libs.test.runner)
+    androidTestImplementation(libs.test.espresso)
+    debugImplementation(libs.compose.test.manifest)
 }
 
 tasks.register("verifyKotlinBuildPlugin") {
@@ -201,7 +218,7 @@ tasks.register("verifyKotlinBuildPlugin") {
             .filter { it.group == "org.jetbrains.kotlin" && it.name == "kotlin-gradle-plugin" }
             .map { it.version }
             .toSet()
-        check(kotlin == setOf("2.4.21")) { "Unexpected Kotlin Gradle plugin versions: $kotlin" }
+        check(kotlin == setOf(libs.versions.kotlin.get())) { "Unexpected Kotlin Gradle plugin versions: $kotlin" }
     }
 }
 

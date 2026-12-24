@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.withClip
 import dev.sudopy.signalmap.R
 import dev.sudopy.signalmap.check.text
 import dev.sudopy.signalmap.data.Result
@@ -39,13 +40,12 @@ internal class SurveyPainter(private val context: Context, private val canvas: C
 
     /** Runs [content] clipped to the rounded map frame, over the street map when there is one. */
     fun drawMap(basemap: Bitmap?, content: SurveyPainter.() -> Unit) {
-        canvas.save()
-        canvas.clipPath(Path().apply { addRoundRect(map, e.mapCorner, e.mapCorner, Path.Direction.CW) })
-        paint.color = e.mapFallback.toArgb()
-        canvas.drawRect(map, paint)
-        basemap?.let { canvas.drawBitmap(it, null, map, Paint(Paint.FILTER_BITMAP_FLAG)) }
-        content()
-        canvas.restore()
+        canvas.withClip(Path().apply { addRoundRect(map, e.mapCorner, e.mapCorner, Path.Direction.CW) }) {
+            paint.color = e.mapFallback.toArgb()
+            drawRect(map, paint)
+            basemap?.let { drawBitmap(it, null, map, Paint(Paint.FILTER_BITMAP_FLAG)) }
+            content()
+        }
     }
 
     fun drawGrid() {

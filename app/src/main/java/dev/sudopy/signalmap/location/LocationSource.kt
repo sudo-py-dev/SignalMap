@@ -41,9 +41,10 @@ private fun Location.toFix() = GpsFix(
 /** Map location can fall back to direct GPS; survey pins still use their own strict GPS check. */
 internal fun liveFixes(context: Context, intervalMs: Long): Flow<LocationSample> {
     val manager = context.getSystemService(LocationManager::class.java)
-    val fused = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && manager.isProviderEnabled(LocationManager.FUSED_PROVIDER)
     val gps = { gpsFixes(context, intervalMs) }
-    if (!fused) return acceptedMapLocation(gps(), null, SystemClock::elapsedRealtime)
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !manager.isProviderEnabled(LocationManager.FUSED_PROVIDER)) {
+        return acceptedMapLocation(gps(), null, SystemClock::elapsedRealtime)
+    }
     val fallback = gps.takeIf { manager.isProviderEnabled(LocationManager.GPS_PROVIDER) }
     return acceptedMapLocation(gpsFixes(context, intervalMs, LocationManager.FUSED_PROVIDER), fallback, SystemClock::elapsedRealtime)
 }

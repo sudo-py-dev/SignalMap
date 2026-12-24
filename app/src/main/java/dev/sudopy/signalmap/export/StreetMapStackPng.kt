@@ -1,6 +1,7 @@
 package dev.sudopy.signalmap.export
 
 import android.graphics.Bitmap
+import androidx.core.graphics.scale
 import dev.sudopy.signalmap.map.close
 import java.io.Closeable
 import java.io.DataOutputStream
@@ -60,7 +61,7 @@ internal class StreetMapStackPng(
         val scaled = if (page.width == width) {
             page
         } else {
-            Bitmap.createScaledBitmap(page, width, scaledHeights[pagesWritten], true)
+            page.scale(width, scaledHeights[pagesWritten])
         }
         try {
             row[0] = 1 // PNG Sub filter: store each channel's difference from the pixel to its left.

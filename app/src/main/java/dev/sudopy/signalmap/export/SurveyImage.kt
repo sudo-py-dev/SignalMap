@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.createBitmap
 import dev.sudopy.signalmap.R
 import dev.sudopy.signalmap.data.Check
 import dev.sudopy.signalmap.data.Result
@@ -81,7 +82,7 @@ internal fun renderSurveyExport(
     val reach = influenceRadius(placed, e.coverageMinRadius, e.coverageMaxRadius)
     val weak = findWeakAreaDetails(context, rows, layers, placed, map, reach, basemap, testRoads)
     val streetLayout = layoutSurveyStreets(context, weak.streets, layers.streetDistances)
-    val bitmap = Bitmap.createBitmap(SURVEY_IMAGE_WIDTH, streetLayout.inline?.imageHeight ?: SURVEY_IMAGE_HEIGHT, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(SURVEY_IMAGE_WIDTH, streetLayout.inline?.imageHeight ?: SURVEY_IMAGE_HEIGHT)
     val canvas = Canvas(bitmap)
     canvas.scale(e.scale, e.scale)
     canvas.drawColor(e.paper.toArgb())
