@@ -143,16 +143,7 @@ internal fun ImageExportScreen(
                         Text(stringResource(R.string.image_street_open))
                     }
                 }
-                if (streetPage >= 0 && pages.size > 1) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
-                        GlassOutlinedAction(onClick = { streetPage-- }, modifier = Modifier.weight(1f), enabled = streetPage > 0) {
-                            Text(stringResource(R.string.image_street_previous))
-                        }
-                        GlassOutlinedAction(onClick = { streetPage++ }, modifier = Modifier.weight(1f), enabled = streetPage < pages.lastIndex) {
-                            Text(stringResource(R.string.image_street_next))
-                        }
-                    }
-                }
+                if (streetPage >= 0) PageButtons(streetPage, pages.size) { streetPage = it }
                 if (saveFailed) Text(stringResource(R.string.image_error), color = MaterialTheme.colorScheme.error)
                 Text(stringResource(R.string.image_privacy), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 Row(

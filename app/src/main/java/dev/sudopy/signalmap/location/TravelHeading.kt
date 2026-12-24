@@ -26,10 +26,15 @@ internal fun travelHeading(previous: GpsFix?, next: GpsFix): Double? {
     if (elapsed !in 1..6000L) return null
     val distance = distanceMeters(previous, next)
     if (distance < maxOf(10.0, previous.accuracyM + next.accuracyM.toDouble(), elapsed * 0.0025)) return null
-    val from = Math.toRadians(previous.latitude)
-    val to = Math.toRadians(next.latitude)
-    val delta = Math.toRadians(next.longitude - previous.longitude)
-    val direction = Math.toDegrees(atan2(sin(delta) * cos(to), cos(from) * sin(to) - sin(from) * cos(to) * cos(delta)))
+    return directionDegrees(previous, next)
+}
+
+/** The direction from one point to the other: 0 is north, 90 is east. */
+private fun directionDegrees(from: GpsFix, to: GpsFix): Double {
+    val fromLat = Math.toRadians(from.latitude)
+    val toLat = Math.toRadians(to.latitude)
+    val deltaLon = Math.toRadians(to.longitude - from.longitude)
+    val direction = Math.toDegrees(atan2(sin(deltaLon) * cos(toLat), cos(fromLat) * sin(toLat) - sin(fromLat) * cos(toLat) * cos(deltaLon)))
     return (direction + 360.0) % 360.0
 }
 
@@ -50,10 +55,6 @@ internal data class TravelHeadingTracker(val baseline: GpsFix? = null, val headi
         val elapsed = next.elapsedMs - first.elapsedMs
         val distance = distanceMeters(first, next)
         if (elapsed < 750L || distance < maxOf(20.0, first.accuracyM + next.accuracyM.toDouble(), elapsed * 0.0025)) return this
-        val from = Math.toRadians(first.latitude)
-        val to = Math.toRadians(next.latitude)
-        val delta = Math.toRadians(next.longitude - first.longitude)
-        val direction = Math.toDegrees(atan2(sin(delta) * cos(to), cos(from) * sin(to) - sin(from) * cos(to) * cos(delta)))
-        return TravelHeadingTracker(next, (direction + 360.0) % 360.0)
+        return TravelHeadingTracker(next, directionDegrees(first, next))
     }
 }

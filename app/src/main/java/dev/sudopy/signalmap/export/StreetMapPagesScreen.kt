@@ -134,16 +134,7 @@ internal fun StreetMapPagesScreen(rows: List<Check>, active: File?, directory: F
             }
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
-            if (pages.size > 1) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
-                    GlassOutlinedAction(onClick = { pageNumber-- }, enabled = pageNumber > 0 && !saving, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.image_street_previous))
-                    }
-                    GlassOutlinedAction(onClick = { pageNumber++ }, enabled = pageNumber < pages.lastIndex && !saving, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.image_street_next))
-                    }
-                }
-            }
+            PageButtons(pageNumber, pages.size, enabled = !saving) { pageNumber = it }
             if (plan.unmapped > 0) Text(stringResource(R.string.street_pages_unmapped, plan.unmapped), style = MaterialTheme.typography.bodySmall)
             if (missingPages > 0) {
                 Text(stringResource(R.string.street_pages_uncovered, missingPages), style = MaterialTheme.typography.bodySmall)

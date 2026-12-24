@@ -1,13 +1,13 @@
 package dev.sudopy.signalmap.export
 
 import android.content.Context
+import dev.sudopy.signalmap.map.METERS_PER_DEGREE
 import java.io.DataInputStream
 import java.util.zip.GZIPInputStream
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
 
-private const val METERS_PER_DEGREE = 111_195.0
 private const val TILE_DEGREES = 0.002
 private const val COORDINATE_SCALE = 1_000_000.0
 

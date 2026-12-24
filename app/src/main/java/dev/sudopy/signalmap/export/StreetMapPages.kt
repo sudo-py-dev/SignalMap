@@ -2,14 +2,12 @@ package dev.sudopy.signalmap.export
 
 import dev.sudopy.signalmap.data.Check
 import dev.sudopy.signalmap.data.GpsFix
+import dev.sudopy.signalmap.map.mercatorDegrees
 import dev.sudopy.signalmap.offline.MapRegion
 import dev.sudopy.signalmap.offline.OfflineRegionBounds
-import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.ln
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
-import kotlin.math.tan
 
 // Minimum images, map only: a street page is a full-bleed map with no white
 // frame, title band or legend burned into the PNG. The canvas aspect follows
@@ -50,8 +48,6 @@ internal data class StreetMapPlan(val pages: List<StreetMapPage>, val unmapped: 
 
 /** Physical PNG size of a street page; the aspect follows the cluster, so pages differ. */
 internal data class StreetMapPageSize(val width: Int, val height: Int)
-
-internal fun mercatorDegrees(latitude: Double): Double = Math.toDegrees(ln(tan(PI / 4 + Math.toRadians(latitude) / 2)))
 
 private fun canvasUnitsForAspect(aspect: Double): Pair<Int, Int> {
     val clamped = aspect.coerceIn(MIN_CANVAS_ASPECT, MAX_CANVAS_ASPECT)

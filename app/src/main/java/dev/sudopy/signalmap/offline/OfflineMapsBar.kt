@@ -14,10 +14,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -30,7 +28,6 @@ import dev.sudopy.signalmap.ui.Dimens
 import dev.sudopy.signalmap.ui.GlassAction
 import dev.sudopy.signalmap.ui.GlassPanel
 import dev.sudopy.signalmap.ui.GlassRowArrow
-import java.text.NumberFormat
 
 /** The line above the dock, or null when the installed map fits and there is nothing to say. */
 @Composable
@@ -95,11 +92,7 @@ internal fun OfflineMapsBar(
                     Text(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                 }
             }
-            if (progress != null && progress > 0) {
-                val locale = LocalConfiguration.current.locales[0]
-                val format = remember(locale) { NumberFormat.getPercentInstance(locale) }
-                Text(format.format(progress / 100.0), style = MaterialTheme.typography.titleMedium)
-            }
+            if (progress != null && progress > 0) Text(percentText(progress), style = MaterialTheme.typography.titleMedium)
             GlassRowArrow(Icons.Outlined.KeyboardArrowDown)
         }
     }
