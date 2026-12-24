@@ -90,8 +90,8 @@ android {
         applicationId = "dev.sudopy.signalmap"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.3.0"
+        versionCode = 10
+        versionName = "0.3.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     val shrinkRelease = providers.gradleProperty("signalMapShrinkRelease").map(String::toBoolean).orElse(true)
@@ -110,6 +110,10 @@ android {
         }
         release {
             isMinifyEnabled = shrinkRelease.get()
+            // Phones have ARM processors. The Intel map engines would make the download about 10 MB larger.
+            // Many Intel Chromebooks can translate ARM apps.
+            //noinspection ChromeOsAbiSupport
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             isShrinkResources = shrinkRelease.get()
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
@@ -122,6 +126,8 @@ android {
             matchingFallbacks += "release"
         }
     }
+    // Packed, the map engine makes the download half as large. It takes about the same space once installed.
+    packaging { jniLibs { useLegacyPackaging = true } }
     buildFeatures {
         compose = true
         buildConfig = true

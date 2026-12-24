@@ -4,6 +4,12 @@ All notable changes to SignalMap are listed here.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-24
+
+- **A much smaller app.** Street map pages and the map image work as before.
+- The **Nearby streets** list in Map image is gone. Weak areas still show the nearest street or town.
+- The app is now for ARM processors, which almost all phones and tablets have. A few devices with an Intel processor may not be able to install it.
+
 ## [0.3.0] - 2026-12-24
 
 - **Log a check in one tap:** the four results are always on the map, with Undo.
