@@ -6,3 +6,5 @@
 local.properties
 *.jks
 *.keystore
+*.p12
+!test.p12

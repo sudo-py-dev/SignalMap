@@ -3,7 +3,6 @@ package dev.sudopy.signalmap
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -11,6 +10,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.sudopy.signalmap.data.Check
+import dev.sudopy.signalmap.data.CheckStore
+import dev.sudopy.signalmap.data.GpsFix
+import dev.sudopy.signalmap.data.Result
+import dev.sudopy.signalmap.project.label
 import org.junit.Rule
 import org.junit.Test
 
@@ -26,18 +30,15 @@ class ImagePreviewTest {
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 rule.waitUntil(10_000L) {
-                    rule.onAllNodes(hasTestTag("log-check") and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+                    rule.onAllNodes(hasTestTag("log-GOOD") and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
                 }
                 fun label(id: Int): String {
                     var value = ""
                     scenario.onActivity { value = it.getString(id) }
                     return value
                 }
-                val later = label(R.string.location_later)
-                if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) {
-                    rule.onNodeWithText(later).performClick()
-                }
                 rule.onNodeWithContentDescription(label(R.string.more)).performClick()
+                rule.onNodeWithText(label(R.string.export)).performClick()
                 rule.onNodeWithText(label(R.string.image_export)).assertIsEnabled().performClick()
                 val preview = label(R.string.image_preview)
                 rule.waitUntil(10_000L) {

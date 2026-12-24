@@ -5,6 +5,13 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.PointF
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.sudopy.signalmap.data.Result
+import dev.sudopy.signalmap.map.LiveMapNameIndex
+import dev.sudopy.signalmap.map.MapName
+import dev.sudopy.signalmap.map.MapNames
+import dev.sudopy.signalmap.map.drawMapNames
+import dev.sudopy.signalmap.map.promotesLiveLabels
+import dev.sudopy.signalmap.project.label
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

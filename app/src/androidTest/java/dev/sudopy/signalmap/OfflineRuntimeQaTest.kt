@@ -19,6 +19,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.sudopy.signalmap.map.MapLayer
+import dev.sudopy.signalmap.offline.MapDownloadService
+import dev.sudopy.signalmap.offline.PublishedMapRegions
+import dev.sudopy.signalmap.offline.hasValidOfflineMapBytes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -54,9 +58,9 @@ class OfflineRuntimeQaTest {
         assertTrue(prefs.edit().putString("map-layer", MapLayer.STREET.id).putBoolean("driving-view", false).commit())
         ActivityScenario.launch(MainActivity::class.java).use {
             waitForMap(context)
-            rule.onNodeWithContentDescription(context.getString(MapLayer.STREET.label)).performClick()
+            rule.onNodeWithContentDescription(context.getString(R.string.osm_default_layer)).performClick()
             rule.onNodeWithText(context.getString(MapLayer.SURVEY.label)).performClick()
-            rule.onNodeWithContentDescription(context.getString(MapLayer.SURVEY.label)).performClick()
+            rule.onNodeWithContentDescription(context.getString(R.string.osm_default_layer)).performClick()
             rule.onNodeWithText(context.getString(R.string.map_driving_view)).performClick()
         }
         assertEquals(MapLayer.SURVEY.id, prefs.getString("map-layer", null))
@@ -69,7 +73,7 @@ class OfflineRuntimeQaTest {
         val context = isolatedContext()
         ActivityScenario.launch(MainActivity::class.java).use {
             waitForMap(context)
-            rule.onNodeWithContentDescription(context.getString(MapLayer.SURVEY.label)).performClick()
+            rule.onNodeWithContentDescription(context.getString(R.string.osm_default_layer)).performClick()
             rule.onNodeWithText(context.getString(MapLayer.SURVEY.label)).assert(isSelected())
             rule.onNodeWithText(context.getString(R.string.map_driving_view)).assert(isSelected())
             Log.i(TAG, "LAYER_RESTORED_PID=${android.os.Process.myPid()}")
@@ -106,8 +110,6 @@ class OfflineRuntimeQaTest {
             rule.waitUntil(20_000L) {
                 rule.onAllNodes(hasContentDescription(more)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
             }
-            val later = context.getString(R.string.location_later)
-            if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText(later).performClick()
             // Once a region is active, the home download shortcut is normally hidden.
             rule.onNodeWithContentDescription(more).performClick()
             rule.onNodeWithText(context.getString(R.string.settings)).performClick()
@@ -171,8 +173,6 @@ class OfflineRuntimeQaTest {
         rule.waitUntil(20_000L) {
             rule.onAllNodes(hasTestTag("offline-maps")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
-        val later = context.getString(R.string.location_later)
-        if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText(later).performClick()
     }
 
     private fun openPacks(context: Context) {

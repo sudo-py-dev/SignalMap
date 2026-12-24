@@ -6,7 +6,6 @@ import android.view.ViewGroup
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
@@ -27,6 +26,22 @@ import androidx.core.view.descendants
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.sudopy.signalmap.data.Check
+import dev.sudopy.signalmap.data.CheckStore
+import dev.sudopy.signalmap.data.DEFAULT_PROJECT_ID
+import dev.sudopy.signalmap.data.Result
+import dev.sudopy.signalmap.data.mapPoint
+import dev.sudopy.signalmap.data.readCheckCsv
+import dev.sudopy.signalmap.export.ImageLayers
+import dev.sudopy.signalmap.export.SurveyExport
+import dev.sudopy.signalmap.export.renderSurveyExport
+import dev.sudopy.signalmap.export.snapshotSurveyBasemap
+import dev.sudopy.signalmap.map.MapLayer
+import dev.sudopy.signalmap.map.MapNames
+import dev.sudopy.signalmap.offline.MapDownloadService
+import dev.sudopy.signalmap.offline.PublishedMapRegions
+import dev.sudopy.signalmap.project.label
+import dev.sudopy.signalmap.ui.style
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -49,17 +64,13 @@ class MapsIntegrationTest {
     fun mapSearchCentersOnBundledPlace() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             val context = InstrumentationRegistry.getInstrumentation().targetContext
-            val later = context.getString(R.string.location_later)
             rule.waitUntil(15_000) { rule.onAllNodes(hasTestTag("log-check"), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
-            if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) {
-                rule.onNodeWithText(later).performClick()
-            }
             val search = context.getString(R.string.search_map)
             val place = runBlocking { MapNames.load(context) }.first { it.rank == 0 && it.aliases.contains("Eilat") }
             captureSearchScreen("home")
             rule.onNodeWithContentDescription(search).performClick()
             val input = rule.onNodeWithTag("map-search-input").assertIsFocused()
-            rule.onNodeWithTag("log-check").assertIsDisplayed().assertContentDescriptionEquals(context.getString(R.string.log_check))
+            rule.onNodeWithTag("log-check").assertDoesNotExist()
             val fieldHeight = input.fetchSemanticsNode().boundsInRoot.height
             input.performTextReplacement("A long place name ".repeat(5))
             assertEquals(fieldHeight, input.fetchSemanticsNode().boundsInRoot.height, 0.5f)
@@ -91,18 +102,17 @@ class MapsIntegrationTest {
                 assertEquals(place.latitude, target.latitude, 0.00001)
                 assertEquals(place.longitude, target.longitude, 0.00001)
             }
-            rule.onNodeWithTag("log-check").performClick()
-            rule.onNodeWithTag("home-log-check-dialog").assertIsDisplayed()
             captureSearchScreen("log-check")
-            rule.onNodeWithTag("radio-extra-details").performClick()
+            rule.onNodeWithTag("radio-details").performClick()
             rule.onNodeWithTag("radio-station").performScrollTo().performTextReplacement("Test, Station")
             rule.onNodeWithTag("optional-rssi").performScrollTo().performTextReplacement("-108")
             rule.onNodeWithTag("radio-snr").performScrollTo().performTextReplacement("-3.25")
             rule.onNodeWithTag("radio-frequency").performScrollTo().performTextReplacement("433.92")
             captureSearchScreen("radio-details")
             rule.onNodeWithTag("radio-details-done").performClick()
-            rule.onNodeWithTag("NO_CONTACT").performScrollTo().performClick()
-            rule.onNodeWithTag("home-log-check-dialog").assertDoesNotExist()
+            rule.onNodeWithTag("log-NO_CONTACT").performClick()
+            val skip = context.getString(R.string.location_save_without)
+            if (rule.onAllNodes(hasText(skip)).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText(skip).performClick()
             val store = CheckStore.shared(context)
             rule.waitUntil(20_000) { store.load().any { it.station == "Test, Station" } }
             val saved = store.load().single { it.station == "Test, Station" }
@@ -147,16 +157,11 @@ class MapsIntegrationTest {
                     rule.onNodeWithText(context.getString(R.string.map_unavailable)).assertDoesNotExist()
                 }
                 waitForRenderedMap()
-                val later = context.getString(R.string.location_later)
-                if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText(later).performClick()
-                var current = MapLayer.STREET
                 for (next in listOf(MapLayer.DARK, MapLayer.SURVEY, MapLayer.STREET)) {
-                    rule.onNodeWithContentDescription(context.getString(current.label)).performClick()
+                    rule.onNodeWithContentDescription(context.getString(R.string.osm_default_layer)).performClick()
                     rule.onNodeWithText(context.getString(next.label)).performClick()
-                    rule.onNodeWithContentDescription(context.getString(next.label)).assertIsDisplayed()
                     // The view stays mounted. Each new style must independently reach ready.
                     waitForRenderedMap()
-                    current = next
                 }
                 captureSearchScreen("map-layer-reload")
             }
@@ -178,23 +183,17 @@ class MapsIntegrationTest {
             scenario.onActivity { label = it.getString(id) }
             return label
         }
-        fun dismissLocationIntro(scenario: ActivityScenario<MainActivity>) {
-            val later = label(scenario, R.string.location_later)
-            if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText(later).performClick()
-        }
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                dismissLocationIntro(scenario)
-                rule.onNodeWithContentDescription(label(scenario, MapLayer.STREET.label)).performClick()
+                rule.onNodeWithContentDescription(label(scenario, R.string.osm_default_layer)).performClick()
                 rule.onNodeWithText(label(scenario, MapLayer.SURVEY.label)).performClick()
-                rule.onNodeWithContentDescription(label(scenario, MapLayer.SURVEY.label)).performClick()
+                rule.onNodeWithContentDescription(label(scenario, R.string.osm_default_layer)).performClick()
                 rule.onNodeWithText(label(scenario, R.string.map_driving_view)).performClick()
             }
             assertEquals(MapLayer.SURVEY.id, preferences.getString("map-layer", null))
             assertTrue(preferences.getBoolean("driving-view", false))
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                dismissLocationIntro(scenario)
-                rule.onNodeWithContentDescription(label(scenario, MapLayer.SURVEY.label)).performClick()
+                rule.onNodeWithContentDescription(label(scenario, R.string.osm_default_layer)).performClick()
                 rule.onNodeWithText(label(scenario, MapLayer.SURVEY.label)).assert(isSelected())
                 rule.onNodeWithText(label(scenario, R.string.map_driving_view)).assert(isSelected())
             }
@@ -231,8 +230,6 @@ class MapsIntegrationTest {
                 return ref.get()
             }
             val initial = currentMap()
-            val later = label(R.string.location_later)
-            if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText(later).performClick()
             if (!pickPoint) {
                 rule.onNodeWithTag("map-tiles-ready").performTouchInput {
                     swipeLeft(startX = width * 0.7f, endX = width * 0.3f, durationMillis = 700)
@@ -250,7 +247,7 @@ class MapsIntegrationTest {
             rule.runOnIdle { assertEquals(32.79, requireNotNull(initial.cameraPosition.target).latitude, 0.00001) }
             for (toolbar in listOf(true, false)) {
                 rule.onNodeWithContentDescription(label(R.string.saved_checks)).performClick()
-                val back = rule.onNodeWithContentDescription(label(R.string.return_to_map)).assertExists()
+                val back = rule.onNodeWithContentDescription(label(R.string.back)).assertExists()
                 if (toolbar) back.performClick() else scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
                 val restored = currentMap()
                 rule.runOnIdle {
@@ -278,8 +275,6 @@ class MapsIntegrationTest {
             rule.waitUntil(10000) {
                 rule.onAllNodes(hasTestTag("offline-maps")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
             }
-            val later = context.getString(R.string.location_later)
-            if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText(later).performClick()
             rule.onNodeWithTag("offline-maps").performClick()
             rule.onNodeWithTag("region-action-israel-coast").performScrollTo().performClick()
             scenario.onActivity {
@@ -330,7 +325,7 @@ class MapsIntegrationTest {
         val map = runBlocking(Dispatchers.Main) { snapshotSurveyBasemap(context, archive, MapLayer.STREET, checks) }
         requireNotNull(map)
         assertTrue(map.points.size == 3)
-        val image = renderSurveyImage(context, checks, ImageLayers(grid = false), map)
+        val image = renderSurveyExport(context, checks, ImageLayers(grid = false), map).map
         // Map dots carry no glyph, so the center pixel is the status color.
         val frameWidth = SurveyExport.width - 2 * SurveyExport.margin
         checks.forEach { check ->
@@ -358,10 +353,6 @@ class MapsIntegrationTest {
             rule.waitUntil(10_000L) {
                 rule.onAllNodes(hasTestTag("log-check")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
             }
-            val later = instrumentation.targetContext.getString(R.string.location_later)
-            if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) {
-                rule.onNodeWithText(later).performClick()
-            }
             rule.waitUntil(30_000L) {
                 rule.onAllNodes(hasTestTag("map-tiles-ready")).fetchSemanticsNodes().isNotEmpty()
             }
@@ -385,11 +376,7 @@ class MapsIntegrationTest {
         try {
             ActivityScenario.launch(MainActivity::class.java).use {
                 rule.waitUntil(10_000L) {
-                    rule.onAllNodes(hasTestTag("log-check") and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
-                }
-                val later = context.getString(R.string.location_later)
-                if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) {
-                    rule.onNodeWithText(later).performClick()
+                    rule.onAllNodes(hasTestTag("log-GOOD") and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
                 }
                 rule.waitUntil(30_000L) {
                     rule.onAllNodes(hasTestTag("map-tiles-ready")).fetchSemanticsNodes().isNotEmpty()
@@ -397,18 +384,17 @@ class MapsIntegrationTest {
                 rule.onNodeWithTag("map-tiles-ready").performTouchInput { click(center - Offset(width * 0.15f, 0f)) }
                 rule.waitUntil(5_000L) { rule.onAllNodes(hasTestTag("picked-point")).fetchSemanticsNodes().isNotEmpty() }
                 rule.onNodeWithText(context.getString(R.string.map_point_picked)).assertIsDisplayed()
-                rule.onNodeWithTag("log-check").performClick()
-                rule.onNodeWithTag(Result.GOOD.name).performClick()
+                rule.onNodeWithTag("log-GOOD").performClick()
                 rule.waitUntil(10_000L) { store.history(null, 1).firstOrNull()?.id?.let { it > before } == true }
                 val saved = store.history(null, 1).single()
                 assertTrue(saved.fix?.pickedOnMap == true)
                 rule.waitUntil(5_000L) { rule.onAllNodes(hasTestTag("picked-point")).fetchSemanticsNodes().isEmpty() }
 
                 rule.onNodeWithContentDescription(context.getString(R.string.saved_checks)).performClick()
-                rule.onNodeWithTag("remove-${saved.id}").performClick()
-                rule.onNodeWithTag("confirm-remove").performClick()
+                rule.onNodeWithTag("check-${saved.id}").performClick()
+                rule.onNodeWithTag("delete-check").performClick()
                 rule.waitUntil(5_000L) { store.history(null, 1).none { it.id == saved.id } }
-                rule.onNodeWithContentDescription(context.getString(R.string.return_to_map)).performClick()
+                rule.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
                 val deletedLabel = context.getString(R.string.removed_check)
                 rule.waitUntil(10_000L) {
                     rule.onAllNodes(hasText(deletedLabel)).fetchSemanticsNodes().isNotEmpty() &&
@@ -417,7 +403,6 @@ class MapsIntegrationTest {
                 rule.onNodeWithTag("map-tiles-ready").performTouchInput { click(center + Offset(width * 0.15f, 0f)) }
                 rule.waitUntil(5_000L) { rule.onAllNodes(hasTestTag("picked-point")).fetchSemanticsNodes().isNotEmpty() }
                 rule.onNodeWithText(context.getString(R.string.map_point_picked)).assertIsDisplayed()
-                rule.onNodeWithText(deletedLabel).assertDoesNotExist()
             }
         } finally {
             store.writableDatabase.delete("checks", "id > ?", arrayOf(before.toString()))
