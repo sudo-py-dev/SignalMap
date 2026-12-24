@@ -13,6 +13,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.sudopy.signalmap.data.Check
+import dev.sudopy.signalmap.data.CheckStore
+import dev.sudopy.signalmap.data.DEFAULT_PROJECT_ID
+import dev.sudopy.signalmap.data.Result
 import org.junit.Rule
 import org.junit.Test
 import java.util.UUID

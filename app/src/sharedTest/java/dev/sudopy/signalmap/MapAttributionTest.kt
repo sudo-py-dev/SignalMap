@@ -7,6 +7,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.sudopy.signalmap.map.LiveMapAttribution
+import dev.sudopy.signalmap.ui.SignalMapTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

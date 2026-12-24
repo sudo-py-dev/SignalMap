@@ -12,6 +12,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.sudopy.signalmap.data.Check
+import dev.sudopy.signalmap.data.Result
+import dev.sudopy.signalmap.data.mapPoint
+import dev.sudopy.signalmap.export.ImageExportScreen
+import dev.sudopy.signalmap.export.ImageLayers
+import dev.sudopy.signalmap.export.SURVEY_IMAGE_HEIGHT
+import dev.sudopy.signalmap.export.SURVEY_IMAGE_WIDTH
+import dev.sudopy.signalmap.export.renderSurveyImage
+import dev.sudopy.signalmap.ui.SignalMapTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

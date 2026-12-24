@@ -20,6 +20,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.sudopy.signalmap.home.MoreMenu
+import dev.sudopy.signalmap.settings.LanguageChoice
+import dev.sudopy.signalmap.settings.SettingsScreen
+import dev.sudopy.signalmap.settings.ThemeChoice
+import dev.sudopy.signalmap.ui.GlassToolbar
+import dev.sudopy.signalmap.ui.ProjectPickerButton
+import dev.sudopy.signalmap.ui.SignalMapTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

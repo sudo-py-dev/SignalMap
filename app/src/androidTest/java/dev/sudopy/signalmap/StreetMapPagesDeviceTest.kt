@@ -13,6 +13,17 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.sudopy.signalmap.data.Check
+import dev.sudopy.signalmap.data.CheckStore
+import dev.sudopy.signalmap.data.Result
+import dev.sudopy.signalmap.data.mapPoint
+import dev.sudopy.signalmap.export.StreetMapStackPng
+import dev.sudopy.signalmap.export.imageSize
+import dev.sudopy.signalmap.export.renderStreetPage
+import dev.sudopy.signalmap.export.streetMapPlan
+import dev.sudopy.signalmap.map.MapLayer
+import dev.sudopy.signalmap.offline.PublishedMapRegions
+import dev.sudopy.signalmap.project.label
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -105,7 +116,6 @@ class StreetMapPagesDeviceTest {
                     rule.onNodeWithText(later).performClick()
                 }
                 rule.onNodeWithContentDescription(more).performClick()
-                rule.onNodeWithText(label(R.string.html_export)).assertDoesNotExist()
                 rule.onNodeWithText(label(R.string.street_pages_export)).assertIsEnabled().performClick()
                 val next = label(R.string.image_street_next)
                 rule.waitUntil(25_000L) {

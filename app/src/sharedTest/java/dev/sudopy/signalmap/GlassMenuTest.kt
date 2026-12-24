@@ -20,6 +20,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.sudopy.signalmap.ui.GlassChoiceItem
+import dev.sudopy.signalmap.ui.GlassMenu
+import dev.sudopy.signalmap.ui.GlassToggleItem
+import dev.sudopy.signalmap.ui.SignalMapTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

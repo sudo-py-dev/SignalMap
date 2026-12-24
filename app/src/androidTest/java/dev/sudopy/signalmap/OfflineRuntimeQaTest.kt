@@ -19,6 +19,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.sudopy.signalmap.map.MapLayer
+import dev.sudopy.signalmap.offline.MapDownloadService
+import dev.sudopy.signalmap.offline.PublishedMapRegions
+import dev.sudopy.signalmap.offline.hasValidOfflineMapBytes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

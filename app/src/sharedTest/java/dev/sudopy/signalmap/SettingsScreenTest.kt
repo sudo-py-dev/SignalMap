@@ -18,6 +18,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.sudopy.signalmap.map.MapLayer
+import dev.sudopy.signalmap.settings.LanguageChoice
+import dev.sudopy.signalmap.settings.SettingsScreen
+import dev.sudopy.signalmap.settings.SurveyPreferences
+import dev.sudopy.signalmap.settings.ThemeChoice
+import dev.sudopy.signalmap.ui.SignalMapTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

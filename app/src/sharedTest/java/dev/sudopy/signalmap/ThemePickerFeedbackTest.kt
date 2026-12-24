@@ -14,6 +14,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.sudopy.signalmap.settings.ThemeChoice
+import dev.sudopy.signalmap.settings.ThemePicker
+import dev.sudopy.signalmap.ui.SignalMapTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
