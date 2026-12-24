@@ -11,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.sudopy.signalmap.data.usableFix
 import dev.sudopy.signalmap.location.findUsableLocation
 import dev.sudopy.signalmap.location.hasPreciseLocation
+import dev.sudopy.signalmap.map.close
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking

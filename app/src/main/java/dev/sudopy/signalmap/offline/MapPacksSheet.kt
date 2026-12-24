@@ -20,8 +20,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import dev.sudopy.signalmap.R
+import dev.sudopy.signalmap.ui.Dimens
 import dev.sudopy.signalmap.ui.GlassAction
 import dev.sudopy.signalmap.ui.GlassRowCard
 import dev.sudopy.signalmap.ui.GlassSheet
@@ -29,7 +29,6 @@ import dev.sudopy.signalmap.ui.SignalMapAlpha
 import java.io.File
 import java.text.Collator
 import java.text.NumberFormat
-import dev.sudopy.signalmap.ui.SignalMapDimensions as Dimens
 
 @Composable
 internal fun MapPacksSheet(

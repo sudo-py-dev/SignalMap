@@ -6,9 +6,9 @@ import android.graphics.PointF
 import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.ui.graphics.toArgb
+import dev.sudopy.signalmap.map.MapLabelStyle
 import dev.sudopy.signalmap.map.MapLayer
 import dev.sudopy.signalmap.map.MapName
-import dev.sudopy.signalmap.ui.MapLabelStyle
 import dev.sudopy.signalmap.ui.style
 
 /** A static, full-width PNG has room for smaller street names than the phone's live map. */

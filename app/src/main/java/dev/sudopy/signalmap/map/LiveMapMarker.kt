@@ -1,6 +1,5 @@
 package dev.sudopy.signalmap.map
 
-import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -24,20 +23,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import dev.sudopy.signalmap.data.GpsFix
 import dev.sudopy.signalmap.location.DRIVING_MARKER_MAX_AGE_MS
 import dev.sudopy.signalmap.location.followAnimationMs
 import dev.sudopy.signalmap.location.interpolateLongitude
 import dev.sudopy.signalmap.location.shortestTurnDegrees
 import dev.sudopy.signalmap.ui.SignalMapAlpha
-import dev.sudopy.signalmap.ui.SignalMapMarker
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import kotlin.math.abs

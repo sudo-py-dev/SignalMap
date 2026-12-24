@@ -12,7 +12,6 @@ import android.text.TextPaint
 import androidx.compose.ui.graphics.toArgb
 import dev.sudopy.signalmap.R
 import dev.sudopy.signalmap.map.OSM_PNG_CREDIT
-import dev.sudopy.signalmap.ui.SurveyExport
 import java.text.NumberFormat
 import kotlin.math.ceil
 

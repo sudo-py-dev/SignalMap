@@ -21,11 +21,11 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import dev.sudopy.signalmap.R
+import dev.sudopy.signalmap.ui.Dimens
 import dev.sudopy.signalmap.ui.GlassAction
 import dev.sudopy.signalmap.ui.GlassOutlinedAction
 import dev.sudopy.signalmap.ui.GlassPanel
 import dev.sudopy.signalmap.ui.signalHaptic
-import dev.sudopy.signalmap.ui.SignalMapDimensions as Dimens
 
 @Composable
 internal fun MapLoadingNotice() {

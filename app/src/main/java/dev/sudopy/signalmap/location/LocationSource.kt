@@ -1,15 +1,10 @@
 package dev.sudopy.signalmap.location
 
 import android.Manifest
-import android.app.Application
-import android.content.ContentResolver
 import android.content.Context
 import android.content.pm.PackageManager
-import android.database.sqlite.SQLiteConstraintException
-import android.graphics.Bitmap
 import android.location.Location
 import android.location.LocationManager
-import android.net.Uri
 import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
@@ -18,22 +13,14 @@ import androidx.core.content.ContextCompat
 import androidx.core.location.LocationListenerCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.location.LocationRequestCompat
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import dev.sudopy.signalmap.data.GpsFix
 import dev.sudopy.signalmap.data.firstUsableFix
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import dev.sudopy.signalmap.map.close
 import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.InputStreamReader
 
 internal fun hasPreciseLocation(context: Context): Boolean = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
     PackageManager.PERMISSION_GRANTED

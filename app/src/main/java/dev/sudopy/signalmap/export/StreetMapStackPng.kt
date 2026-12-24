@@ -1,6 +1,7 @@
 package dev.sudopy.signalmap.export
 
 import android.graphics.Bitmap
+import dev.sudopy.signalmap.map.close
 import java.io.Closeable
 import java.io.DataOutputStream
 import java.io.OutputStream

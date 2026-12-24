@@ -20,6 +20,7 @@ import dev.sudopy.signalmap.data.Check
 import dev.sudopy.signalmap.data.CheckStore
 import dev.sudopy.signalmap.data.Result
 import dev.sudopy.signalmap.data.mapPoint
+import dev.sudopy.signalmap.map.close
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

@@ -27,20 +27,19 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import dev.sudopy.signalmap.R
 import dev.sudopy.signalmap.map.MapName
 import dev.sudopy.signalmap.map.MapNames
 import dev.sudopy.signalmap.map.MapSearchResult
 import dev.sudopy.signalmap.map.searchMapNames
 import dev.sudopy.signalmap.offline.MapRegion
+import dev.sudopy.signalmap.ui.Dimens
 import dev.sudopy.signalmap.ui.GlassActionShape
 import dev.sudopy.signalmap.ui.GlassControlShape
 import dev.sudopy.signalmap.ui.GlassIconButton
 import dev.sudopy.signalmap.ui.GlassPanel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import dev.sudopy.signalmap.ui.SignalMapDimensions as Dimens
 
 @Composable
 internal fun MapSearchBar(

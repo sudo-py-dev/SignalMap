@@ -1,23 +1,13 @@
 package dev.sudopy.signalmap.check
 
-import android.Manifest
 import android.app.Application
 import android.content.ContentResolver
 import android.content.Context
-import android.content.pm.PackageManager
 import android.database.sqlite.SQLiteConstraintException
 import android.graphics.Bitmap
-import android.location.Location
-import android.location.LocationManager
 import android.net.Uri
-import android.os.Build
-import android.os.Looper
 import android.os.SystemClock
 import androidx.compose.runtime.*
-import androidx.core.content.ContextCompat
-import androidx.core.location.LocationListenerCompat
-import androidx.core.location.LocationManagerCompat
-import androidx.core.location.LocationRequestCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.sudopy.signalmap.R
@@ -35,14 +25,9 @@ import dev.sudopy.signalmap.location.hasPreciseLocation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.InputStreamReader
 
 class SurveyModel(application: Application) : AndroidViewModel(application) {

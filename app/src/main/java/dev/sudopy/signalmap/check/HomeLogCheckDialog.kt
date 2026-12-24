@@ -58,6 +58,7 @@ import dev.sudopy.signalmap.data.labels
 import dev.sudopy.signalmap.data.parseRadioDecimal
 import dev.sudopy.signalmap.data.parseRssi
 import dev.sudopy.signalmap.data.radioStationName
+import dev.sudopy.signalmap.ui.Dimens
 import dev.sudopy.signalmap.ui.GlassAction
 import dev.sudopy.signalmap.ui.GlassControlShape
 import dev.sudopy.signalmap.ui.GlassDivider
@@ -72,7 +73,6 @@ import dev.sudopy.signalmap.ui.SignalMapAlpha
 import dev.sudopy.signalmap.ui.glassRim
 import dev.sudopy.signalmap.ui.signalHaptic
 import dev.sudopy.signalmap.ui.style
-import dev.sudopy.signalmap.ui.SignalMapDimensions as Dimens
 
 private data class RadioFieldDraft(
     val station: String = "",

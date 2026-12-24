@@ -23,11 +23,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import dev.sudopy.signalmap.R
 import dev.sudopy.signalmap.export.ShareFormat
+import dev.sudopy.signalmap.ui.Dimens
 import dev.sudopy.signalmap.ui.GlassDivider
 import dev.sudopy.signalmap.ui.GlassIconButton
 import dev.sudopy.signalmap.ui.GlassMenu
 import dev.sudopy.signalmap.ui.GlassMenuItem
-import dev.sudopy.signalmap.ui.SignalMapDimensions as Dimens
 
 @Composable
 internal fun MoreMenu(

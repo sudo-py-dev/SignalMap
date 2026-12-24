@@ -5,14 +5,13 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.PointF
 import dev.sudopy.signalmap.data.Check
+import dev.sudopy.signalmap.map.MapLabelStyle
 import dev.sudopy.signalmap.map.MapLayer
 import dev.sudopy.signalmap.map.MapName
 import dev.sudopy.signalmap.map.MapNames
 import dev.sudopy.signalmap.map.offlineStyle
 import dev.sudopy.signalmap.offline.OfflineRegionBounds
 import dev.sudopy.signalmap.offline.mapRegionFor
-import dev.sudopy.signalmap.ui.MapLabelStyle
-import dev.sudopy.signalmap.ui.SurveyExport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext

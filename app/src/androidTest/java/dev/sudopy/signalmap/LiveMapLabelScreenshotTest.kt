@@ -18,10 +18,10 @@ import dev.sudopy.signalmap.data.Check
 import dev.sudopy.signalmap.data.CheckStore
 import dev.sudopy.signalmap.data.Result
 import dev.sudopy.signalmap.data.mapPoint
+import dev.sudopy.signalmap.map.MapLabelStyle
 import dev.sudopy.signalmap.map.MapLayer
 import dev.sudopy.signalmap.map.MapNames
 import dev.sudopy.signalmap.offline.PublishedMapRegions
-import dev.sudopy.signalmap.ui.MapLabelStyle
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

@@ -47,6 +47,7 @@ import dev.sudopy.signalmap.check.SurveyModel
 import dev.sudopy.signalmap.data.PROJECT_NAME_LIMIT
 import dev.sudopy.signalmap.data.SurveyProject
 import dev.sudopy.signalmap.data.projectName
+import dev.sudopy.signalmap.ui.Dimens
 import dev.sudopy.signalmap.ui.GlassAction
 import dev.sudopy.signalmap.ui.GlassChoiceMark
 import dev.sudopy.signalmap.ui.GlassField
@@ -56,7 +57,6 @@ import dev.sudopy.signalmap.ui.GlassRowCard
 import dev.sudopy.signalmap.ui.GlassSheet
 import dev.sudopy.signalmap.ui.GlassSheetRow
 import dev.sudopy.signalmap.ui.signalHaptic
-import dev.sudopy.signalmap.ui.SignalMapDimensions as Dimens
 
 @Composable
 internal fun SurveyProject.label(): String = name ?: stringResource(R.string.default_project)

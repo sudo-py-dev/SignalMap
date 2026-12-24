@@ -43,7 +43,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -92,6 +91,7 @@ import dev.sudopy.signalmap.map.LiveMapAttribution
 import dev.sudopy.signalmap.map.MapLayer
 import dev.sudopy.signalmap.map.MapName
 import dev.sudopy.signalmap.map.OfflineFieldMap
+import dev.sudopy.signalmap.map.SignalMapMarker
 import dev.sudopy.signalmap.offline.DownloadRing
 import dev.sudopy.signalmap.offline.MapDownloadService
 import dev.sudopy.signalmap.offline.MapDownloadStatus
@@ -101,12 +101,14 @@ import dev.sudopy.signalmap.offline.PublishedMapRegions
 import dev.sudopy.signalmap.offline.mapRegionFor
 import dev.sudopy.signalmap.offline.restoreOfflineRegion
 import dev.sudopy.signalmap.offline.suggestedOfflineRegion
+import dev.sudopy.signalmap.project.ProjectPickerButton
 import dev.sudopy.signalmap.project.ProjectSheet
 import dev.sudopy.signalmap.project.label
 import dev.sudopy.signalmap.settings.LanguageChoice
 import dev.sudopy.signalmap.settings.SettingsScreen
 import dev.sudopy.signalmap.settings.SurveyPreferences
 import dev.sudopy.signalmap.settings.ThemeChoice
+import dev.sudopy.signalmap.ui.Dimens
 import dev.sudopy.signalmap.ui.GlassAction
 import dev.sudopy.signalmap.ui.GlassActionShape
 import dev.sudopy.signalmap.ui.GlassChoiceItem
@@ -123,23 +125,19 @@ import dev.sudopy.signalmap.ui.GlassTextAction
 import dev.sudopy.signalmap.ui.GlassToggleItem
 import dev.sudopy.signalmap.ui.GlassToolbar
 import dev.sudopy.signalmap.ui.GlassVerticalDivider
-import dev.sudopy.signalmap.ui.ProjectPickerButton
 import dev.sudopy.signalmap.ui.ResultBadge
 import dev.sudopy.signalmap.ui.SignalHaptic
 import dev.sudopy.signalmap.ui.SignalMapAlpha
-import dev.sudopy.signalmap.ui.SignalMapMarker
 import dev.sudopy.signalmap.ui.SignalMapTheme
 import dev.sudopy.signalmap.ui.signalHaptic
 import dev.sudopy.signalmap.ui.style
 import dev.sudopy.signalmap.ui.topScrollFade
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
-import dev.sudopy.signalmap.ui.SignalMapDimensions as Dimens
 
 private const val LIVE_FIX_INTERVAL_MS = 500L
 private const val DRIVING_BROWSE_TIMEOUT_MS = 8_000L
