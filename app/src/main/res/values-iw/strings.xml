@@ -229,4 +229,15 @@
     <string name="about_app">רושמים איך עברה בדיקת קשר ורואים איפה היא הייתה.</string>
     <string name="about_source">קוד המקור</string>
     <string name="about_license">רישיון</string>
+    <string name="update_title">עדכונים</string>
+    <string name="update_ready">גרסה %1$s מוכנה</string>
+    <string name="update_ready_hint">מתקינים אותה מעל האפליקציה הזו. הבדיקות נשארות.</string>
+    <string name="update_download">הורדה</string>
+    <string name="update_later">אחר כך</string>
+    <string name="update_daily">הודעה על גרסאות חדשות</string>
+    <string name="update_daily_hint">שאלה ל-GitHub פעם ביום, כשפותחים את האפליקציה.</string>
+    <string name="update_check">בדיקת עדכונים</string>
+    <string name="update_checking">בודקים…</string>
+    <string name="update_newest">זו הגרסה החדשה ביותר.</string>
+    <string name="update_no_answer">אין תשובה מ-GitHub. בדקו את החיבור לאינטרנט ונסו שוב.</string>
 </resources>

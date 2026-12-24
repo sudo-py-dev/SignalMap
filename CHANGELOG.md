@@ -12,6 +12,7 @@ All notable changes to SignalMap are listed here.
 - **Easier to read over the map:** panels are more solid, so street names no longer show through.
 - **Map credit on the map:** "© OpenStreetMap" now looks like a name on the map, not like a button.
 - **Simpler Settings and saved checks**, a new About screen, and better layouts for large text, small phones and tablets.
+- **New versions:** the app tells you when a new version is on GitHub. You can turn this off in Settings.
 - The app is now under the MIT license.
 
 ## [0.2.0] - 2026-12-15

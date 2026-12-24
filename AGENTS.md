@@ -17,6 +17,7 @@ One Gradle module. Everything is under `app/src/main/java/dev/sudopy/signalmap/`
 | `export/` | Map image, street pages, spreadsheet |
 | `offline/` | Map packs and their download |
 | `settings/` | Settings, About, license |
+| `update/` | Tells about a new version on GitHub |
 | `map/` | The live map and its layers |
 | `location/` | GPS and the location permission |
 | `data/` | Database, saved choices, the CSV format |

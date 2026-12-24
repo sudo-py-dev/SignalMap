@@ -23,10 +23,12 @@ import dev.sudopy.signalmap.map.LiveFieldMap
 import dev.sudopy.signalmap.ui.SignalHaptic
 import dev.sudopy.signalmap.ui.SignalMapTheme
 import dev.sudopy.signalmap.ui.signalHaptic
+import dev.sudopy.signalmap.update.Updates
+import dev.sudopy.signalmap.update.rememberUpdates
 
 /** The whole app: its theme, and the screens inside it. */
 @Composable
-internal fun App(survey: SurveyModel = viewModel(), map: FieldMap = LiveFieldMap) {
+internal fun App(survey: SurveyModel = viewModel(), map: FieldMap = LiveFieldMap, updates: Updates = rememberUpdates()) {
     val context = LocalContext.current
     val preferences = remember(context) { AppPreferences(context.applicationContext) }
     val dark = when (preferences.theme) {
@@ -37,7 +39,9 @@ internal fun App(survey: SurveyModel = viewModel(), map: FieldMap = LiveFieldMap
     OpenSurvey(survey)
     SystemBarIcons(dark)
     SavedCheckHaptic(survey)
-    SignalMapTheme(dark) { AppScreens(survey, preferences, dark, map) }
+    // why: a build from the computer would ask GitHub in every test
+    if (!BuildConfig.DEBUG) LaunchedEffect(updates) { updates.checkDaily() }
+    SignalMapTheme(dark) { AppScreens(survey, preferences, updates, dark, map) }
 }
 
 /** Opens the last project. A survey that was running goes on when the phone closed the app to save memory. */
