@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -21,11 +23,11 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
 
-/** Glass is see-through, so a shadow behind it shows as a square inside it. */
+/** Nothing behind the glass may disturb what is on it: no square from a shadow, no street names from the map. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
-class GlassShadowTest {
+class GlassPanelTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun darkPanelHasNoSquareInside() = assertSmoothInside(dark = true) { GlassPanel(overContent = true) { Box(Modifier.size(WIDTH, HEIGHT)) } }
@@ -41,9 +43,22 @@ class GlassShadowTest {
         assertTrue("No shadow beside the panel: ${row.take(px(START)).takeLast(12)}", row[px(START) - 3] < row[0] - 3)
     }
 
+    @Test fun darkPanelHidesStreetNames() = assertHidesTheMap(dark = true)
+
+    @Test fun lightPanelHidesStreetNames() = assertHidesTheMap(dark = false)
+
+    /** Half of the map behind the panel is black and half is white, like a street name on a light map. */
+    private fun assertHidesTheMap(dark: Boolean) {
+        val map = Brush.horizontalGradient(0f to Color.Black, 0.5f to Color.Black, 0.5f to Color.White, 1f to Color.White)
+        val across = drawRows(dark, map) { GlassPanel(overContent = true) { Box(Modifier.size(WIDTH, HEIGHT)) } }.first
+        val inside = across.subList(px(START + 20), px(START + 280))
+        val jump = inside.windowed(5).maxOf { abs(it.last() - it.first()) }
+        assertTrue("The map shows through the glass by $jump", jump <= 10)
+    }
+
     /** Walks through the middle, across and down. Smooth glass never jumps between two neighbours. */
     private fun assertSmoothInside(dark: Boolean, glass: @Composable () -> Unit) {
-        val (across, down) = drawRows(dark, glass)
+        val (across, down) = drawRows(dark, glass = glass)
         val rim = px(3)
         val lines = listOf(across.subList(px(START) + rim, px(START + 300) - rim), down.subList(px(START) + rim, px(START + 120) - rim))
         lines.forEach { line ->
@@ -52,9 +67,9 @@ class GlassShadowTest {
         }
     }
 
-    private fun drawRows(dark: Boolean, glass: @Composable () -> Unit): Pair<List<Int>, List<Int>> {
+    private fun drawRows(dark: Boolean, map: Brush = SolidColor(Color.White), glass: @Composable () -> Unit): Pair<List<Int>, List<Int>> {
         rule.setContent {
-            SignalMapTheme(dark = dark) { Box(Modifier.fillMaxSize().background(Color.White).padding(START.dp)) { glass() } }
+            SignalMapTheme(dark = dark) { Box(Modifier.fillMaxSize().background(map).padding(START.dp)) { glass() } }
         }
         rule.waitForIdle()
         val screen = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
