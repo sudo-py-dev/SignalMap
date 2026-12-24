@@ -92,7 +92,7 @@ private fun sheetColor(): Color {
     val overlay = LocalGlassFinish.current.overlay
     val windows = LocalContext.current.getSystemService(WindowManager::class.java)
     val blurs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && windows.isCrossWindowBlurEnabled
-    return if (blurs) overlay else overlay.copy(alpha = 1f)
+    return overlay.copy(alpha = if (blurs) SignalMapAlpha.sheetOverBlur else 1f)
 }
 
 @Composable

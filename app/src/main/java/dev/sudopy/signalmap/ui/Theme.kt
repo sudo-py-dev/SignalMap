@@ -64,9 +64,9 @@ private val DarkColors = darkColorScheme(
 
 internal data class GlassFinish(val highlight: Color, val tint: Color, val edge: Color, val overlay: Color)
 
-private val LightFinish = GlassFinish(Color(0xC2FFFFFF), Color(0x56FFFFFF), Color.White, Color(0xCFF8F8FA))
+private val LightFinish = GlassFinish(Color(0xC2FFFFFF), Color(0x56FFFFFF), Color.White, Color(0xF7F8F8FA))
 
-internal val DarkFinish = GlassFinish(Color(0x30FFFFFF), Color(0x0FFFFFFF), Color(0x78FFFFFF), Color(0xD11C1C1E))
+internal val DarkFinish = GlassFinish(Color(0x30FFFFFF), Color(0x0FFFFFFF), Color(0x78FFFFFF), Color(0xF71C1C1E))
 
 internal val LocalGlassFinish = staticCompositionLocalOf { LightFinish }
 
