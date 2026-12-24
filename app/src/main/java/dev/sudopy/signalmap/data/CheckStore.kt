@@ -57,8 +57,26 @@ internal class CheckStore(context: Context, name: String = "checks.db") : SQLite
                 put("map_point", if (it.pickedOnMap) 1 else 0)
             }
         }
-        val id = writableDatabase.insertOrThrow("checks", null, values)
-        return check.copy(id = id)
+        return check.copy(id = writableDatabase.insertOrThrow("checks", null, values))
+    }
+
+    /** Puts a deleted check back with the number it had, or with a new one when that number is taken. */
+    fun restore(check: Check, projectId: Long): Check {
+        val saved = save(check, projectId)
+        val values = ContentValues().apply { put("id", check.id) }
+        val renamed = writableDatabase.updateWithOnConflict("checks", values, "id = ?", arrayOf(saved.id.toString()), SQLiteDatabase.CONFLICT_IGNORE)
+        return if (renamed == 1) check else saved
+    }
+
+    /** Adds the place GPS found after the check was saved. Null when the check is gone or has a place already. */
+    fun addFix(check: Check, fix: GpsFix): Check? {
+        val values = ContentValues().apply {
+            put("lat", fix.latitude)
+            put("lon", fix.longitude)
+            put("accuracy", fix.accuracyM)
+        }
+        val changed = writableDatabase.update("checks", values, "id = ? AND at_ms = ? AND lat IS NULL", arrayOf(check.id.toString(), check.checkedAtMs.toString()))
+        return if (changed == 1) check.copy(fix = fix) else null
     }
 
     fun load(projectId: Long = DEFAULT_PROJECT_ID): List<Check> = query("WHERE project_id = ? ORDER BY id", arrayOf(projectId.toString()))

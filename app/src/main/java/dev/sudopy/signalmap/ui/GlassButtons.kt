@@ -101,6 +101,21 @@ internal fun GlassAction(
     )
 }
 
+/** The strongest button, for a screen with a single next step. */
+@Composable
+internal fun SolidAction(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    Button(
+        onClick = onClick,
+        interactionSource = source,
+        modifier = modifier.heightIn(min = Dimens.primaryControl).glassPress(source),
+        enabled = enabled,
+        shape = GlassActionShape,
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = Dimens.elevationMid),
+        content = content,
+    )
+}
+
 /** The secondary button: clearly a button, same height and shape as [GlassAction], with less weight. */
 @Composable
 internal fun GlassOutlinedAction(

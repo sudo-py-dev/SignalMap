@@ -18,9 +18,13 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +34,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import dev.sudopy.signalmap.R
 
 @Composable
 internal fun GlassToolbar(
@@ -99,3 +108,13 @@ internal fun Modifier.topScrollFade(scrolledPx: () -> Int): Modifier = graphicsL
 internal fun GlassDivider(modifier: Modifier = Modifier) {
     HorizontalDivider(modifier, thickness = Dimens.border, color = MaterialTheme.colorScheme.outline.copy(alpha = SignalMapAlpha.divider))
 }
+
+/** The top bar of every screen that opens over the map. */
+@Composable
+internal fun GlassBackToolbar(title: String, onBack: () -> Unit, enabled: Boolean = true, actions: @Composable RowScope.() -> Unit = {}) = GlassToolbar(
+    title = { Text(title, Modifier.semantics { heading() }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+    navigation = {
+        GlassIconButton(onClick = onBack, enabled = enabled) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) }
+    },
+    actions = actions,
+)

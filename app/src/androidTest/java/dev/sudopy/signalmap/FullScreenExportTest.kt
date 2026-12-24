@@ -19,7 +19,7 @@ import dev.sudopy.signalmap.export.ImageExportScreen
 import dev.sudopy.signalmap.export.ImageLayers
 import dev.sudopy.signalmap.export.SURVEY_IMAGE_HEIGHT
 import dev.sudopy.signalmap.export.SURVEY_IMAGE_WIDTH
-import dev.sudopy.signalmap.export.renderSurveyImage
+import dev.sudopy.signalmap.export.renderSurveyExport
 import dev.sudopy.signalmap.ui.SignalMapTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -83,7 +83,7 @@ class FullScreenExportTest {
             assertTrue(image === shared)
             assertEquals(SURVEY_IMAGE_WIDTH, image.width)
             assertEquals(SURVEY_IMAGE_HEIGHT, image.height)
-            assertTrue(image.sameAs(renderSurveyImage(context, rows, ImageLayers(grid = false))))
+            assertTrue(image.sameAs(renderSurveyExport(context, rows, ImageLayers(grid = false)).map))
         }
         rule.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
         rule.runOnIdle { assertTrue(dismissed) }

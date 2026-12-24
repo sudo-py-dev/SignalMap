@@ -4,6 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
@@ -17,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import dev.sudopy.signalmap.R
 import dev.sudopy.signalmap.data.Check
 import dev.sudopy.signalmap.map.MapLayer
@@ -27,6 +29,7 @@ import dev.sudopy.signalmap.ui.GlassAction
 import dev.sudopy.signalmap.ui.GlassIconButton
 import dev.sudopy.signalmap.ui.GlassOutlinedAction
 import dev.sudopy.signalmap.ui.GlassToolbar
+import dev.sudopy.signalmap.ui.isLargeText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.File
@@ -86,9 +89,12 @@ internal fun StreetMapPagesScreen(rows: List<Check>, active: File?, directory: F
     BackHandler { if (!saving) onBack() }
 
     val missingPages = pages.count { it.region == null }
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
+    val largeText = isLargeText()
+    val fullPage = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+    // Big text leaves no room for the picture, so then the whole page scrolls.
+    Column(if (largeText) fullPage.verticalScroll(rememberScrollState()) else fullPage) {
         GlassToolbar(
-            title = { Text(stringResource(R.string.street_pages_export), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            title = { Text(stringResource(R.string.street_pages_export)) },
             navigation = {
                 GlassIconButton(onClick = onBack, enabled = !saving) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back))
@@ -109,7 +115,7 @@ internal fun StreetMapPagesScreen(rows: List<Check>, active: File?, directory: F
         }
         // The preview box takes the page's own aspect, so the map fills it
         // edge to edge with no letterbox square around it.
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
+        BoxWithConstraints((if (largeText) Modifier.height(Dimens.sheetMaxHeight) else Modifier.weight(1f)).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
             val visible = preview
             when {
                 page == null -> Text(stringResource(R.string.street_pages_empty))

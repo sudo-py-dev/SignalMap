@@ -7,10 +7,7 @@ import android.util.Log
 import android.view.ViewGroup
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.core.view.descendants
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -70,8 +67,6 @@ class LiveMapLabelScreenshotTest {
             rule.waitUntil(25_000) {
                 rule.onAllNodes(hasTestTag("map-tiles-ready")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
             }
-            val later = context.getString(R.string.location_later)
-            if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText(later).performClick()
             val map = AtomicReference<MapLibreMap>()
             scenario.onActivity { activity ->
                 (activity.window.decorView as ViewGroup).descendants.filterIsInstance<MapView>().first().getMapAsync { map.set(it) }

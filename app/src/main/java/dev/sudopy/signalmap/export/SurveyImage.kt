@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.toArgb
 import dev.sudopy.signalmap.R
 import dev.sudopy.signalmap.data.Check
 import dev.sudopy.signalmap.data.Result
+import dev.sudopy.signalmap.data.SurveyPreferences
 import dev.sudopy.signalmap.map.OSM_PNG_CREDIT
 import kotlin.math.cos
 
@@ -25,7 +26,10 @@ internal data class ImageLayers(
     val weakAreas: Boolean = false,
     val nearbyStreets: Boolean = false,
     val streetDistances: Boolean = false,
-)
+) : java.io.Serializable
+
+/** The grid is on by default only when there is no street map to show the scale. */
+internal fun SurveyPreferences.imageLayers(hasMap: Boolean) = ImageLayers(grid = exportGrid ?: !hasMap, rssi = exportRssi)
 
 /** Exported PNG size in pixels: the 1080x1200 layout drawn at [SurveyExport.scale]. */
 internal const val SURVEY_IMAGE_WIDTH = 2160
@@ -61,8 +65,6 @@ internal data class SurveyImageResult(
     val streets: List<NearbySurveyStreet> = emptyList(),
     val streetNote: Int? = null,
 )
-
-internal fun renderSurveyImage(context: Context, rows: List<Check>, layers: ImageLayers, basemap: SurveyBasemap? = null): Bitmap = renderSurveyExport(context, rows, layers, basemap).map
 
 internal fun renderSurveyExport(
     context: Context,

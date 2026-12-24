@@ -20,6 +20,9 @@ internal object Dimens {
     val statusIcon = 44.dp
     val touchTarget = 48.dp
     val primaryControl = 56.dp
+    val resultButton = 72.dp
+    val wideDock = 520.dp
+    val appIcon = 88.dp
     val toolbarHeight = 64.dp
     val switchWidth = 50.dp
     val switchHeight = 30.dp
@@ -44,15 +47,12 @@ internal object SignalMapAlpha {
     val outline = 0.45f
     val disabledSurface = 0.55f
     val disabledContent = 0.45f
+    val disabledRow = 0.6f
     val fieldFocused = 0.64f
     val fieldIdle = 0.4f
     val switchTrack = 0.24f
     val progressTrack = 0.18f
-    val statePressed = 0.12f
-    val stateFocused = 0.10f
-    val stateHovered = 0.08f
     val badge = 0.10f
-    val panel = 0.85f
     val topShade = 0.88f
     val mapTint = 0.68f
     val accuracyHalo = 0.16f

@@ -16,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.toArgb
 import dev.sudopy.signalmap.R
+import dev.sudopy.signalmap.check.text
 import dev.sudopy.signalmap.data.Result
 import dev.sudopy.signalmap.data.signalLabel
 import dev.sudopy.signalmap.ui.style

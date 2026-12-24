@@ -24,7 +24,6 @@ import dev.sudopy.signalmap.export.SurveyRoadName
 import dev.sudopy.signalmap.export.layoutSurveyStreets
 import dev.sudopy.signalmap.export.loadSurveyRoadIndex
 import dev.sudopy.signalmap.export.renderSurveyExport
-import dev.sudopy.signalmap.export.renderSurveyImage
 import dev.sudopy.signalmap.export.sharePng
 import dev.sudopy.signalmap.export.snapshotSurveyBasemap
 import dev.sudopy.signalmap.map.MapLayer
@@ -50,7 +49,7 @@ class SurveyPngQaTest {
         for (layer in listOf(MapLayer.STREET, MapLayer.DARK)) {
             val map = requireNotNull(runBlocking(Dispatchers.Main) { snapshotSurveyBasemap(context, archive, layer, rows) })
             assertEquals(rows.size, map.points.size)
-            val bitmap = renderSurveyImage(context, rows, ImageLayers(grid = false), map)
+            val bitmap = renderSurveyExport(context, rows, ImageLayers(grid = false), map).map
             val decoded = exportPng(context, bitmap, "survey-${layer.id}")
             assertEquals(SURVEY_IMAGE_WIDTH, decoded.width)
             assertEquals(SURVEY_IMAGE_HEIGHT, decoded.height)

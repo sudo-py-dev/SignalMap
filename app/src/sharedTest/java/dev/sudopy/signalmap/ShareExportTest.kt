@@ -11,7 +11,7 @@ import dev.sudopy.signalmap.data.CheckStore
 import dev.sudopy.signalmap.data.Result
 import dev.sudopy.signalmap.data.mapPoint
 import dev.sudopy.signalmap.export.ImageLayers
-import dev.sudopy.signalmap.export.renderSurveyImage
+import dev.sudopy.signalmap.export.renderSurveyExport
 import dev.sudopy.signalmap.export.shareCsv
 import dev.sudopy.signalmap.export.sharePng
 import org.junit.Assert.assertEquals
@@ -51,7 +51,7 @@ class ShareExportTest {
                 val contents = requireNotNull(resolver.openInputStream(csv)).bufferedReader().use { it.readText() }
                 assertTrue("GOOD" in contents)
                 assertFalse("WEAK" in contents)
-                val bitmap = renderSurveyImage(context, listOf(check), ImageLayers())
+                val bitmap = renderSurveyExport(context, listOf(check), ImageLayers()).map
                 val png = attachment(context.sharePng(bitmap), "image/png")
                 assertNotEquals(csv, png)
                 val decoded = requireNotNull(resolver.openInputStream(png)).use { BitmapFactory.decodeStream(it) }

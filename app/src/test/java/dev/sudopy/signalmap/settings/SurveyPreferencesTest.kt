@@ -1,6 +1,8 @@
 package dev.sudopy.signalmap.settings
 
+import dev.sudopy.signalmap.data.SurveyPreferences
 import dev.sudopy.signalmap.export.ImageLayers
+import dev.sudopy.signalmap.export.imageLayers
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

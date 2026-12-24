@@ -21,6 +21,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.sudopy.signalmap.home.HomeBottomBar
+import dev.sudopy.signalmap.home.RecenterMapButton
+import dev.sudopy.signalmap.offline.OfflineMapsBar
 import dev.sudopy.signalmap.ui.GlassPanel
 import dev.sudopy.signalmap.ui.SignalMapTheme
 import org.junit.Assert.assertEquals
@@ -97,9 +100,9 @@ class MapControlsTest {
             val compactHeight = Configuration(LocalConfiguration.current).apply { screenHeightDp = 360 }
             CompositionLocalProvider(LocalConfiguration provides compactHeight) {
                 Box(Modifier.requiredWidth(700.dp)) {
-                    SurveyBottomBar(
+                    HomeBottomBar(
                         offlineMaps = { Box(Modifier.size(100.dp, 48.dp).testTag("wide-offline")) },
-                        checkDock = { Box(Modifier.size(100.dp, 48.dp).testTag("wide-check")) },
+                        dock = { Box(Modifier.size(100.dp, 48.dp).testTag("wide-check")) },
                     )
                 }
             }

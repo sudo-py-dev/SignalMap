@@ -9,12 +9,14 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import dev.sudopy.signalmap.R
 import dev.sudopy.signalmap.data.Check
 import dev.sudopy.signalmap.map.MapLayer
@@ -48,8 +50,8 @@ internal fun ImageExportScreen(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
-    var layers by remember { mutableStateOf(initialLayers) }
-    var mapOption by remember { mutableStateOf(archive != null) }
+    var layers by rememberSaveable { mutableStateOf(initialLayers) }
+    var mapOption by rememberSaveable { mutableStateOf(archive != null) }
     var rendered by remember(rows, context, archive, mapLayer, mapOption) { mutableStateOf<RenderedSurvey?>(null) }
     val requestedLayers = layers
     val current = rendered?.takeIf { it.layers == requestedLayers }
@@ -79,7 +81,7 @@ internal fun ImageExportScreen(
             RenderedSurvey(requestedLayers, renderSurveyExport(context, rows, requestedLayers, map), map != null)
         }
     }
-    var showLayers by remember { mutableStateOf(false) }
+    var showLayers by rememberSaveable { mutableStateOf(false) }
     val back = {
         when {
             showLayers -> showLayers = false
@@ -165,7 +167,7 @@ internal fun ImageExportScreen(
                             Icon(Icons.Outlined.Tune, null, Modifier.size(Dimens.selectionIcon))
                             Spacer(Modifier.width(Dimens.spaceS))
                         }
-                        Text(stringResource(if (streetPage >= 0) R.string.image_export else R.string.image_layers), maxLines = 1)
+                        Text(stringResource(if (streetPage >= 0) R.string.image_export else R.string.image_layers), textAlign = TextAlign.Center)
                     }
                     GlassAction(
                         onClick = {

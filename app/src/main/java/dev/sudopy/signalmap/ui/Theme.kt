@@ -36,6 +36,9 @@ private val LightColors = lightColorScheme(
     background = Color(0xFFE8E9ED),
     outline = Color(0xFF73767B),
     error = Color(0xFF9D2937),
+    inverseSurface = Color(0xFF2B2C30),
+    inverseOnSurface = Color(0xFFF4F4F6),
+    inversePrimary = Color(0xFF8FC3FF),
 )
 
 private val DarkColors = darkColorScheme(
@@ -54,6 +57,9 @@ private val DarkColors = darkColorScheme(
     background = Color(0xFF0B0B0D),
     outline = Color(0xFF97999D),
     error = Color(0xFFF3A7AF),
+    inverseSurface = Color(0xFFE6E7EA),
+    inverseOnSurface = Color(0xFF1B1C1F),
+    inversePrimary = Color(0xFF0F55A6),
 )
 
 internal data class GlassFinish(val highlight: Color, val tint: Color, val edge: Color, val overlay: Color)

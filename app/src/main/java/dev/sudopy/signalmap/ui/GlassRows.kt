@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
@@ -92,19 +93,26 @@ internal fun GlassListRow(
     }
 }
 
-/** A list row that opens something else; the whole row is the target. */
+/** A list row that opens or does something; the whole row is the target. */
 @Composable
-internal fun GlassLinkRow(icon: ImageVector?, title: String, hint: String? = null, trailingIcon: ImageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight, onClick: () -> Unit) {
+internal fun GlassLinkRow(
+    icon: ImageVector?,
+    title: String,
+    hint: String? = null,
+    enabled: Boolean = true,
+    trailingIcon: ImageVector? = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+    onClick: () -> Unit,
+) {
     val view = LocalView.current
     GlassListRow(
         icon,
         title,
-        Modifier.clickable(role = Role.Button) {
+        Modifier.clickable(enabled = enabled, role = Role.Button) {
             view.signalHaptic()
             onClick()
-        },
-        hint = hint,
-    ) { GlassRowArrow(trailingIcon) }
+        }.alpha(if (enabled) 1f else SignalMapAlpha.disabledRow),
+        subtitle = hint,
+    ) { if (trailingIcon != null) GlassRowArrow(trailingIcon) }
 }
 
 /** The one trailing arrow used by rows that open or expand something. */

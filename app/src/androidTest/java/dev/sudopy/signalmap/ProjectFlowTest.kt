@@ -1,6 +1,5 @@
 package dev.sudopy.signalmap
 
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -38,25 +37,29 @@ class ProjectFlowTest {
         try {
             ActivityScenario.launch(MainActivity::class.java).use {
                 rule.waitUntil(10_000L) {
-                    rule.onAllNodes(hasTestTag("log-check") and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+                    rule.onAllNodes(hasTestTag("log-GOOD") and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
                 }
-                val later = context.getString(R.string.location_later)
-                if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) {
-                    rule.onNodeWithText(later).performClick()
-                }
-                rule.onNodeWithContentDescription(context.getString(R.string.saved_checks)).performClick()
+                val saved = context.getString(R.string.saved_checks)
+                fun goBack() = rule.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
+                rule.onNodeWithContentDescription(saved).performClick()
                 val reading = context.getString(R.string.rssi_value, -117)
-                rule.onNodeWithText(reading).assertExists()
+                rule.onNodeWithText(reading, substring = true).assertExists()
+                goBack()
                 rule.onNodeWithTag("project-picker").performClick()
                 rule.onNodeWithTag("project-new").performClick()
                 rule.onNodeWithTag("project-name").performTextInput(name)
                 rule.onNodeWithTag("project-create").performScrollTo().performClick()
+                rule.waitUntil(10_000L) { rule.onAllNodes(hasTestTag("project-picker") and hasText(name)).fetchSemanticsNodes().isNotEmpty() }
+                rule.onNodeWithContentDescription(saved).performClick()
                 waitFor(context.getString(R.string.no_checks))
-                rule.onNodeWithText(reading).assertDoesNotExist()
-                rule.onNodeWithTag("project-picker").assert(hasText(name))
+                rule.onNodeWithText(reading, substring = true).assertDoesNotExist()
+                goBack()
                 rule.onNodeWithTag("project-picker").performClick()
                 rule.onNodeWithText(context.getString(R.string.project_active)).assertExists()
                 rule.onNodeWithText(context.getString(R.string.default_project), substring = true).performClick()
+                rule.onNodeWithTag("project-create").assertDoesNotExist()
+                rule.waitUntil(10_000L) { rule.onAllNodes(hasTestTag("project-picker") and hasText(name)).fetchSemanticsNodes().isEmpty() }
+                rule.onNodeWithContentDescription(saved).performClick()
                 waitFor(reading)
             }
         } finally {
@@ -70,6 +73,6 @@ class ProjectFlowTest {
     }
 
     private fun waitFor(text: String) {
-        rule.waitUntil(10_000L) { rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(10_000L) { rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
     }
 }

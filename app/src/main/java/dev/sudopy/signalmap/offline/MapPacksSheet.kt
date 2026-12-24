@@ -25,6 +25,7 @@ import dev.sudopy.signalmap.ui.Dimens
 import dev.sudopy.signalmap.ui.GlassAction
 import dev.sudopy.signalmap.ui.GlassRowCard
 import dev.sudopy.signalmap.ui.GlassSheet
+import dev.sudopy.signalmap.ui.GlassSheetTitle
 import dev.sudopy.signalmap.ui.SignalMapAlpha
 import java.io.File
 import java.text.Collator
@@ -48,12 +49,12 @@ internal fun MapPacksSheet(
         PublishedMapRegions.sortedWith(compareBy(collator) { context.getString(it.label) })
     }
     GlassSheet(onDismiss = onDismiss) {
+        GlassSheetTitle(stringResource(R.string.osm_offline_maps), onClose = onDismiss)
         Column(
             Modifier.fillMaxWidth().testTag("map-packs-sheet").heightIn(max = Dimens.sheetMaxHeight).verticalScroll(rememberScrollState())
-                .padding(start = Dimens.spaceL, end = Dimens.spaceL, top = Dimens.spaceXl, bottom = Dimens.spaceL),
+                .padding(start = Dimens.spaceL, end = Dimens.spaceL, top = Dimens.spaceS, bottom = Dimens.spaceL),
             verticalArrangement = Arrangement.spacedBy(Dimens.spaceM),
         ) {
-            Text(stringResource(R.string.osm_offline_maps), style = MaterialTheme.typography.titleLarge)
             regions.forEach { region ->
                 val installed = region.installedFile(directory)
                 val isActive = installed != null && installed == active

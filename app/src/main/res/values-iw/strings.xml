@@ -10,17 +10,13 @@
     <string name="light">בהיר</string>
     <string name="dark">כהה</string>
     <string name="back">חזרה</string>
-    <string name="cancel">ביטול</string>
     <string name="remove_check">מחיקת בדיקה</string>
-    <string name="remove_check_warning">הבדיקה והנקודה שלה במפה יימחקו מהפרויקט לצמיתות.</string>
-    <string name="removing_check">הבדיקה נמחקת…</string>
     <string name="removed_check">הבדיקה נמחקה.</string>
     <string name="remove_check_error">לא ניתן למחוק את הבדיקה. נסו שוב.</string>
     <string name="good">טוב</string>
     <string name="medium">בינוני</string>
     <string name="weak">חלש</string>
     <string name="no_contact">אין קשר</string>
-    <string name="gps_ready">אפשר להשתמש ב-GPS.</string>
     <string name="precise_off">מיקום מדויק כבוי. עדיין אפשר לשמור בדיקות בלי סיכות.</string>
     <string name="csv_saved">הגיליון נשמר.</string>
     <string name="csv_error">לא הצלחנו לשמור את הגיליון.</string>
@@ -28,7 +24,6 @@
     <string name="retry_history">לנסות שוב לטעון בדיקות ישנות יותר</string>
     <string name="map_recent_pins">מוצגים %1$d הסמנים האחרונים</string>
     <string name="gps_wait">מאתרים את המיקום שלך…</string>
-    <string name="saving_without_pin">שומרים את הבדיקה בלי סיכה…</string>
     <string name="pinned">נוספה סיכה: %1$s</string>
     <string name="no_fix_saved">נשמר בלי סיכה: %1$s. לא נמצא מיקום מדויק.</string>
     <string name="save_error">לא הצלחנו לשמור את הבדיקה. כדאי לנסות שוב.</string>
@@ -58,10 +53,7 @@
     <string name="share_png">שיתוף תמונה</string>
     <string name="share_error">לא ניתן לשתף את הקובץ. נסו שוב.</string>
     <string name="loading">טוענים בדיקות שמורות…</string>
-    <string name="preparing_image">מכינים את התמונה…</string>
-    <string name="saving">שומרים…</string>
     <string name="log_check">רישום בדיקה</string>
-    <string name="precise_note">כדי להוסיף סיכה למפה, צריך להפעיל מיקום מדויק. אחרת הבדיקה תישמר בלי סיכה.</string>
     <string name="saved_checks">בדיקות שמורות</string>
     <string name="no_checks">עדיין אין בדיקות. אחרי כל בדיקת קשר, רושמים אותה מהמפה.</string>
     <string name="no_gps_pin">אין סיכת GPS</string>
@@ -76,7 +68,7 @@
         <item quantity="two">שתי בדיקות בלי סיכת GPS</item>
         <item quantity="other">%1$d בדיקות בלי סיכת GPS</item>
     </plurals>
-    <string name="rssi_optional">עוצמת אות (RSSI, לא חובה)</string>
+    <string name="rssi_optional">עוצמת אות (RSSI)</string>
     <string name="raw_rssi_value">RSSI: %1$d</string>
     <string name="rssi_value">עוצמת קליטה: %1$d dBm</string>
     <string name="image_title">סבב בדיקות SignalMap</string>
@@ -135,7 +127,6 @@
     <string name="location_system_off">המיקום במכשיר כבוי. אפשר להפעיל אותו כדי לראות איפה אתם ולהוסיף סיכות GPS. הבדיקות השמורות עדיין זמינות.</string>
     <string name="open_location_settings">פתיחת הגדרות המיקום</string>
     <string name="location_later">לא עכשיו</string>
-    <string name="return_to_map">מפה</string>
     <string name="map_loading">טוענים את המפה…</string>
     <string name="map_unavailable">המפה לא זמינה</string>
     <string name="map_not_loaded">נסו לפתוח שוב את המפה. עדיין ניתן לרשום בדיקות ולצפות בתוצאות שמורות.</string>
@@ -152,7 +143,6 @@
     <string name="osm_download_nearby_region">הורדת מפת %1$s</string>
     <string name="osm_use_nearby_region">מעבר למפת %1$s</string>
     <string name="osm_retry_nearby_region">הורדה חוזרת של מפת %1$s</string>
-    <string name="osm_pack_missing">כדי לראות רחובות ומבנים, הורידו מפה של האזור. הבדיקות השמורות זמינות גם בלי מפה.</string>
     <string name="osm_pack_failed">לא ניתן להתקין את חבילת המפה. המפות הקיימות והבדיקות השמורות לא השתנו.</string>
     <string name="osm_export_layer">הצגת מפת רחובות</string>
     <string name="osm_export_fallback">לא ניתן להציג את אזור המפה לבדיקות אלה. התצוגה כוללת נקודות ואת הרשת שנבחרה.</string>
@@ -178,10 +168,8 @@
     <string name="settings_keep_awake">השארת המסך דולק</string>
     <string name="settings_keep_awake_hint">במהלך סקר פתוח. הפעולה צורכת יותר סוללה.</string>
     <string name="settings_location_permissions">גישה למיקום</string>
-    <string name="settings_location_permissions_hint">פתיחת הגדרות המיקום בטלפון.</string>
     <string name="settings_export_defaults">תמונת מפה</string>
     <string name="settings_about">מידע על האפליקציה</string>
-    <string name="settings_version">גרסה</string>
     <string name="settings_privacy_policy">מדיניות פרטיות</string>
     <string name="settings_privacy_open_error">פתחו את הכתובת הזו בדפדפן: %1$s</string>
     <string name="settings_map">מפה</string>
@@ -194,15 +182,15 @@
     <string name="radio_details">הוספת פרטים</string>
     <string name="radio_details_done">סיום</string>
 
-    <string name="radio_station_optional">שם התחנה (לא חובה)</string>
+    <string name="radio_station_optional">שם התחנה</string>
     <string name="radio_station_error">אפשר להזין עד %1$d תווים בשורה אחת.</string>
     <string name="radio_station_value">תחנה: %1$s</string>
     <string name="dialog_rssi_help">יש להעתיק את הקריאה ממכשיר הקשר, למשל %1$s. אם אין קריאה, אפשר להשאיר את השדה ריק.</string>
     <string name="dialog_rssi_error">יש להזין מספר שלם, למשל %1$s, או לנקות את השדה.</string>
-    <string name="radio_snr_optional">רמת רעש (SNR, dB, לא חובה)</string>
+    <string name="radio_snr_optional">רמת רעש (SNR, dB)</string>
     <string name="radio_snr_help">ערך ה־SNR שמוצג במכשיר הקשר.</string>
     <string name="radio_snr_error">יש להזין ערך ב־dB או להשאיר ריק.</string>
-    <string name="radio_frequency_optional">תדר (MHz, לא חובה)</string>
+    <string name="radio_frequency_optional">תדר (MHz)</string>
     <string name="radio_frequency_error">יש להזין תדר חיובי ב־MHz או להשאיר ריק.</string>
     <string name="radio_snr_value">יחס אות לרעש %1$s dB</string>
     <string name="radio_frequency_value">%1$s MHz</string>
@@ -217,4 +205,28 @@
     <string name="street_pages_saving">נשמרו %1$d מתוך %2$d</string>
     <string name="street_pages_saved">תמונות PNG שנשמרו: %1$d</string>
     <string name="street_pages_failed">לא ניתן היה לשמור את כל תמונות המפה.</string>
+    <string name="export">ייצוא</string>
+    <string name="export_spreadsheet">גיליון</string>
+    <string name="export_spreadsheet_hint">כל הבדיקות. לשמירה או לשיתוף.</string>
+    <string name="image_export_hint">תמונה אחת. בוחרים מה יופיע בה.</string>
+    <string name="street_pages_hint">תמונות מקרוב עם שמות רחובות</string>
+    <string name="export_csv_hint">בוחרים תיקייה בטלפון.</string>
+    <string name="share_csv_hint">שולחים באפליקציה אחרת.</string>
+    <string name="saved_waiting">נשמר: %1$s. מאתרים את המיקום בשביל הסיכה…</string>
+    <string name="saved_no_pin">נשמר בלי סיכה: %1$s.</string>
+    <string name="check_restored">הבדיקה שוחזרה.</string>
+    <string name="undo">ביטול</string>
+    <string name="close">סגירה</string>
+    <string name="location_allow">אישור מיקום</string>
+    <string name="location_save_without">שמירה בלי סיכה</string>
+    <string name="location_state_on">מיקום מדויק מאושר</string>
+    <string name="location_state_off">מיקום מדויק לא מאושר</string>
+    <string name="radio_details_title">פרטי קשר (לא חובה)</string>
+    <string name="radio_details_edit">עריכת פרטים</string>
+    <string name="settings_support">תמיכה</string>
+    <string name="settings_feedback">שליחת משוב</string>
+    <string name="link_not_opened">לא נמצא דפדפן</string>
+    <string name="about_app">רושמים איך עברה בדיקת קשר ורואים איפה היא הייתה.</string>
+    <string name="about_source">קוד המקור</string>
+    <string name="about_license">רישיון</string>
 </resources>

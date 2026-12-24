@@ -1,13 +1,15 @@
 package dev.sudopy.signalmap.check
 
 import android.app.Application
-import android.content.ContentResolver
-import android.content.Context
 import android.database.sqlite.SQLiteConstraintException
-import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
-import androidx.compose.runtime.*
+import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.sudopy.signalmap.R
@@ -19,375 +21,278 @@ import dev.sudopy.signalmap.data.RadioMeasurements
 import dev.sudopy.signalmap.data.Result
 import dev.sudopy.signalmap.data.SurveyProject
 import dev.sudopy.signalmap.data.projectName
-import dev.sudopy.signalmap.data.readCheckCsv
 import dev.sudopy.signalmap.location.findUsableLocation
 import dev.sudopy.signalmap.location.hasPreciseLocation
+import dev.sudopy.signalmap.project.ProjectMemory
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.InputStreamReader
 
-class SurveyModel(application: Application) : AndroidViewModel(application) {
-    internal val store = CheckStore.shared(application)
-    private val projectPreferences = application.getSharedPreferences("survey_projects", Context.MODE_PRIVATE)
+/** The open project: its checks, its running survey, and everything that changes them. */
+internal class SurveyModel(
+    application: Application,
+    val store: CheckStore,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val now: () -> Long = System::currentTimeMillis,
+    private val canPin: () -> Boolean = { hasPreciseLocation(application) },
+    private val findFix: suspend () -> GpsFix? = { findUsableLocation(application, SystemClock.elapsedRealtime()) },
+) : AndroidViewModel(application) {
+    constructor(application: Application) : this(application, CheckStore.shared(application))
+
+    private val memory = ProjectMemory(application)
+    private val writes = Mutex()
     private var started = false
-    private var pendingCsvImport: Pair<Uri, Long>? = null
-    private val historyRows = mutableStateListOf<Check>()
-    internal val history: List<Check> get() = historyRows
-    internal var pins by mutableStateOf(emptyList<Check>())
-        private set
-    internal var hasOlderPins by mutableStateOf(false)
-        private set
-    internal var unpinned by mutableIntStateOf(0)
-        private set
-    internal var session by mutableStateOf<Long?>(null)
-        private set
-    internal var sessionCount by mutableIntStateOf(0)
-        private set
-    internal var surveyStopped by mutableStateOf(false)
-        private set
-    internal var projects by mutableStateOf(emptyList<SurveyProject>())
-        private set
-    internal var project by mutableStateOf(SurveyProject(DEFAULT_PROJECT_ID, null))
-        private set
-    internal var changingProject by mutableStateOf(false)
-        private set
-    internal var projectError by mutableIntStateOf(0)
-        private set
-    internal var ready by mutableStateOf(false)
-        private set
-    internal var busy by mutableStateOf(false)
-        private set
-    internal var deleting by mutableStateOf(false)
-        private set
-    internal var status by mutableStateOf<Notice?>(null)
-        private set
-    internal var csvImportOutcome by mutableStateOf<Int?>(null)
-        private set
-    internal var savedCheckId by mutableStateOf<Long?>(null)
-        private set
-    internal var hasOlder by mutableStateOf(false)
-        private set
-    internal var historyError by mutableStateOf(false)
-        private set
+    private var pendingImport: Pair<Uri, Long>? = null
     private var olderJob: Job? = null
-    internal var pendingImage by mutableStateOf<Bitmap?>(null)
-    internal var imageRows by mutableStateOf<List<Check>?>(null)
-    internal var streetPageRows by mutableStateOf<List<Check>?>(null)
-    internal var imageSaveFailed by mutableStateOf(false)
-    internal var imageSaved by mutableStateOf(false)
+    private val historyRows = mutableStateListOf<Check>()
+    val history: List<Check> get() = historyRows
+    var marks by mutableStateOf(SurveyMarks())
+        private set
+    var session by mutableStateOf<Long?>(null)
+        private set
+    var surveyStopped by mutableStateOf(false)
+        private set
+    var projects by mutableStateOf(emptyList<SurveyProject>())
+        private set
+    var project by mutableStateOf(SurveyProject(DEFAULT_PROJECT_ID, null))
+        private set
+    var changingProject by mutableStateOf(false)
+        private set
+    var projectError by mutableIntStateOf(0)
+        private set
+    var ready by mutableStateOf(false)
+        private set
+    var importing by mutableStateOf(false)
+        private set
+    var notice by mutableStateOf<Notice?>(null)
+        private set
+    var savedChecks by mutableIntStateOf(0)
+        private set
+    var hasOlder by mutableStateOf(false)
+        private set
+    var historyError by mutableStateOf(false)
+        private set
 
-    internal fun saveImage(uri: Uri, bitmap: Bitmap) {
-        viewModelScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    val resolver = getApplication<Application>().contentResolver
-                    requireNotNull(resolver.openOutputStream(uri)).use {
-                        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
-                    }
-                }
-                imageRows = null
-                imageSaved = true
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                imageSaveFailed = true
-            } finally {
-                pendingImage = null
-            }
-        }
-    }
+    /** The survey can take a check, or another change to its checks. */
+    val open: Boolean get() = ready && !changingProject && !importing
 
-    // Keep the viewport across history navigation and recreation, never the MapView itself.
-    internal val viewports = mutableMapOf<Pair<Long, String?>, org.maplibre.android.camera.CameraPosition>()
+    fun find(id: Long): Check? = historyRows.firstOrNull { it.id == id } ?: marks.pins.firstOrNull { it.id == id }
 
-    internal data class Notice(val message: Int, val result: Result? = null)
-
-    internal fun start(restoredSession: Long?, restoredProjectId: Long) {
+    fun start(restoredSession: Long?, restoredProjectId: Long) {
         if (started) return
         started = true
-        val selectedId = projectPreferences.getLong("selected", DEFAULT_PROJECT_ID)
-        val stopped = wasStopped(selectedId)
-        viewModelScope.launch {
-            try {
-                val loaded = withContext(Dispatchers.IO) {
-                    val available = store.projects()
-                    val selected = available.firstOrNull { it.id == selectedId } ?: available.first()
-                    val activeSession = restoredSession.takeIf { restoredProjectId == selected.id && !stopped }
-                    Startup(available, ProjectSelection(selected, loadSurvey(selected.id, activeSession)), activeSession)
-                }
-                projects = loaded.projects
-                val selection = loaded.selection
-                applySurvey(selection.project, selection.survey, loaded.session, stopped && selection.project.id == selectedId)
-                ready = true
-                pendingCsvImport?.let { (uri, projectId) ->
-                    pendingCsvImport = null
-                    importCsv(uri, projectId)
-                }
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                if (pendingCsvImport != null) csvImportOutcome = R.string.csv_import_failed
-                pendingCsvImport = null
-                status = Notice(R.string.open_error)
+        val stopped = memory.isStopped(memory.selectedId)
+        run(R.string.open_error, onError = { failPendingImport() }) {
+            val available = withContext(io) { store.projects() }
+            val selected = available.firstOrNull { it.id == memory.selectedId } ?: available.first()
+            val active = restoredSession.takeIf { restoredProjectId == selected.id && !stopped }
+            val page = withContext(io) { store.surveyPage(selected.id, active) }
+            projects = available
+            show(selected, page, active, stopped && selected.id == memory.selectedId)
+            ready = true
+            pendingImport?.let { (uri, projectId) ->
+                pendingImport = null
+                importCsv(uri, projectId)
             }
         }
     }
 
-    internal fun loadOlder() {
+    fun loadOlder() {
         val beforeId = historyRows.lastOrNull()?.id ?: return
-        if (!hasOlder || olderJob?.isActive == true || changingProject || deleting) return
+        if (!hasOlder || olderJob?.isActive == true || !open) return
         val projectId = project.id
         historyError = false
-        olderJob = viewModelScope.launch {
-            try {
-                val page = withContext(Dispatchers.IO) { store.history(beforeId, HISTORY_PAGE, projectId) }
-                historyRows.addAll(page)
-                hasOlder = page.size == HISTORY_PAGE
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                historyError = true
-            }
+        olderJob = run(onError = { historyError = true }) {
+            val page = withContext(io) { store.history(beforeId, HISTORY_PAGE, projectId) }
+            historyRows.addAll(page)
+            hasOlder = page.size == HISTORY_PAGE
         }
     }
 
-    internal fun selectProject(selected: SurveyProject) {
-        if (selected.id == project.id) return
-        changeProject { ProjectSelection(selected, loadSurvey(selected.id, null)) }
+    fun selectProject(selected: SurveyProject) {
+        if (selected.id != project.id) changeProject { ProjectPage(selected, store.surveyPage(selected.id, null)) }
     }
 
-    internal fun createProject(name: String) {
-        if (projectName(name) == null) return
-        changeProject {
-            val created = store.createProject(name)
-            ProjectSelection(created, InitialSurvey(), created = true)
-        }
+    fun createProject(name: String) {
+        if (projectName(name) != null) changeProject { ProjectPage(store.createProject(name), SurveyPage(), created = true) }
     }
 
-    internal fun clearProjectError() {
+    fun clearProjectError() {
         projectError = 0
     }
 
-    private fun changeProject(load: () -> ProjectSelection) {
-        if (busy || !ready || changingProject) return
+    private fun changeProject(load: () -> ProjectPage) {
+        if (!open) return
         changingProject = true
         clearProjectError()
-        viewModelScope.launch {
+        run(onError = { projectError = if (it is SQLiteConstraintException) R.string.project_duplicate else R.string.project_open_error }) {
             try {
-                val selection = withContext(Dispatchers.IO) { load() }
-                olderJob?.cancel()
-                olderJob = null
-                val endedProjectId = project.id.takeIf { session != null }
-                if (selection.created) projects = projects + selection.project
-                applySurvey(selection.project, selection.survey, activeSession = null, stopped = wasStopped(selection.project.id))
-                status = null
-                rememberProject(endedProjectId)
-            } catch (error: SQLiteConstraintException) {
-                projectError = R.string.project_duplicate
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                projectError = R.string.project_open_error
+                val opened = writes.withLock { withContext(io) { load() } }
+                val endedId = project.id.takeIf { session != null }
+                if (opened.created) projects = projects + opened.project
+                show(opened.project, opened.page, activeSession = null, stopped = memory.isStopped(opened.project.id))
+                notice = null
+                memory.remember(project.id, surveyStopped, endedId)
             } finally {
                 changingProject = false
             }
         }
     }
 
-    private fun loadSurvey(projectId: Long, activeSession: Long?) = InitialSurvey(
-        store.history(null, HISTORY_PAGE, projectId),
-        store.latestPins(MAP_LIMIT + 1, projectId),
-        store.unpinnedCount(projectId),
-        activeSession?.let { store.surveyCount(it, projectId) } ?: 0,
-    )
-
-    private fun applySurvey(selected: SurveyProject, loaded: InitialSurvey, activeSession: Long?, stopped: Boolean) {
+    private fun show(selected: SurveyProject, page: SurveyPage, activeSession: Long?, stopped: Boolean) {
+        olderJob?.cancel()
         project = selected
         session = activeSession
         surveyStopped = stopped
         historyRows.clear()
-        historyRows.addAll(loaded.history)
-        hasOlder = loaded.history.size == HISTORY_PAGE
+        historyRows.addAll(page.history)
+        hasOlder = page.history.size == HISTORY_PAGE
         historyError = false
-        pins = loaded.pins.take(MAP_LIMIT)
-        hasOlderPins = loaded.pins.size > MAP_LIMIT
-        unpinned = loaded.unpinned
-        sessionCount = loaded.sessionCount
+        marks = page.marks
     }
 
-    private fun wasStopped(projectId: Long): Boolean = projectPreferences.getBoolean("stopped_$projectId", false)
-
-    private fun rememberProject(endedProjectId: Long? = null) {
-        val editor = projectPreferences.edit().putLong("selected", project.id).putBoolean("stopped_${project.id}", surveyStopped)
-        endedProjectId?.let { editor.putBoolean("stopped_$it", true) }
-        editor.apply()
-    }
-
-    internal fun endSurvey() {
-        if (busy || !ready || changingProject || session == null) return
+    fun endSurvey() {
+        if (!open || session == null) return
         session = null
-        sessionCount = 0
+        marks = marks.copy(sessionCount = 0)
         surveyStopped = true
-        rememberProject()
-        status = Notice(R.string.survey_ended)
+        memory.remember(project.id, stopped = true)
+        notice = Notice(R.string.survey_ended)
     }
 
-    internal fun importCsv(uri: Uri, projectId: Long) {
-        if (!ready) {
-            if (status?.message == R.string.open_error) {
-                csvImportOutcome = R.string.csv_import_failed
-            } else {
-                pendingCsvImport = uri to projectId
-            }
-            return
-        }
-        if (changingProject || busy || deleting || project.id != projectId) {
-            csvImportOutcome = R.string.csv_import_failed
-            return
-        }
-        val selected = project
-        val activeSession = session
-        csvImportOutcome = null
-        busy = true
-        status = Notice(R.string.csv_importing)
-        olderJob?.cancel()
-        olderJob = null
-        viewModelScope.launch {
-            try {
-                val imported = withContext(Dispatchers.IO) {
-                    require(uri.scheme == ContentResolver.SCHEME_CONTENT)
-                    val resolver = getApplication<Application>().contentResolver
-                    val stream = requireNotNull(resolver.openInputStream(uri))
-                    val importContext = coroutineContext
-                    val checkActive = { importContext.ensureActive() }
-                    val rows = InputStreamReader(stream, Charsets.UTF_8.newDecoder()).use { readCheckCsv(it, checkActive) }
-                    val count = store.mergeCsvChecks(rows, projectId, checkActive)
-                    count to loadSurvey(projectId, activeSession)
-                }
-                applySurvey(selected, imported.second, activeSession, surveyStopped)
-                csvImportOutcome = if (imported.first > 0) R.string.csv_imported else R.string.csv_import_empty
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                csvImportOutcome = R.string.csv_import_failed
-            } finally {
-                status = null
-                busy = false
-            }
-        }
-    }
-
-    internal fun consumeCsvImportOutcome() {
-        csvImportOutcome = null
-    }
-
-    internal fun startSurvey() {
-        if (!ready || changingProject || !surveyStopped) return
+    fun startSurvey() {
+        if (!open || !surveyStopped) return
         surveyStopped = false
-        rememberProject()
-        status = null
+        memory.remember(project.id, stopped = false)
+        notice = null
     }
 
-    /**
-     * Saves a check at [picked] when chosen on the map, otherwise uses the direct GPS provider.
-     */
-    internal fun log(result: Result, radio: RadioMeasurements, longRange: Boolean?, picked: GpsFix? = null) {
-        if (busy || !ready || changingProject || surveyStopped) return
-        busy = true
-        val at = System.currentTimeMillis()
-        val surveyId = session ?: at
+    fun importCsv(uri: Uri, projectId: Long) {
+        if (!ready) {
+            pendingImport = uri to projectId
+            if (notice?.message == R.string.open_error) failPendingImport()
+            return
+        }
+        if (!open || project.id != projectId) {
+            notice = Notice(R.string.csv_import_failed)
+            return
+        }
+        importing = true
+        notice = Notice(R.string.csv_importing, lasting = true)
+        run(R.string.csv_import_failed) {
+            try {
+                val added = writes.withLock { withContext(io) { store.mergeCsvChecks(getApplication<Application>().contentResolver.readChecks(uri), projectId, ::ensureActive) } }
+                show(project, withContext(io) { store.surveyPage(projectId, session) }, session, surveyStopped)
+                notice = Notice(if (added > 0) R.string.csv_imported else R.string.csv_import_empty)
+            } finally {
+                importing = false
+            }
+        }
+    }
+
+    private fun failPendingImport() {
+        if (pendingImport != null) notice = Notice(R.string.csv_import_failed)
+        pendingImport = null
+    }
+
+    /** Saves the check at once, at [picked] when chosen on the map. Otherwise the pin is added when GPS answers. */
+    fun log(result: Result, radio: RadioMeasurements, picked: GpsFix? = null, onSaved: () -> Unit = {}) {
+        if (!open || surveyStopped) return
+        val at = now()
+        val survey = session ?: at.also { session = it }
         val projectId = project.id
-        val tap = SystemClock.elapsedRealtime()
-        val context = getApplication<Application>()
-        val precise = hasPreciseLocation(context)
-        status = Notice(
-            when {
-                picked != null -> R.string.saving
-                precise -> R.string.gps_wait
-                else -> R.string.saving_without_pin
-            },
-        )
-        viewModelScope.launch {
-            try {
-                val fix = picked ?: if (precise) findUsableLocation(context, tap) else null
-                val saved = withContext(Dispatchers.IO) {
-                    store.save(
-                        Check(0, surveyId, result, at, fix, longRange = longRange, rawRssi = radio.rssi, snrDb = radio.snrDb, frequencyMhz = radio.frequencyMhz, station = radio.station),
-                        projectId,
-                    )
-                }
-                historyRows.add(0, saved)
-                session = surveyId
-                sessionCount++
-                if (fix == null) {
-                    unpinned++
-                } else {
-                    hasOlderPins = hasOlderPins || pins.size == MAP_LIMIT
-                    pins = (listOf(saved) + pins).take(MAP_LIMIT)
-                }
-                savedCheckId = saved.id
-                status = Notice(if (fix != null) R.string.pinned else R.string.no_fix_saved, result)
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                status = Notice(R.string.save_error)
-            } finally {
-                busy = false
+        run(R.string.save_error) {
+            val check = change(projectId) { store.save(radio.toCheck(survey, result, at, picked), projectId) }
+            if (project.id == projectId) historyRows.add(0, check)
+            onSaved()
+            savedChecks++
+            if (picked != null) {
+                notice = Notice(R.string.pinned, result, Undo.Logged(check))
+            } else {
+                val wait = canPin()
+                notice = Notice(if (wait) R.string.saved_waiting else R.string.saved_no_pin, result, Undo.Logged(check), lasting = wait)
+                if (wait) run(onError = { notice = Notice(R.string.saved_no_pin, result, Undo.Logged(check)) }) { addPin(check, projectId) }
             }
         }
     }
 
-    internal fun removeCheck(check: Check) {
-        if (!ready || changingProject || busy) return
-        val selected = project
-        val activeSession = session
-        busy = true
-        deleting = true
-        status = Notice(R.string.removing_check)
-        olderJob?.cancel()
-        olderJob = null
-        viewModelScope.launch {
-            try {
-                val updated = withContext(Dispatchers.IO) {
-                    val db = store.writableDatabase
-                    db.beginTransaction()
-                    try {
-                        check(store.deleteCheck(check, selected.id))
-                        loadSurvey(selected.id, activeSession).also { db.setTransactionSuccessful() }
-                    } finally {
-                        db.endTransaction()
-                    }
-                }
-                applySurvey(selected, updated, activeSession, surveyStopped)
-                status = Notice(R.string.removed_check)
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                status = Notice(R.string.remove_check_error)
-            } finally {
-                deleting = false
-                busy = false
-            }
+    private suspend fun addPin(check: Check, projectId: Long) {
+        val fix = findFix()
+        val pinned = if (fix == null) null else change(projectId) { store.addFix(check, fix) }
+        val row = historyRows.indexOfFirst { it.id == check.id && it.checkedAtMs == check.checkedAtMs }
+        if (pinned != null && row >= 0) historyRows[row] = pinned
+        // A newer check, or an Undo, may have replaced the message this one was waiting under.
+        if ((notice?.undo as? Undo.Logged)?.check == check) {
+            notice = Notice(if (pinned == null) R.string.no_fix_saved else R.string.pinned, check.result, Undo.Logged(pinned ?: check))
         }
     }
 
-    internal fun consumeSavedCheck() {
-        savedCheckId = null
+    fun delete(check: Check) = remove(check, Notice(R.string.removed_check, undo = Undo.Deleted(check, project.id)))
+
+    fun undo(action: Undo) {
+        when (action) {
+            is Undo.Logged -> remove(action.check, null)
+            is Undo.Deleted -> restore(action)
+        }
     }
 
-    internal fun clearStatus() {
-        if (ready && !busy) status = null
+    private fun remove(check: Check, message: Notice?) {
+        if (!open) return
+        val projectId = project.id
+        run(R.string.remove_check_error) {
+            change(projectId) { check(store.deleteCheck(check, projectId)) }
+            historyRows.removeAll { it.id == check.id }
+            notice = message
+        }
     }
 
-    private data class InitialSurvey(
-        val history: List<Check> = emptyList(),
-        val pins: List<Check> = emptyList(),
-        val unpinned: Int = 0,
-        val sessionCount: Int = 0,
-    )
+    private fun restore(action: Undo.Deleted) {
+        if (!open) return
+        run(R.string.save_error) {
+            val check = change(action.projectId) { store.restore(action.check, action.projectId) }
+            if (project.id == action.projectId) {
+                val next = historyRows.indexOfFirst { it.id < check.id }
+                if (next >= 0) {
+                    historyRows.add(next, check)
+                } else if (!hasOlder) {
+                    historyRows.add(check)
+                }
+            }
+            notice = Notice(R.string.check_restored)
+        }
+    }
 
-    private data class ProjectSelection(val project: SurveyProject, val survey: InitialSurvey, val created: Boolean = false)
-    private data class Startup(val projects: List<SurveyProject>, val selection: ProjectSelection, val session: Long?)
+    fun tell(message: Int) {
+        notice = Notice(message)
+    }
 
-    private companion object {
-        const val HISTORY_PAGE = 200
-        const val MAP_LIMIT = 500
+    fun clearNotice() {
+        if (ready) notice = null
+    }
+
+    /** One write at a time, then the map and counters are read again so they can never drift from what is stored. */
+    private suspend fun <T> change(projectId: Long, write: () -> T): T = writes.withLock {
+        val (value, updated) = withContext(io) { write() to store.surveyMarks(projectId, session) }
+        if (project.id == projectId) marks = updated
+        value
+    }
+
+    /** Every action ends here when it goes wrong, so a failure is a message and never a crash. */
+    private fun run(message: Int? = null, onError: (Exception) -> Unit = {}, action: suspend () -> Unit): Job = viewModelScope.launch {
+        try {
+            action()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.e("SignalMap", "A survey action failed", error)
+            if (message != null) notice = Notice(message)
+            onError(error)
+        }
     }
 }

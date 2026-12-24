@@ -108,14 +108,11 @@ class StreetMapPagesDeviceTest {
                     return value
                 }
                 val more = label(R.string.more)
-                val later = label(R.string.location_later)
                 rule.waitUntil(15_000L) {
-                    rule.onAllNodes(hasText(later) or hasContentDescription(more)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
-                }
-                if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()) {
-                    rule.onNodeWithText(later).performClick()
+                    rule.onAllNodes(hasContentDescription(more)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
                 }
                 rule.onNodeWithContentDescription(more).performClick()
+                rule.onNodeWithText(label(R.string.export)).performClick()
                 rule.onNodeWithText(label(R.string.street_pages_export)).assertIsEnabled().performClick()
                 val next = label(R.string.image_street_next)
                 rule.waitUntil(25_000L) {
