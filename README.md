@@ -25,6 +25,8 @@ Free · No ads · No account
 2. Under **Assets**, download `SignalMap-v<version>.apk`. If the release includes `SHA256SUMS.txt`, you can use it to verify the download.
 3. Open the APK. If Android asks, allow your browser or file manager to install apps from that source.
 
+Later, the app tells you when a new version is on GitHub, at most once a day. Download it and install it over the old one; your checks stay. You can turn this off in **Settings → Updates**.
+
 SignalMap needs Android 8.0 or later. The guide below describes the current source code; a released APK can lag behind it.
 
 ## Log your first check
@@ -53,6 +55,8 @@ The first check starts a survey. **More → End survey** pauses logging for the 
 ## Privacy
 
 Checks are stored on the device. SignalMap does not upload the survey database. Android's file picker lets you choose where to save an export, including any cloud destination you select.
+
+When you open the app, it asks GitHub at most once a day if there is a new version. Nothing about you or your checks is sent, and you can turn it off.
 
 Read the [SignalMap Privacy Policy](https://sudo-py-dev.github.io/SignalMap/privacy.html).
 

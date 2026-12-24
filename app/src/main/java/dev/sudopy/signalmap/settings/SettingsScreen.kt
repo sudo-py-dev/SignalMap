@@ -27,12 +27,15 @@ import dev.sudopy.signalmap.offline.MapRegion
 import dev.sudopy.signalmap.ui.GlassGroup
 import dev.sudopy.signalmap.ui.GlassLinkRow
 import dev.sudopy.signalmap.ui.GlassToggleRow
+import dev.sudopy.signalmap.update.UpdateSettings
+import dev.sudopy.signalmap.update.Updates
 
 private const val FEEDBACK_URL = "https://github.com/sudo-py-dev/SignalMap/issues"
 
 @Composable
 internal fun SettingsScreen(
     preferences: AppPreferences,
+    updates: Updates,
     region: MapRegion?,
     access: LocationAccess,
     onMaps: () -> Unit,
@@ -81,6 +84,7 @@ internal fun SettingsScreen(
             preferences.saveSurvey(survey.copy(exportRssi = it))
         }
     }
+    UpdateSettings(updates)
     val open = rememberLinkOpener()
     GlassGroup(R.string.settings_support) {
         GlassLinkRow(Icons.Outlined.Feedback, stringResource(R.string.settings_feedback), trailingIcon = Icons.AutoMirrored.Outlined.OpenInNew) { open(FEEDBACK_URL) }

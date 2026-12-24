@@ -39,12 +39,15 @@ import dev.sudopy.signalmap.offline.OfflineMaps
 import dev.sudopy.signalmap.offline.offlineMapsStatus
 import dev.sudopy.signalmap.ui.Dimens
 import dev.sudopy.signalmap.ui.NoticeBar
+import dev.sudopy.signalmap.update.UpdateCard
+import dev.sudopy.signalmap.update.Updates
 
 /** The map with everything around it: the top bar, the map tools, and the dock that logs a check with one tap. */
 @Composable
 internal fun HomeScreen(
     survey: SurveyModel,
     preferences: AppPreferences,
+    updates: Updates,
     maps: OfflineMaps,
     access: LocationAccess,
     place: MapState,
@@ -86,7 +89,7 @@ internal fun HomeScreen(
                 offlineMaps = if (searching) null else offlineMapsStatus(maps, place.cameraFix.takeIf { access.ready }) { onSheet(Sheet.MAPS) },
                 modifier = Modifier.imePadding(),
             ) {
-                HomeDock(survey, maps, access, place, entry, searching) { searching = false }
+                HomeDock(survey, updates, maps, access, place, entry, searching) { searching = false }
             }
         },
     ) { insets ->
@@ -108,7 +111,7 @@ internal fun HomeScreen(
 }
 
 @Composable
-private fun HomeDock(survey: SurveyModel, maps: OfflineMaps, access: LocationAccess, place: MapState, entry: CheckEntry, searching: Boolean, onSearched: () -> Unit) = Column(
+private fun HomeDock(survey: SurveyModel, updates: Updates, maps: OfflineMaps, access: LocationAccess, place: MapState, entry: CheckEntry, searching: Boolean, onSearched: () -> Unit) = Column(
     Modifier.fillMaxWidth().padding(vertical = Dimens.spaceS).testTag("home-dock"),
     verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -123,6 +126,8 @@ private fun HomeDock(survey: SurveyModel, maps: OfflineMaps, access: LocationAcc
         return@Column
     }
     HomeNotice(survey, entry)
+    // Never in the middle of a survey, and never next to another message.
+    if (survey.open && survey.notice == null && survey.marks.sessionCount == 0 && place.picked == null) UpdateCard(updates)
     if (survey.surveyStopped) {
         StartSurveyButton(enabled = survey.open, onStart = survey::startSurvey)
     } else {

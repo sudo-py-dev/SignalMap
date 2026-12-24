@@ -230,4 +230,15 @@
     <string name="about_source">Source code</string>
     <string name="about_license">License</string>
     <string name="license_name" translatable="false">MIT</string>
+    <string name="update_title">Updates</string>
+    <string name="update_ready">Version %1$s is ready</string>
+    <string name="update_ready_hint">Install it over this app. Your checks stay.</string>
+    <string name="update_download">Download</string>
+    <string name="update_later">Later</string>
+    <string name="update_daily">Tell me about new versions</string>
+    <string name="update_daily_hint">Asks GitHub once a day, when you open the app.</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_newest">You have the newest version.</string>
+    <string name="update_no_answer">No answer from GitHub. Check the internet and try again.</string>
 </resources>

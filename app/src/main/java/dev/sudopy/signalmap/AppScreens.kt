@@ -43,6 +43,7 @@ import dev.sudopy.signalmap.settings.AboutScreen
 import dev.sudopy.signalmap.settings.LicenseScreen
 import dev.sudopy.signalmap.settings.SettingsScreen
 import dev.sudopy.signalmap.ui.Dimens
+import dev.sudopy.signalmap.update.Updates
 
 internal enum class Screen { HOME, SAVED, SETTINGS, ABOUT, LICENSE, IMAGE, STREET_PAGES }
 
@@ -52,7 +53,7 @@ private const val NO_CHECK = 0L
 
 /** Which screen is open, and which sheet lies over it. Both survive turning the phone. */
 @Composable
-internal fun AppScreens(survey: SurveyModel, preferences: AppPreferences, dark: Boolean, map: FieldMap) {
+internal fun AppScreens(survey: SurveyModel, preferences: AppPreferences, updates: Updates, dark: Boolean, map: FieldMap) {
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
     var openCheck by rememberSaveable { mutableLongStateOf(NO_CHECK) }
@@ -67,11 +68,11 @@ internal fun AppScreens(survey: SurveyModel, preferences: AppPreferences, dark: 
     val notice: @Composable () -> Unit = { SurveyNotice(survey, entry::undo, Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(vertical = Dimens.spaceS)) }
 
     when (screen) {
-        Screen.HOME -> HomeScreen(survey, preferences, maps, access, place, entry, layer, map, onCheck = { openCheck = it.id }, onOpen = { screen = it }, onSheet = { sheet = it }, onImport = import)
+        Screen.HOME -> HomeScreen(survey, preferences, updates, maps, access, place, entry, layer, map, onCheck = { openCheck = it.id }, onOpen = { screen = it }, onSheet = { sheet = it }, onImport = import)
 
         Screen.SAVED -> SavedChecksScreen(survey, onOpen = { openCheck = it.id }, onBack = home, notice = notice)
 
-        Screen.SETTINGS -> SettingsScreen(preferences, maps.region, access, onMaps = { sheet = Sheet.MAPS }, onAbout = { screen = Screen.ABOUT }, onBack = home)
+        Screen.SETTINGS -> SettingsScreen(preferences, updates, maps.region, access, onMaps = { sheet = Sheet.MAPS }, onAbout = { screen = Screen.ABOUT }, onBack = home)
 
         Screen.ABOUT -> AboutScreen(onLicense = { screen = Screen.LICENSE }, onBack = { screen = Screen.SETTINGS })
 

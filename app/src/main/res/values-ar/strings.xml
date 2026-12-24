@@ -238,4 +238,15 @@
     <string name="about_app">سجّل نتيجة اختبار الاتصال وشاهد مكانه على الخريطة.</string>
     <string name="about_source">الشفرة المصدرية</string>
     <string name="about_license">الترخيص</string>
+    <string name="update_title">التحديثات</string>
+    <string name="update_ready">الإصدار %1$s جاهز</string>
+    <string name="update_ready_hint">ثبّته فوق هذا التطبيق. تبقى فحوصاتك محفوظة.</string>
+    <string name="update_download">تنزيل</string>
+    <string name="update_later">لاحقًا</string>
+    <string name="update_daily">إعلامي بالإصدارات الجديدة</string>
+    <string name="update_daily_hint">يسأل GitHub مرة في اليوم عند فتح التطبيق.</string>
+    <string name="update_check">البحث عن تحديثات</string>
+    <string name="update_checking">جارٍ البحث…</string>
+    <string name="update_newest">لديك أحدث إصدار.</string>
+    <string name="update_no_answer">لا رد من GitHub. تحقق من الإنترنت وحاول مرة أخرى.</string>
 </resources>

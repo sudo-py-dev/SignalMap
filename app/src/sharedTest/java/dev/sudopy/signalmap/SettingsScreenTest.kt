@@ -23,6 +23,7 @@ import dev.sudopy.signalmap.settings.AboutScreen
 import dev.sudopy.signalmap.settings.LanguageChoice
 import dev.sudopy.signalmap.settings.SettingsScreen
 import dev.sudopy.signalmap.ui.SignalMapTheme
+import dev.sudopy.signalmap.update.Updates
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -124,7 +125,7 @@ class SettingsScreenTest {
         val preferences = AppPreferences(context)
         rule.setContent {
             SignalMapTheme(dark = true) {
-                SettingsScreen(preferences, null, LocationAccess(context, preferences), onMaps = onMaps, onAbout = {}, onBack = {})
+                SettingsScreen(preferences, Updates(context, supported = true) { null }, null, LocationAccess(context, preferences), onMaps = onMaps, onAbout = {}, onBack = {})
             }
         }
         return preferences
