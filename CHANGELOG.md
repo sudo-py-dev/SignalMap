@@ -8,6 +8,7 @@ All notable changes to SignalMap are listed here.
 - **No lost checks:** a check is stored before GPS answers, so closing the app no longer loses it. A deleted check can be brought back with Undo.
 - **One Export screen** for the map image, street map pages and the spreadsheet. The HTML report is gone.
 - **Easier to read over the map:** panels are more solid, so street names no longer show through.
+- **Map credit on the map:** "© OpenStreetMap" now looks like a name on the map, not like a button.
 - **Simpler Settings and saved checks**, a new About screen, and better layouts for large text, small phones and tablets.
 - The app is now under the MIT license.
 

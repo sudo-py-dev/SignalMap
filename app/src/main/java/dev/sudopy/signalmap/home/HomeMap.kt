@@ -124,7 +124,7 @@ internal fun HomeMap(
     TopShade(insets)
     BoxWithConstraints(Modifier.fillMaxSize().padding(insets)) {
         val low = maxHeight < Dimens.touchTarget * 3 + Dimens.spaceS * 2 + Dimens.spaceL * 2
-        if (maxHeight >= Dimens.touchTarget) LiveMapAttribution(Modifier.align(Alignment.BottomStart).padding(start = Dimens.spaceL))
+        if (maxHeight >= Dimens.touchTarget) LiveMapAttribution(layer, Modifier.align(Alignment.BottomStart).padding(start = Dimens.spaceL))
         when {
             loaded && survey.marks.hasOlderPins -> OlderPinsNote(survey.marks.pins.size)
 
