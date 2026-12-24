@@ -16,7 +16,7 @@ import dev.sudopy.signalmap.R
 import dev.sudopy.signalmap.data.Result
 import dev.sudopy.signalmap.ui.Dimens
 import dev.sudopy.signalmap.ui.GlassAction
-import dev.sudopy.signalmap.ui.GlassPanel
+import dev.sudopy.signalmap.ui.GlassGroup
 import dev.sudopy.signalmap.ui.GlassToggleRow
 import dev.sudopy.signalmap.ui.topScrollFade
 
@@ -34,9 +34,9 @@ internal fun ImageLayerOptions(
         val scroll = rememberScrollState()
         Column(
             Modifier.weight(1f).fillMaxWidth().topScrollFade { scroll.value }.verticalScroll(scroll).padding(Dimens.spaceL),
-            verticalArrangement = Arrangement.spacedBy(Dimens.spaceS),
+            verticalArrangement = Arrangement.spacedBy(Dimens.spaceL),
         ) {
-            LayerSection(stringResource(R.string.image_section_signal)) {
+            GlassGroup(R.string.image_section_signal) {
                 GlassToggleRow(Icons.Outlined.Circle, stringResource(R.string.image_dots), layers.dots) { onLayers(layers.copy(dots = it)) }
                 GlassToggleRow(Icons.Outlined.Gradient, stringResource(R.string.image_coverage), layers.coverage, hint = stringResource(R.string.image_coverage_hint)) {
                     onLayers(layers.copy(coverage = it))
@@ -48,14 +48,14 @@ internal fun ImageLayerOptions(
                     onLayers(layers.copy(weakAreas = it))
                 }
             }
-            LayerSection(stringResource(R.string.image_section_checks)) {
+            GlassGroup(R.string.image_section_checks) {
                 Result.entries.forEach { result ->
                     GlassToggleRow(null, stringResource(result.label), result in layers.statuses) { enabled ->
                         onLayers(layers.copy(statuses = if (enabled) layers.statuses + result else layers.statuses - result))
                     }
                 }
             }
-            LayerSection(stringResource(R.string.image_section_details)) {
+            GlassGroup(R.string.image_section_details) {
                 if (streetMap != null) GlassToggleRow(null, stringResource(R.string.osm_export_layer), streetMap, onChange = onStreetMap)
                 GlassToggleRow(null, stringResource(R.string.image_grid), layers.grid) { onLayers(layers.copy(grid = it)) }
                 GlassToggleRow(null, stringResource(R.string.image_rssi), layers.rssi) { onLayers(layers.copy(rssi = it)) }
@@ -73,15 +73,4 @@ internal fun ImageLayerOptions(
             modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM),
         ) { Text(stringResource(R.string.image_show)) }
     }
-}
-
-@Composable
-private fun LayerSection(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Text(
-        title,
-        Modifier.padding(start = Dimens.spaceL, end = Dimens.spaceL, top = Dimens.spaceS),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.labelLarge,
-    )
-    GlassPanel(Modifier.fillMaxWidth()) { Column(content = content) }
 }
