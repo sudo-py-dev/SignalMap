@@ -19,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -47,12 +46,12 @@ internal fun GlassIconButton(
         },
         modifier = modifier.size(Dimens.touchTarget)
             .glassPress(source)
+            .glassShadow(if (framed && overContent) Dimens.elevationMid else 0.dp, CircleShape)
             .clip(CircleShape)
             // Inside a glass capsule (a rail, the top bar, a search field) the capsule is the frame.
             .then(
                 if (framed) {
                     Modifier
-                        .shadow(if (overContent) 5.dp else 0.dp, CircleShape)
                         .mapFrost(overContent, finish.overlay)
                         .background(Brush.linearGradient(listOf(finish.highlight, finish.tint)), CircleShape)
                         .border(glassRim(), CircleShape)
@@ -83,7 +82,7 @@ internal fun GlassAction(
         interactionSource = source,
         modifier = modifier.heightIn(min = height)
             .glassPress(source)
-            .shadow(if (enabled) Dimens.elevationMid else 0.dp, GlassActionShape)
+            .glassShadow(if (enabled) Dimens.elevationMid else 0.dp, GlassActionShape)
             // Over the map, frost the backdrop like the round map buttons so lines never run behind the label.
             .clip(GlassActionShape)
             .mapFrost(overContent, glassOverlay())
