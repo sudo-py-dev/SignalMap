@@ -22,7 +22,7 @@ Free · No ads · No account
 ## Install
 
 1. Open [GitHub Releases](https://github.com/sudo-py-dev/SignalMap/releases) on your phone and select the newest release.
-2. Under **Assets**, download `SignalMap-release.apk`. Its matching `SHA256SUMS.txt` is available to verify the download.
+2. Under **Assets**, download `SignalMap-v<version>.apk`. If the release includes `SHA256SUMS.txt`, you can use it to verify the download.
 3. Open the APK. If Android asks, allow your browser or file manager to install apps from that source.
 
 Later, the app tells you when a new version is on GitHub, at most once a day. Download it and install it over the old one; your checks stay. You can turn this off in **Settings → Updates**.
