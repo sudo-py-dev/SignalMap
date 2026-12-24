@@ -1,6 +1,5 @@
 package dev.sudopy.signalmap.map
 
-import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -11,8 +10,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import dev.sudopy.signalmap.ui.SignalMapTheme
+import dev.sudopy.signalmap.ui.windowPicture
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -47,7 +46,7 @@ class MapCreditLookTest {
         }
         rule.waitForIdle()
         val place = rule.onNodeWithTag("live-map-attribution").fetchSemanticsNode()
-        val screen: Bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        val screen = rule.activity.windowPicture()
         val (left, top) = place.positionInWindow
         return (0 until place.size.height).flatMap { y -> (0 until place.size.width).map { x -> screen.getPixel(left.toInt() + x, top.toInt() + y) } }
     }

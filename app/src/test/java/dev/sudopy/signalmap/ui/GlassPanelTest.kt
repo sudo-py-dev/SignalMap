@@ -14,7 +14,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -72,7 +71,7 @@ class GlassPanelTest {
             SignalMapTheme(dark = dark) { Box(Modifier.fillMaxSize().background(map).padding(START.dp)) { glass() } }
         }
         rule.waitForIdle()
-        val screen = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        val screen = rule.activity.windowPicture()
         fun green(x: Int, y: Int) = (screen.getPixel(x, y) shr 8) and 255
         val middle = IntArray(2).also(rule.activity.findViewById<android.view.View>(android.R.id.content)::getLocationInWindow)
         return List(px(START + 330)) { green(middle[0] + it, middle[1] + px(START + 60)) } to
