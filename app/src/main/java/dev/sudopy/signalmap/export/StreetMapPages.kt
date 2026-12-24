@@ -2,6 +2,7 @@ package dev.sudopy.signalmap.export
 
 import dev.sudopy.signalmap.data.Check
 import dev.sudopy.signalmap.data.GpsFix
+import dev.sudopy.signalmap.map.MapName
 import dev.sudopy.signalmap.map.mercatorDegrees
 import dev.sudopy.signalmap.offline.MapRegion
 import dev.sudopy.signalmap.offline.OfflineRegionBounds
@@ -40,7 +41,13 @@ private const val MIN_VIEW_WIDTH = 0.0018
 private const val MIN_VIEW_HEIGHT = 0.0014
 private const val LABEL_MARGIN = 0.00045
 
-internal data class StreetMapPage(val rows: List<Check>, val pointBounds: OfflineRegionBounds, val viewport: OfflineRegionBounds, val region: MapRegion?)
+internal data class StreetMapPage(
+    val rows: List<Check>,
+    val pointBounds: OfflineRegionBounds,
+    val viewport: OfflineRegionBounds,
+    val region: MapRegion?,
+    val streetNames: List<MapName> = emptyList(),
+)
 
 internal data class StreetMapPlan(val pages: List<StreetMapPage>, val unmapped: Int) {
     val mapped get() = pages.sumOf { it.rows.size }
@@ -111,6 +118,15 @@ private fun axisSpanCap(otherDegrees: Double, longitudeAxis: Boolean): Double {
         if (fits(mid)) low = mid else high = mid
     }
     return low
+}
+
+/** This page view and wider ones around it, as long as street names stay readable and the map has the area. */
+internal fun StreetMapPage.widerViews(): Sequence<OfflineRegionBounds> = generateSequence(viewport) { view ->
+    val x = (view.east - view.west) / 4
+    val y = (view.north - view.south) / 4
+    OfflineRegionBounds(view.west - x, view.south - y, view.east + x, view.north + y).takeIf {
+        fitsAtZoomFloor(it.east - it.west, mercatorDegrees(it.north) - mercatorDegrees(it.south)) && region?.bounds?.covers(it) == true
+    }
 }
 
 private fun OfflineRegionBounds.covers(other: OfflineRegionBounds): Boolean = west <= other.west && south <= other.south && east >= other.east && north >= other.north

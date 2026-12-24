@@ -197,6 +197,7 @@
     <string name="export_spreadsheet">גיליון</string>
     <string name="export_spreadsheet_hint">כל הבדיקות. לשמירה או לשיתוף.</string>
     <string name="image_export_hint">תמונה אחת. בוחרים מה יופיע בה.</string>
+    <string name="road_number">כביש %1$s</string>
     <string name="street_pages_hint">תמונות מקרוב עם שמות רחובות</string>
     <string name="export_csv_hint">בוחרים תיקייה בטלפון.</string>
     <string name="share_csv_hint">שולחים באפליקציה אחרת.</string>

@@ -56,7 +56,7 @@ internal fun findWeakAreaDetails(
     }.map(::weakAreaStreetWindow)
     val streets = if (windows.isNotEmpty()) {
         try {
-            loadNamedStreets(context, windows)
+            loadNamedStreets(context, windows.asSequence().flatMap { it.tiles() }.toSet())
         } catch (_: IOException) {
             null
         }

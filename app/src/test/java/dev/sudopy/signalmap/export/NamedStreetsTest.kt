@@ -26,7 +26,7 @@ class NamedStreetsTest {
     @Test
     fun arabicName() = assertEquals("ديزنغوف", nearest())
 
-    @Test fun noStreetInTheSea() = assertNull(loadNamedStreets(context, listOf(sea)).nearest(sea))
+    @Test fun noStreetInTheSea() = assertNull(loadNamedStreets(context, sea.tiles().toSet()).nearest(sea))
 
-    private fun nearest() = loadNamedStreets(context, listOf(telAviv)).nearest(telAviv)
+    private fun nearest() = loadNamedStreets(context, telAviv.tiles().toSet()).nearest(telAviv)
 }

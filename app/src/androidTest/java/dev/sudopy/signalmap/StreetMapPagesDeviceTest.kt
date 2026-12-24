@@ -21,6 +21,7 @@ import dev.sudopy.signalmap.export.StreetMapStackPng
 import dev.sudopy.signalmap.export.imageSize
 import dev.sudopy.signalmap.export.renderStreetPage
 import dev.sudopy.signalmap.export.streetMapPlan
+import dev.sudopy.signalmap.export.withStreetNames
 import dev.sudopy.signalmap.map.MapLayer
 import dev.sudopy.signalmap.offline.PublishedMapRegions
 import dev.sudopy.signalmap.project.label
@@ -43,10 +44,11 @@ class StreetMapPagesDeviceTest {
         val fixtures = listOf(
             store.save(Check(0, -1, Result.GOOD, 1, mapPoint(32.07587, 34.77145))),
             store.save(Check(0, -1, Result.WEAK, 2, mapPoint(32.07596, 34.77210))),
-            store.save(Check(0, -1, Result.NO_CONTACT, 3, mapPoint(32.25000, 34.77100))),
+            store.save(Check(0, -1, Result.NO_CONTACT, 3, mapPoint(32.112879, 34.902821))),
         )
         try {
-            val plan = streetMapPlan(fixtures, listOf(coast))
+            val plan = streetMapPlan(fixtures, listOf(coast)).withStreetNames(context)
+            assertTrue(plan.pages.all { it.streetNames.isNotEmpty() })
             assertEquals(2, plan.pages.size)
             assertEquals(3, plan.mapped)
             assertEquals(listOf(1, 2), plan.pages.map { it.rows.size })

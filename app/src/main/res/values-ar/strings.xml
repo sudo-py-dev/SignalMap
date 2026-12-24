@@ -206,6 +206,7 @@
     <string name="export_spreadsheet">جدول</string>
     <string name="export_spreadsheet_hint">كل الاختبارات. احفظه أو شاركه.</string>
     <string name="image_export_hint">صورة واحدة. اختر ما يظهر فيها.</string>
+    <string name="road_number">طريق %1$s</string>
     <string name="street_pages_hint">صور مقرّبة مع أسماء الشوارع</string>
     <string name="export_csv_hint">اختر مجلدًا على هذا الهاتف.</string>
     <string name="share_csv_hint">أرسله عبر تطبيق آخر.</string>

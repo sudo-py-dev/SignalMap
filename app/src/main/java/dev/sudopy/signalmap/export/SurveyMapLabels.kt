@@ -11,6 +11,8 @@ import dev.sudopy.signalmap.map.MapLayer
 import dev.sudopy.signalmap.map.MapName
 import dev.sudopy.signalmap.ui.style
 
+private const val LABEL_INSET = 12f
+
 /** A static, full-width PNG has room for smaller street names than the phone's live map. */
 internal fun maxSurveyLabelRank(longitudeSpan: Double): Int = when {
     longitudeSpan > 1.5 -> 0
@@ -39,19 +41,33 @@ internal fun Canvas.drawSurveyMapNames(
     }
     val halo = (if (dark) MapLabelStyle.haloDark else MapLabelStyle.haloLight).toArgb()
     val ink = (if (dark) MapLabelStyle.inkDark else MapLabelStyle.inkLight).toArgb()
-    for ((name, point) in anchors) {
-        if (name.text in seen) continue
+    fun box(name: MapName, point: PointF): RectF {
         paint.textSize = when (name.rank) {
             5 -> if (detailedStreets) MapLabelStyle.surveyDetailStreetSize else MapLabelStyle.surveyStreetSize
             4 -> if (detailedStreets) MapLabelStyle.surveyDetailStreetSize else MapLabelStyle.surveyDistrictSize
             else -> MapLabelStyle.surveyPlaceSize
         }
         paint.typeface = if (detailedStreets || name.rank < 4) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        val baseline = point.y - (paint.ascent() + paint.descent()) / 2
         val halfWidth = paint.measureText(name.text) / 2 + 5f
-        val box = RectF(point.x - halfWidth, baseline + paint.ascent() - 3f, point.x + halfWidth, baseline + paint.descent() + 3f)
+        val halfHeight = (paint.descent() - paint.ascent()) / 2 + 3f
+        return RectF(point.x - halfWidth, point.y - halfHeight, point.x + halfWidth, point.y + halfHeight)
+    }
+    fun print(name: MapName, box: RectF) {
+        val baseline = box.centerY() - (paint.ascent() + paint.descent()) / 2
+        paint.style = Paint.Style.STROKE
+        paint.color = halo
+        drawText(name.text, box.centerX(), baseline, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = ink
+        drawText(name.text, box.centerX(), baseline, paint)
+        occupied.add(box)
+        seen.add(name.text)
+    }
+    for ((name, point) in anchors) {
+        if (name.text in seen) continue
+        val box = box(name, point)
         // Leave clear space at the rounded clip and around the small marker, without wasting the whole pin area.
-        if (box.left < 12f || box.top < 12f || box.right > areaWidth - 12f || box.bottom > areaHeight - 12f) continue
+        if (box.left < LABEL_INSET || box.top < LABEL_INSET || box.right > areaWidth - LABEL_INSET || box.bottom > areaHeight - LABEL_INSET) continue
         if (occupied.any { RectF.intersects(it, box) }) continue
         // On a wide street page a name anchored near its own check must still
         // print, so only the dot itself (radius 7 plus outline) is kept clear.
@@ -64,13 +80,14 @@ internal fun Canvas.drawSurveyMapNames(
         ) {
             continue
         }
-        paint.style = Paint.Style.STROKE
-        paint.color = halo
-        drawText(name.text, point.x, baseline, paint)
-        paint.style = Paint.Style.FILL
-        paint.color = ink
-        drawText(name.text, point.x, baseline, paint)
-        occupied.add(box)
-        seen.add(name.text)
+        print(name, box)
     }
+    // A street page always gets a name. Without a free place, the one nearest to a check moves in from the edge.
+    val (name, point) = anchors.firstOrNull().takeIf { detailedStreets && seen.isEmpty() } ?: return
+    val box = box(name, point)
+    box.offset(
+        maxOf(LABEL_INSET - box.left, minOf(0f, areaWidth - LABEL_INSET - box.right)),
+        maxOf(LABEL_INSET - box.top, minOf(0f, areaHeight - LABEL_INSET - box.bottom)),
+    )
+    print(name, box)
 }

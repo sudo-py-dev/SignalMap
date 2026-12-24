@@ -34,7 +34,7 @@ internal suspend fun renderStreetPage(context: Context, page: StreetMapPage, arc
             it,
             layer,
             page.rows,
-            detailedStreets = true,
+            streetNames = page.streetNames,
             viewport = page.viewport,
             snapshotScale = scale,
             snapshotWidthUnits = widthUnits,

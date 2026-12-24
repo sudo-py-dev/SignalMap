@@ -1,4 +1,4 @@
-"""Build the index of named streets for weak areas from the same OSM extract as names.bin."""
+"""Build the lines of named streets, or with --numbers of roads that only have a number, from the same OSM extract as names.bin."""
 import gzip
 import sys
 import unicodedata
@@ -17,10 +17,14 @@ ROADS = {
     'footway', 'cycleway', 'road', 'steps', 'corridor', 'bridleway',
 }
 
+# The same roads as route-refs.bin.
+NUMBERED = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary'}
+
 
 class Extract(osmium.SimpleHandler):
-    def __init__(self):
+    def __init__(self, numbers):
         super().__init__()
+        self.numbers = numbers
         self.parents = {}
         self.named_nodes = {}
         self.names = {}
@@ -40,6 +44,10 @@ class Extract(osmium.SimpleHandler):
         if not any(29.39 <= node.location.lat <= 33.35 and 34.09 <= node.location.lon <= 35.97 for node in way.nodes):
             return
         names = tuple(' '.join(way.tags.get(tag, '').split()) for tag in ('name', 'name:en', 'name:he', 'name:ar'))
+        if self.numbers:
+            if any(names) or way.tags['highway'] not in NUMBERED:
+                return
+            names = (way.tags.get('ref', '').strip(), '', '', '')
         if not names[0]:
             return
         self.parents[way.id] = way.id
@@ -101,7 +109,7 @@ def write(output, streets, ways):
 
 
 if __name__ == '__main__':
-    extract = Extract()
+    extract = Extract('--numbers' in sys.argv)
     extract.apply_file(sys.argv[1], locations=True, idx='flex_mem')
     with open(sys.argv[2], 'wb') as target, gzip.GzipFile(filename='', mode='wb', fileobj=target, mtime=0) as output:
         write(output, *extract.streets())

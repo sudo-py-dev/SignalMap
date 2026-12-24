@@ -6,6 +6,7 @@ All notable changes to SignalMap are listed here.
 
 ## [0.3.1] - 2026-12-24
 
+- **Names on street map pages:** long streets are named where you see them, and roads like 90 show their number. A page with nothing to name shows a wider area.
 - **A much smaller app.** Street map pages and the map image work as before.
 - The **Nearby streets** list in Map image is gone. Weak areas still show the nearest street or town.
 - The app is now for ARM processors, which almost all phones and tablets have. A few devices with an Intel processor may not be able to install it.

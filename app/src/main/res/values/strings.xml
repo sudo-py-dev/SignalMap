@@ -197,6 +197,7 @@
     <string name="export_spreadsheet">Spreadsheet</string>
     <string name="export_spreadsheet_hint">All checks. Save it or share it.</string>
     <string name="image_export_hint">One picture. Choose what it shows.</string>
+    <string name="road_number">Road %1$s</string>
     <string name="street_pages_hint">Close-up pictures with street names</string>
     <string name="export_csv_hint">Choose a folder on this phone.</string>
     <string name="share_csv_hint">Send it with another app.</string>

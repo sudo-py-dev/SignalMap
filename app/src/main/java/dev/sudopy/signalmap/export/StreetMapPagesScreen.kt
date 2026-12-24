@@ -31,7 +31,9 @@ import dev.sudopy.signalmap.ui.GlassOutlinedAction
 import dev.sudopy.signalmap.ui.GlassToolbar
 import dev.sudopy.signalmap.ui.isLargeText
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
@@ -42,7 +44,11 @@ internal fun StreetMapPagesScreen(rows: List<Check>, active: File?, directory: F
         PublishedMapRegions.mapNotNull { region -> region.installedFile(directory)?.let { region to it } }
             .sortedByDescending { (_, file) -> file == active }.toMap()
     }
-    val plan = remember(rows, archives) { streetMapPlan(rows, archives.keys.toList()) }
+    val positions = remember(rows, archives) { streetMapPlan(rows, archives.keys.toList()) }
+    val named by produceState<StreetMapPlan?>(null, positions, context) {
+        value = withContext(Dispatchers.IO) { positions.withStreetNames(context) }
+    }
+    val plan = named ?: positions
     val pages = plan.pages
     var pageNumber by rememberSaveable { mutableIntStateOf(0) }
     val page = pages.getOrNull(pageNumber)
@@ -55,7 +61,7 @@ internal fun StreetMapPagesScreen(rows: List<Check>, active: File?, directory: F
     var completed by remember { mutableStateOf(false) }
 
     LaunchedEffect(plan, pageNumber, context, layer) {
-        if (page == null) return@LaunchedEffect
+        if (page == null || named == null) return@LaunchedEffect
         try {
             preview = renderStreetPage(context, page, page.region?.let(archives::get), layer)
         } catch (error: CancellationException) {

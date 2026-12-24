@@ -62,7 +62,8 @@ internal suspend fun snapshotSurveyBasemap(
     archive: File,
     layer: MapLayer,
     rows: List<Check>,
-    detailedStreets: Boolean = false,
+    // Street pages name the streets themselves, where each one is visible.
+    streetNames: List<MapName>? = null,
     viewport: OfflineRegionBounds? = null,
     snapshotScale: Int = SNAPSHOT_SCALE,
     // Street pages pass their full-bleed canvas size and a small padding, so
@@ -72,6 +73,7 @@ internal suspend fun snapshotSurveyBasemap(
     snapshotPaddingUnits: Int = 40,
     snapshotBottomPaddingUnits: Int = 55,
 ): SurveyBasemap? {
+    val detailedStreets = streetNames != null
     val located = rows.mapNotNull { check -> check.fix?.let { check.id to LatLng(it.latitude, it.longitude) } }
     val bounds = mapRegionFor(archive)?.bounds ?: return null
     if ((located.isEmpty() && viewport == null) || located.any { (_, p) -> !bounds.includes(p.latitude, p.longitude) }) return null
@@ -114,10 +116,8 @@ internal suspend fun snapshotSurveyBasemap(
         maxOf(visible.latitudeSouth, bounds.south),
         maxOf(visible.longitudeWest, bounds.west),
     )
-    // Street pages exist to show street names, so minor streets (rank 5) are
-    // always candidates there; collision layout decides what actually prints.
     val maxRank = if (detailedStreets) 5 else maxSurveyLabelRank(visible.longitudeEast - visible.longitudeWest)
-    val inside = names.filter { it.latitude in covered.latitudeSouth..covered.latitudeNorth && it.longitude in covered.longitudeWest..covered.longitudeEast }
+    val inside = (if (streetNames == null) names else names.filter { it.rank < MAIN_ROAD_RANK } + streetNames).filter { it.latitude in covered.latitudeSouth..covered.latitudeNorth && it.longitude in covered.longitudeWest..covered.longitudeEast }
     // Places first so they win any overlap. On wide areas, add the names of the main roads closest to the checks,
     // a limited number, so the image reads like a road map without filling up with text.
     val mainRoads = if (maxRank >= MAIN_ROAD_RANK) {
