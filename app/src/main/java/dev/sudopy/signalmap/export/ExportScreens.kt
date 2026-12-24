@@ -83,13 +83,9 @@ internal fun MapImageScreen(
         saveFailed = saver.failed,
         initialLayers = preferences.imageLayers(maps.archive != null),
         onShare = { actions.sharePicture(it, ShareFormat.PNG.filename) },
-        onShareStreet = { picture, page -> actions.sharePicture(picture, streetListFilename(page)) },
-        onExportStreet = { picture, page -> save(picture, streetListFilename(page)) },
         onExport = { save(it, ShareFormat.PNG.filename) },
     )
 }
-
-private fun streetListFilename(page: Int) = "SignalMap-streets-$page.png"
 
 @Composable
 internal fun StreetPagesScreen(store: CheckStore, projectId: Long, maps: OfflineMaps, layer: MapLayer, onBack: () -> Unit, onMaps: () -> Unit) = WithAllChecks(store, projectId, R.string.street_pages_export, onBack) { checks ->

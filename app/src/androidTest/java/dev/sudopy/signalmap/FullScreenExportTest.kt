@@ -55,14 +55,8 @@ class FullScreenExportTest {
         rule.onNodeWithText(context.getString(R.string.image_layers)).assertIsDisplayed().performClick()
         rule.onNodeWithText(context.getString(R.string.medium)).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText(context.getString(R.string.image_grid)).performScrollTo().performClick()
-        val nearby = context.getString(R.string.image_nearby_streets)
-        val distances = context.getString(R.string.image_street_distances)
-        rule.onNodeWithText(distances).assertDoesNotExist()
-        rule.onNodeWithText(nearby).performScrollTo().assertIsDisplayed().performClick()
-        rule.onNodeWithText(distances).performScrollTo().assertIsDisplayed().performClick()
         rule.onNodeWithText(context.getString(R.string.image_show)).assertIsDisplayed().performClick()
         waitForPreview()
-        rule.onNodeWithText(context.getString(R.string.image_street_map_required)).assertIsDisplayed()
         preview.performTouchInput {
             val spread = Offset(center.x * 0.2f, 0f)
             down(0, center - spread)
@@ -83,7 +77,7 @@ class FullScreenExportTest {
             assertTrue(image === shared)
             assertEquals(SURVEY_IMAGE_WIDTH, image.width)
             assertEquals(SURVEY_IMAGE_HEIGHT, image.height)
-            assertTrue(image.sameAs(renderSurveyExport(context, rows, ImageLayers(grid = false)).map))
+            assertTrue(image.sameAs(renderSurveyExport(context, rows, ImageLayers(grid = false))))
         }
         rule.onNodeWithContentDescription(context.getString(R.string.back)).performClick()
         rule.runOnIdle { assertTrue(dismissed) }

@@ -60,12 +60,6 @@ internal fun ImageLayerOptions(
                 GlassToggleRow(null, stringResource(R.string.image_grid), layers.grid) { onLayers(layers.copy(grid = it)) }
                 GlassToggleRow(null, stringResource(R.string.image_rssi), layers.rssi) { onLayers(layers.copy(rssi = it)) }
                 GlassToggleRow(null, stringResource(R.string.image_coordinate_layer), layers.coordinates) { onLayers(layers.copy(coordinates = it)) }
-                GlassToggleRow(null, stringResource(R.string.image_nearby_streets), layers.nearbyStreets, hint = stringResource(R.string.image_street_hint)) {
-                    onLayers(layers.copy(nearbyStreets = it))
-                }
-                if (layers.nearbyStreets) {
-                    GlassToggleRow(null, stringResource(R.string.image_street_distances), layers.streetDistances) { onLayers(layers.copy(streetDistances = it)) }
-                }
             }
         }
         GlassAction(

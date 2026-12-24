@@ -325,7 +325,7 @@ class MapsIntegrationTest {
         val map = runBlocking(Dispatchers.Main) { snapshotSurveyBasemap(context, archive, MapLayer.STREET, checks) }
         requireNotNull(map)
         assertTrue(map.points.size == 3)
-        val image = renderSurveyExport(context, checks, ImageLayers(grid = false), map).map
+        val image = renderSurveyExport(context, checks, ImageLayers(grid = false), map)
         // Map dots carry no glyph, so the center pixel is the status color.
         val frameWidth = SurveyExport.width - 2 * SurveyExport.margin
         checks.forEach { check ->

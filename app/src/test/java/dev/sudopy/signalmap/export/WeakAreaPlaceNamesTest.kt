@@ -11,19 +11,17 @@ import org.junit.Test
 class WeakAreaPlaceNamesTest {
     private val center = StreetPoint(32.0, 35.0)
 
-    @Test fun closestNamedCenterlineBeatsFurtherRoadAndSkipsUnnamedSegment() {
-        val roads = SurveyRoadIndex(mapOf(1L to SurveyRoadName("Nearest Street"), 2L to SurveyRoadName("Further Street")))
-        roads.add(segment(0, 32.0))
-        roads.add(segment(1, 32.0002))
-        roads.add(segment(2, 32.0004))
-        assertEquals("Nearest Street", roads.nearestWeakAreaStreet(center))
+    @Test fun closestStreetBeatsFurtherStreet() {
+        val streets = NamedStreets(listOf("Nearest Street", "Further Street"))
+        streets.add(segment(1, 32.0004))
+        streets.add(segment(0, 32.0002))
+        assertEquals("Nearest Street", streets.nearest(weakAreaStreetWindow(center)))
     }
 
-    @Test fun distantOrUnnamedStreetDoesNotProduceLabel() {
-        val roads = SurveyRoadIndex(mapOf(1L to SurveyRoadName("Distant Street")))
-        roads.add(segment(0, 32.0))
-        roads.add(segment(1, 32.002))
-        assertNull(roads.nearestWeakAreaStreet(center))
+    @Test fun distantStreetDoesNotProduceLabel() {
+        val streets = NamedStreets(listOf("Distant Street"))
+        streets.add(segment(0, 32.002))
+        assertNull(streets.nearest(weakAreaStreetWindow(center)))
     }
 
     @Test fun cityFallbackUsesClosestCityOrTownRatherThanRoadOrNeighborhood() {
@@ -44,5 +42,5 @@ class WeakAreaPlaceNamesTest {
         assertEquals(StreetPoint(31.0, -180.0), area.checkCenter())
     }
 
-    private fun segment(id: Long, lat: Double) = StreetSegment(id, StreetPoint(lat, 34.997), StreetPoint(lat, 35.003))
+    private fun segment(id: Int, lat: Double) = StreetSegment(id, StreetPoint(lat, 34.997), StreetPoint(lat, 35.003))
 }

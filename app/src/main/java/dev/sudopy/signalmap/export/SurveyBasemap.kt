@@ -37,7 +37,6 @@ internal data class SurveyBasemap(
     val points: Map<Long, PointF>,
     val visible: LatLngBounds? = null,
     val covered: LatLngBounds? = null,
-    val printedNames: Set<String> = emptySet(),
 )
 
 /** North-up MapLibre image: longitude is linear and latitude follows Web Mercator. */
@@ -152,7 +151,7 @@ internal suspend fun snapshotSurveyBasemap(
         // Labels are laid out in 1x units and drawn at the snapshot's pixel density.
         val canvas = Canvas(image)
         canvas.scale(k, k)
-        val printed = canvas.drawSurveyMapNames(
+        canvas.drawSurveyMapNames(
             anchors.map { (name, pixel) -> name to PointF(pixel.x / k, pixel.y / k) },
             layer,
             points.values.map { PointF(it.x / k, it.y / k) },
@@ -160,6 +159,6 @@ internal suspend fun snapshotSurveyBasemap(
             image.height / k,
             detailedStreets,
         )
-        SurveyBasemap(image, points, visible, covered, printed.flatMap { listOf(it.text) + it.aliases.split('\t') }.filter { it.isNotBlank() }.map(::streetNameKey).toSet())
+        SurveyBasemap(image, points, visible, covered)
     }
 }

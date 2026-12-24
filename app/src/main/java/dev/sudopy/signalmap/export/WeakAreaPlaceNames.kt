@@ -16,10 +16,6 @@ internal fun WeakArea.checkCenter(): StreetPoint? {
 
 internal fun weakAreaStreetWindow(point: StreetPoint) = StreetWindow(point, STREET_RADIUS_METERS)
 
-internal fun SurveyRoadIndex.nearestWeakAreaStreet(point: StreetPoint): String? = distances(weakAreaStreetWindow(point)).entries
-    .asSequence().mapNotNull { (id, distance) -> name(id)?.label?.takeIf(String::isNotBlank)?.let { it to distance } }
-    .minWithOrNull(compareBy<Pair<String, Double>> { it.second }.thenBy { it.first })?.first
-
 internal fun nearestWeakAreaCity(point: StreetPoint, names: List<MapName>): String? = names.asSequence()
     .filter { it.rank in 0..1 && it.text.isNotBlank() }
     .map { name ->

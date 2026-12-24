@@ -31,7 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private data class RenderedSurvey(val layers: ImageLayers, val export: SurveyImageResult, val hasBasemap: Boolean)
+private data class RenderedSurvey(val layers: ImageLayers, val export: Bitmap, val hasBasemap: Boolean)
 
 @Composable
 internal fun ImageExportScreen(
@@ -44,8 +44,6 @@ internal fun ImageExportScreen(
     saveFailed: Boolean = false,
     initialLayers: ImageLayers = ImageLayers(grid = archive == null),
     onShare: (Bitmap) -> Unit,
-    onShareStreet: (Bitmap, Int) -> Unit = { bitmap, _ -> onShare(bitmap) },
-    onExportStreet: ((Bitmap, Int) -> Unit)? = null,
     onExport: (Bitmap) -> Unit,
 ) {
     val context = LocalContext.current
@@ -55,13 +53,7 @@ internal fun ImageExportScreen(
     var rendered by remember(rows, context, archive, mapLayer, mapOption) { mutableStateOf<RenderedSurvey?>(null) }
     val requestedLayers = layers
     val current = rendered?.takeIf { it.layers == requestedLayers }
-    val pages = current?.export?.streetPages.orEmpty()
-    var streetPage by remember(current) { mutableIntStateOf(-1) }
-    var streetBitmap by remember(current, streetPage) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(current, streetPage) {
-        streetBitmap = withContext(Dispatchers.Default) { pages.getOrNull(streetPage)?.render() }
-    }
-    val preview = if (streetPage >= 0) streetBitmap else current?.export?.map
+    val preview = current?.export
     val canExport = preview != null && !sharing && rows.any { it.fix != null && it.result in layers.statuses }
     var background by remember(rows, layers.statuses, context, archive, mapLayer, mapOption) {
         mutableStateOf<SurveyBasemap?>(null)
@@ -77,7 +69,7 @@ internal fun ImageExportScreen(
             backgroundLoaded = true
         }
         val map = background
-        rendered = withContext(if (requestedLayers.nearbyStreets || requestedLayers.weakAreas) Dispatchers.IO else Dispatchers.Default) {
+        rendered = withContext(if (requestedLayers.weakAreas) Dispatchers.IO else Dispatchers.Default) {
             RenderedSurvey(requestedLayers, renderSurveyExport(context, rows, requestedLayers, map), map != null)
         }
     }
@@ -85,7 +77,6 @@ internal fun ImageExportScreen(
     val back = {
         when {
             showLayers -> showLayers = false
-            streetPage >= 0 -> streetPage = -1
             else -> onDismiss()
         }
     }
@@ -96,7 +87,6 @@ internal fun ImageExportScreen(
                 Text(
                     when {
                         showLayers -> stringResource(R.string.image_layers)
-                        streetPage >= 0 -> stringResource(R.string.image_street_page, streetPage + 1, pages.size)
                         else -> stringResource(R.string.image_export)
                     },
                     maxLines = 1,
@@ -111,7 +101,7 @@ internal fun ImageExportScreen(
             actions = {
                 if (!showLayers) {
                     GlassIconButton(onClick = {
-                        preview?.let { if (streetPage >= 0) onShareStreet(it, streetPage + 1) else onShare(it) }
+                        preview?.let(onShare)
                     }, enabled = canExport) {
                         Icon(Icons.Outlined.Share, stringResource(R.string.share_png))
                     }
@@ -133,17 +123,6 @@ internal fun ImageExportScreen(
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.spaceL, vertical = Dimens.spaceM), verticalArrangement = Arrangement.spacedBy(Dimens.spaceS)) {
                 if (mapOption && current?.hasBasemap == false) Text(stringResource(R.string.osm_export_fallback))
-                if (streetPage < 0) {
-                    current?.export?.streetNote?.let {
-                        Text(stringResource(it), style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                if (pages.isNotEmpty() && streetPage < 0) {
-                    GlassOutlinedAction(onClick = { streetPage = 0 }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.image_street_open))
-                    }
-                }
-                if (streetPage >= 0) PageButtons(streetPage, pages.size) { streetPage = it }
                 if (saveFailed) Text(stringResource(R.string.image_error), color = MaterialTheme.colorScheme.error)
                 Text(stringResource(R.string.image_privacy), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 Row(
@@ -151,20 +130,16 @@ internal fun ImageExportScreen(
                     horizontalArrangement = Arrangement.spacedBy(Dimens.spaceS),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    GlassOutlinedAction(onClick = {
-                        if (streetPage >= 0) streetPage = -1 else showLayers = true
-                    }, modifier = Modifier.weight(1f)) {
-                        if (streetPage < 0) {
-                            Icon(Icons.Outlined.Tune, null, Modifier.size(Dimens.selectionIcon))
-                            Spacer(Modifier.width(Dimens.spaceS))
-                        }
-                        Text(stringResource(if (streetPage >= 0) R.string.image_export else R.string.image_layers), textAlign = TextAlign.Center)
+                    GlassOutlinedAction(onClick = { showLayers = true }, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Outlined.Tune, null, Modifier.size(Dimens.selectionIcon))
+                        Spacer(Modifier.width(Dimens.spaceS))
+                        Text(stringResource(R.string.image_layers), textAlign = TextAlign.Center)
                     }
                     GlassAction(
                         onClick = {
                             preview?.let {
                                 view.signalHaptic()
-                                if (streetPage >= 0 && onExportStreet != null) onExportStreet(it, streetPage + 1) else onExport(it)
+                                onExport(it)
                             }
                         },
                         enabled = canExport && !saving,

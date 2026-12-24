@@ -1,15 +1,17 @@
 package dev.sudopy.signalmap.export
 
 import android.content.Context
+import dev.sudopy.signalmap.data.GpsFix
 import dev.sudopy.signalmap.map.METERS_PER_DEGREE
 import java.io.DataInputStream
+import java.io.IOException
 import java.util.zip.GZIPInputStream
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
 
 private const val TILE_DEGREES = 0.002
-private const val COORDINATE_SCALE = 1_000_000.0
+private const val COORDINATE_SCALE = 100_000.0
 
 internal data class StreetPoint(val latitude: Double, val longitude: Double) {
     fun distanceTo(other: StreetPoint): Double {
@@ -18,7 +20,9 @@ internal data class StreetPoint(val latitude: Double, val longitude: Double) {
     }
 }
 
-internal data class StreetSegment(val road: Long, val from: StreetPoint, val to: StreetPoint) {
+internal fun GpsFix.streetPoint(): StreetPoint? = StreetPoint(latitude, longitude).takeIf { latitude in -90.0..90.0 && longitude in -180.0..180.0 }
+
+internal data class StreetSegment(val street: Int, val from: StreetPoint, val to: StreetPoint) {
     fun distanceTo(point: StreetPoint): Double {
         val scale = longitudeScale(point.latitude)
         val x = (from.longitude - point.longitude) * scale
@@ -49,12 +53,9 @@ private fun streetTiles(south: Double, north: Double, west: Double, east: Double
     }
 }
 
-internal data class SurveyRoadName(val label: String, val keys: Set<String> = setOf(streetNameKey(label)))
-
-internal class SurveyRoadIndex(private val names: Map<Long, SurveyRoadName>, private val wanted: Set<Long>? = null) {
+/** The streets that have a name, by street number. */
+internal class NamedStreets(private val names: List<String>, private val wanted: Set<Long>? = null) {
     private val tiles = mutableMapOf<Long, MutableList<StreetSegment>>()
-
-    fun name(road: Long): SurveyRoadName? = names[road]
 
     fun add(segment: StreetSegment) {
         val a = segment.from
@@ -64,54 +65,41 @@ internal class SurveyRoadIndex(private val names: Map<Long, SurveyRoadName>, pri
         }
     }
 
-    fun distances(window: StreetWindow): Map<Long, Double> {
-        val distances = mutableMapOf<Long, Double>()
-        for (tile in window.tiles()) {
-            for (segment in tiles[tile].orEmpty()) {
-                val distance = segment.distanceTo(window.point)
-                if (distance <= window.radiusMeters && distance < (distances[segment.road] ?: Double.POSITIVE_INFINITY)) {
-                    distances[segment.road] = distance
-                }
-            }
-        }
-        return distances
-    }
+    fun nearest(window: StreetWindow): String? = window.tiles().flatMap { tiles[it].orEmpty() }
+        .map { names[it.street] to it.distanceTo(window.point) }
+        .filter { (name, distance) -> name.isNotBlank() && distance <= window.radiusMeters }
+        .minWithOrNull(compareBy<Pair<String, Double>> { it.second }.thenBy { it.first })?.first
 }
 
-/** Only tiles relevant to this export are retained. Unnamed centerlines are matching competitors. */
-internal fun loadSurveyRoadIndex(context: Context, windows: List<StreetWindow>): SurveyRoadIndex {
-    val wanted = windows.asSequence().flatMap { it.tiles() }.toSet()
-    val locale = context.resources.configuration.locales[0].language
-    val nameColumn = when (locale) {
+/** Keeps only the streets inside [windows]. map-data/make-named-streets.py writes the file. */
+internal fun loadNamedStreets(context: Context, windows: List<StreetWindow>): NamedStreets {
+    val nameColumn = when (context.resources.configuration.locales[0].language) {
         "he", "iw" -> 2
         "ar" -> 3
         else -> 1
     }
-    return DataInputStream(GZIPInputStream(context.assets.open("osm/street-geometry.bin"), 64 * 1024).buffered(64 * 1024)).use { input ->
-        check(input.readInt() == 0x53524732)
-        fun readName(): String = ByteArray(input.readUnsignedShort()).also { input.readFully(it) }.toString(Charsets.UTF_8)
-        val names = buildMap {
-            repeat(input.readInt()) {
-                val key = input.readLong()
-                val labels = List(4) { readName() }
-                put(key, SurveyRoadName(labels[nameColumn].ifBlank { labels[0] }, labels.filter { it.isNotBlank() }.map(::streetNameKey).toSet()))
-            }
+    return DataInputStream(GZIPInputStream(context.assets.open("osm/named-streets.bin"), 64 * 1024).buffered(64 * 1024)).use { input ->
+        check(input.readInt() == 0x53524733)
+        val names = List(input.readNumber()) {
+            val labels = List(4) { ByteArray(input.readNumber()).also(input::readFully).toString(Charsets.UTF_8) }
+            labels[nameColumn].ifBlank { labels[0] }
         }
-        SurveyRoadIndex(names, wanted).apply {
-            repeat(input.readInt()) {
-                val road = input.readLong()
-                val points = input.readInt()
-                var latitude = 0
-                var longitude = 0
-                fun point(): StreetPoint {
-                    latitude += input.readCoordinateDelta()
-                    longitude += input.readCoordinateDelta()
-                    return StreetPoint(latitude / COORDINATE_SCALE, longitude / COORDINATE_SCALE)
-                }
+        val wanted = windows.asSequence().flatMap { it.tiles() }.toSet()
+        NamedStreets(names, wanted).apply {
+            var latitude = 0
+            var longitude = 0
+            fun point(): StreetPoint {
+                latitude += input.readDistance()
+                longitude += input.readDistance()
+                return StreetPoint(latitude / COORDINATE_SCALE, longitude / COORDINATE_SCALE)
+            }
+            repeat(input.readNumber()) {
+                val street = input.readNumber()
+                val points = input.readNumber()
                 var from = point()
                 repeat(points - 1) {
                     val to = point()
-                    add(StreetSegment(road, from, to))
+                    add(StreetSegment(street, from, to))
                     from = to
                 }
             }
@@ -119,12 +107,14 @@ internal fun loadSurveyRoadIndex(context: Context, windows: List<StreetWindow>):
     }
 }
 
-private fun DataInputStream.readCoordinateDelta(): Int {
-    var encoded = 0
+private fun DataInputStream.readNumber(): Int {
+    var number = 0
     for (shift in 0..28 step 7) {
         val byte = readUnsignedByte()
-        encoded = encoded or ((byte and 127) shl shift)
-        if (byte < 128) return (encoded ushr 1) xor -(encoded and 1)
+        number = number or ((byte and 127) shl shift)
+        if (byte < 128) return number
     }
-    error("Invalid street geometry coordinate")
+    throw IOException("Invalid number in the street file")
 }
+
+private fun DataInputStream.readDistance(): Int = readNumber().let { (it ushr 1) xor -(it and 1) }

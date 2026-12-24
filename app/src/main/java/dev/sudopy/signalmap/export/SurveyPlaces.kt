@@ -30,12 +30,10 @@ internal fun placeChecks(plotted: List<PlotPoint>, map: RectF, basemap: SurveyBa
     }
 }
 
-/** The weak areas of one image with the street or place name for each, and the unlabeled streets near them. */
+/** The weak areas of one image with the street or place name for each. */
 internal data class WeakAreaDetails(
     val areas: List<WeakArea>,
     val labels: List<String?>,
-    val streets: List<NearbySurveyStreet>,
-    val streetNote: Int?,
 )
 
 internal fun findWeakAreaDetails(
@@ -46,47 +44,24 @@ internal fun findWeakAreaDetails(
     map: RectF,
     reach: Float,
     basemap: SurveyBasemap?,
-    testRoads: SurveyRoadIndex?,
 ): WeakAreaDetails {
-    val areas = if (layers.weakAreas || layers.nearbyStreets) weakAreas(placed, link = reach, padding = SurveyExport.weakAreaPadding) else emptyList()
-    val circles = if (layers.nearbyStreets && basemap != null) {
-        areas.mapIndexedNotNull { index, area ->
-            val center = basemap.streetPointAt(area.x, area.y, map.width(), map.height()) ?: return@mapIndexedNotNull null
-            val fixes = area.checks.mapNotNull { it.fix?.streetPoint() }.distinct()
-            if (fixes.size < 2) return@mapIndexedNotNull null
-            val radius = fixes.maxOf { it.distanceTo(center) }
-            SurveyStreetCircle(index + 1, center, radius, area.checks)
-        }
-    } else {
-        emptyList()
-    }
+    val areas = if (layers.weakAreas) weakAreas(placed, link = reach, padding = SurveyExport.weakAreaPadding) else emptyList()
     val labelPoints = if (layers.weakAreas) {
         areas.map { area -> basemap?.streetPointAt(area.x, area.y, map.width(), map.height()) ?: area.checkCenter() }
     } else {
         emptyList()
     }
-    val windows = buildList {
-        if (circles.isNotEmpty()) addAll(surveyStreetWindows(circles, rows))
-        labelPoints.filterNotNull().filter { point ->
-            PublishedMapRegions.any { it.bounds.includes(point.latitude, point.longitude) }
-        }.mapTo(this, ::weakAreaStreetWindow)
-    }
-    val roads = if (windows.isNotEmpty()) {
+    val windows = labelPoints.filterNotNull().filter { point ->
+        PublishedMapRegions.any { it.bounds.includes(point.latitude, point.longitude) }
+    }.map(::weakAreaStreetWindow)
+    val streets = if (windows.isNotEmpty()) {
         try {
-            testRoads ?: loadSurveyRoadIndex(context, windows)
+            loadNamedStreets(context, windows)
         } catch (_: IOException) {
             null
         }
     } else {
         null
-    }
-    val streets = if (roads != null && basemap != null) streetsAtWeakCircles(circles, rows, roads, basemap.printedNames) else emptyList()
-    val streetNote = when {
-        !layers.nearbyStreets || streets.isNotEmpty() -> null
-        basemap == null -> R.string.image_street_map_required
-        circles.isEmpty() -> R.string.image_street_no_circles
-        roads == null -> R.string.image_street_index_unavailable
-        else -> R.string.image_street_none
     }
     val cityNames by lazy {
         try {
@@ -95,6 +70,6 @@ internal fun findWeakAreaDetails(
             emptyList()
         }
     }
-    val labels = labelPoints.map { point -> point?.let { roads?.nearestWeakAreaStreet(it) ?: nearestWeakAreaCity(it, cityNames) } }
-    return WeakAreaDetails(areas, labels, streets, streetNote)
+    val labels = labelPoints.map { point -> point?.let { streets?.nearest(weakAreaStreetWindow(it)) ?: nearestWeakAreaCity(it, cityNames) } }
+    return WeakAreaDetails(areas, labels)
 }

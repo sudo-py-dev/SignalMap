@@ -25,8 +25,6 @@ internal data class ImageLayers(
     val coverage: Boolean = false,
     val route: Boolean = false,
     val weakAreas: Boolean = false,
-    val nearbyStreets: Boolean = false,
-    val streetDistances: Boolean = false,
 ) : java.io.Serializable
 
 /** The grid is on by default only when there is no street map to show the scale. */
@@ -60,29 +58,20 @@ internal fun projectChecks(checks: List<Check>): List<PlotPoint> {
     }
 }
 
-internal data class SurveyImageResult(
-    val map: Bitmap,
-    val streetPages: List<SurveyStreetFooter> = emptyList(),
-    val streets: List<NearbySurveyStreet> = emptyList(),
-    val streetNote: Int? = null,
-)
-
 internal fun renderSurveyExport(
     context: Context,
     rows: List<Check>,
     layers: ImageLayers,
     basemap: SurveyBasemap? = null,
-    testRoads: SurveyRoadIndex? = null,
-): SurveyImageResult {
+): Bitmap {
     val e = SurveyExport
     val selected = rows.filter { it.result in layers.statuses }
     val plotted = projectChecks(selected)
     val map = RectF(e.margin, e.mapTop, e.width - e.margin, e.mapTop + (e.width - 2 * e.margin) * e.mapAspect)
     val placed = placeChecks(plotted, map, basemap)
     val reach = influenceRadius(placed, e.coverageMinRadius, e.coverageMaxRadius)
-    val weak = findWeakAreaDetails(context, rows, layers, placed, map, reach, basemap, testRoads)
-    val streetLayout = layoutSurveyStreets(context, weak.streets, layers.streetDistances)
-    val bitmap = createBitmap(SURVEY_IMAGE_WIDTH, streetLayout.inline?.imageHeight ?: SURVEY_IMAGE_HEIGHT)
+    val weak = findWeakAreaDetails(context, rows, layers, placed, map, reach, basemap)
+    val bitmap = createBitmap(SURVEY_IMAGE_WIDTH, SURVEY_IMAGE_HEIGHT)
     val canvas = Canvas(bitmap)
     canvas.scale(e.scale, e.scale)
     canvas.drawColor(e.paper.toArgb())
@@ -104,6 +93,5 @@ internal fun renderSurveyExport(
         // The map itself stays unobstructed, and the license address is printed on the export.
         if (basemap != null || weak.labels.any { it != null }) drawCredit(OSM_PNG_CREDIT)
     }
-    streetLayout.inline?.draw(canvas)
-    return SurveyImageResult(bitmap, streetLayout.pages, weak.streets, weak.streetNote)
+    return bitmap
 }

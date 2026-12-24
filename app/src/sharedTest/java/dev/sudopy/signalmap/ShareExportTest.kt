@@ -51,7 +51,7 @@ class ShareExportTest {
                 val contents = requireNotNull(resolver.openInputStream(csv)).bufferedReader().use { it.readText() }
                 assertTrue("GOOD" in contents)
                 assertFalse("WEAK" in contents)
-                val bitmap = renderSurveyExport(context, listOf(check), ImageLayers()).map
+                val bitmap = renderSurveyExport(context, listOf(check), ImageLayers())
                 val png = attachment(context.sharePng(bitmap), "image/png")
                 assertNotEquals(csv, png)
                 val decoded = requireNotNull(resolver.openInputStream(png)).use { BitmapFactory.decodeStream(it) }
