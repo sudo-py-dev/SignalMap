@@ -4,14 +4,17 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.core.content.IntentCompat
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
 import java.util.UUID
 
+@RunWith(AndroidJUnit4::class)
 class ShareExportTest {
     @Test fun sharesOnlyTheSelectedProjectAndRenderedImageWithReadAccess() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

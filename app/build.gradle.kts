@@ -118,6 +118,24 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     lint { warningsAsErrors = false }
+    // Tests that need no real map run on the computer and on a device.
+    sourceSets {
+        getByName("test").kotlin.directories.add("src/sharedTest/java")
+        getByName("androidTest").kotlin.directories.add("src/sharedTest/java")
+    }
+    testOptions.unitTests {
+        isIncludeAndroidResources = true
+        all {
+            it.maxParallelForks = 3
+            it.maxHeapSize = "2g"
+            it.systemProperty("pictures", rootProject.file("build/pictures").path)
+            it.systemProperty("looks", providers.gradleProperty("looks").getOrElse(""))
+            if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+                it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+                it.systemProperty("robolectric.dependency.repo.id", "mirror")
+            }
+        }
+    }
 }
 
 // These host-only configurations are registered by AGP's Unified Test Platform.
@@ -162,6 +180,11 @@ dependencies {
     implementation("org.maplibre.gl:android-sdk:13.8.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.2")
     testImplementation("junit:junit:4.13.2")
+    testImplementation(platform("androidx.compose:compose-bom:2024.06.00"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.test.ext:junit:1.3.0")
+    testImplementation("androidx.test.espresso:espresso-core:3.7.0")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.06.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
