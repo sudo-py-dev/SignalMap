@@ -15,6 +15,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.sudopy.signalmap.data.CHECK_CSV_HEADER
+import dev.sudopy.signalmap.data.Check
+import dev.sudopy.signalmap.data.CheckStore
+import dev.sudopy.signalmap.data.Result
+import dev.sudopy.signalmap.data.mapPoint
+import dev.sudopy.signalmap.map.close
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -41,13 +47,9 @@ class CsvPickerTest {
         val invalid = fixture(invalidName, "$CHECK_CSV_HEADER\n${pinned.replace(",GOOD,", ",MEDIUM,")}\n$malformed\n")
         try {
             ActivityScenario.launch(MainActivity::class.java).use {
-                val later = context.getString(R.string.location_later)
                 val more = context.getString(R.string.more)
                 rule.waitUntil(15000) {
-                    rule.onAllNodes(hasText(later) or hasContentDescription(more)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
-                }
-                if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()) {
-                    rule.onNodeWithText(later).performClick()
+                    rule.onAllNodes(hasContentDescription(more)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
                 }
                 rule.waitUntil(15000) {
                     rule.onAllNodes(hasTestTag("project-picker") and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()

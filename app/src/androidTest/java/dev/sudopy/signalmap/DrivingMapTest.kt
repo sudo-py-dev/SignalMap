@@ -12,13 +12,29 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.core.view.descendants
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.sudopy.signalmap.check.CheckDetailsSheet
+import dev.sudopy.signalmap.data.Check
+import dev.sudopy.signalmap.data.CheckStore
+import dev.sudopy.signalmap.data.DEFAULT_PROJECT_ID
+import dev.sudopy.signalmap.data.GpsFix
+import dev.sudopy.signalmap.data.Result
+import dev.sudopy.signalmap.data.mapPoint
+import dev.sudopy.signalmap.home.RecenterMapButton
+import dev.sudopy.signalmap.map.MapLayer
+import dev.sudopy.signalmap.map.OfflineFieldMap
+import dev.sudopy.signalmap.map.nearbyRoads
+import dev.sudopy.signalmap.map.uniqueRoadProjection
+import dev.sudopy.signalmap.offline.PublishedMapRegions
+import dev.sudopy.signalmap.ui.LocalMapGlass
+import dev.sudopy.signalmap.ui.MapGlass
+import dev.sudopy.signalmap.ui.SignalMapTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -222,11 +238,11 @@ class DrivingMapTest {
                             onSavedPoint = { candidate.value = it }, onClearPick = { picked.value = null },
                         )
                         candidate.value?.let { point ->
-                            RemoveCheckDialog(point, onDismiss = { candidate.value = null }) {
+                            CheckDetailsSheet(point, canDelete = true, onDismiss = { candidate.value = null }, onDelete = {
                                 assertTrue(store.deleteCheck(point, DEFAULT_PROJECT_ID))
                                 pins.value = store.latestPins(10)
                                 candidate.value = null
-                            }
+                            })
                         }
                     }
                 }
@@ -254,10 +270,10 @@ class DrivingMapTest {
                 rule.runOnIdle { assertTrue(turns.count { it in 1.0..89.0 } >= 2) }
                 rule.waitUntil(5000) { glass.frame != null && glass.frame !== frame }
                 tapPin()
-                rule.onNodeWithText(context.getString(R.string.cancel)).performClick()
+                rule.onNodeWithContentDescription(context.getString(R.string.close)).performClick()
                 rule.runOnIdle { assertEquals(listOf(saved), store.latestPins(10)) }
                 tapPin()
-                rule.onNodeWithTag("confirm-remove").performClick()
+                rule.onNodeWithTag("delete-check").performClick()
                 rule.runOnIdle { assertTrue(store.load().isEmpty()) }
                 rule.onNodeWithTag("map-tiles-ready").performTouchInput { click(center) }
                 rule.waitUntil(5000) { picked.value != null }

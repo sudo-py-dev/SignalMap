@@ -7,13 +7,18 @@ import android.util.Log
 import android.view.ViewGroup
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.core.view.descendants
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.sudopy.signalmap.data.Check
+import dev.sudopy.signalmap.data.CheckStore
+import dev.sudopy.signalmap.data.Result
+import dev.sudopy.signalmap.data.mapPoint
+import dev.sudopy.signalmap.map.MapLabelStyle
+import dev.sudopy.signalmap.map.MapLayer
+import dev.sudopy.signalmap.map.MapNames
+import dev.sudopy.signalmap.offline.PublishedMapRegions
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -62,8 +67,6 @@ class LiveMapLabelScreenshotTest {
             rule.waitUntil(25_000) {
                 rule.onAllNodes(hasTestTag("map-tiles-ready")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
             }
-            val later = context.getString(R.string.location_later)
-            if (rule.onAllNodes(hasText(later)).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText(later).performClick()
             val map = AtomicReference<MapLibreMap>()
             scenario.onActivity { activity ->
                 (activity.window.decorView as ViewGroup).descendants.filterIsInstance<MapView>().first().getMapAsync { map.set(it) }

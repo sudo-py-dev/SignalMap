@@ -108,12 +108,12 @@ Standard phone and tablet screenshots must be JPEG or 24-bit PNG without alpha, 
 | Order | File stem | Actual screen to capture | English caption if used |
 | --- | --- | --- | --- |
 | 1 | `01-survey-map` | Map with several distinct recorded points in one project and OpenStreetMap attribution visible | See where each check happened |
-| 2 | `02-log-check` | Log check sheet showing Good, Weak, and No contact | Log a radio check |
+| 2 | `02-log-check` | Home map with the Good, Medium, Weak, and No contact buttons | Log a radio check |
 | 3 | `03-offline-maps` | Offline maps sheet showing a real supported area installed | Take your map offline |
 | 4 | `04-projects` | Project picker with two or three demo projects | Organize checks by project |
 | 5 | `05-survey-export` | PNG preview showing survey points, with optional coordinate and RSSI labels off | Share a survey image |
 
-Add localized screenshot alt text where Play Console offers the field. English drafts in order are “Map with pins for recorded radio checks,” “Log check sheet with Good, Weak, and No contact options,” “Offline maps list with a downloaded region,” “Project picker showing separate field surveys,” and “PNG export preview with recorded check points.”
+Add localized screenshot alt text where Play Console offers the field. English drafts in order are “Map with pins for recorded radio checks,” “Map with the Good, Medium, Weak, and No contact buttons,” “Offline maps list with a downloaded region,” “Project picker showing separate field surveys,” and “PNG export preview with recorded check points.”
 
 Capture English, Hebrew, and Arabic from the same build and sample data. Verify the RTL layout and text clipping. Use an isolated emulator or spare device with a clean profile. Import a synthetic SignalMap CSV created from the app's schema or log sample checks from emulator locations. Use generic project names such as Field Demo. Keep realistic spacing between pins. Remove personal locations, account notices, identifiers, and release/debug overlays from captures. Preserve map attribution in every asset showing OpenStreetMap. Check the final images in the Console preview at thumbnail size. [OpenStreetMap attribution guidelines](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines)
 
@@ -142,7 +142,7 @@ The user opens Offline maps, chooses a supported region, and starts a download. 
 
 ### Reviewer instructions draft
 
-Open SignalMap and tap **+** (**Log check**). Choose a result to save a check. To see a GPS pin, enable precise location while using the app and try where the phone can obtain an accurate fix. You can also save without location. Open **Offline maps**, select a listed region, and start the download while online. After installation, zoom into the region and turn off connectivity to verify the map remains available. In **More**, open **Map image** to preview the saved points or use **Export CSV** to create a test file.
+Open SignalMap and tap a result, such as **Good**, to save a check. To see a GPS pin, enable precise location while using the app and try where the phone can obtain an accurate fix. You can also save without location. Open **Offline maps**, select a listed region, and start the download while online. After installation, zoom into the region and turn off connectivity to verify the map remains available. In **More → Export**, open **Map image** to preview the saved points or **Spreadsheet** to create a test file.
 
 ### Privacy policy hosting
 

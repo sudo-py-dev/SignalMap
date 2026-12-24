@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Every other warning stops the build. -->
+<lint>
+    <!-- Dependabot looks for new versions, so a release elsewhere must not break this build. -->
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <issue id="OldTargetApi" severity="ignore" />
+    <!-- The numbers in these texts are fixed limits or part of the exported picture. Real counts use plurals. -->
+    <issue id="PluralsCandidate" severity="ignore" />
+    <!-- Hebrew is "he" in the language list and "iw" as a folder name. They are the same language. -->
+    <issue id="UnusedTranslation" severity="ignore" />
+    <!-- This check comes with the map library. The app uses the Log of Android. -->
+    <issue id="LogNotTimber" severity="ignore" />
+</lint>
