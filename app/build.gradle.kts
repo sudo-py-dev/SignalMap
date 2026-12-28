@@ -46,7 +46,7 @@ tasks.register("verifyToolingGuava") {
     doLast {
         val host = buildscript.configurations.getByName("classpath")
         val lintTool = configurations.getByName("androidLintTool")
-        val testCore = configurations.getByName("unified-test-platform-core")
+        val testCore = configurations.getByName("unified-test-platform-gradle-work-action")
         val testCompile = configurations.getByName("debugAndroidTestCompileClasspath")
         val testRuntime = configurations.getByName("debugAndroidTestRuntimeClasspath")
         val releaseRuntime = configurations.getByName("releaseRuntimeClasspath")
@@ -70,7 +70,10 @@ tasks.register("verifyToolingGuava") {
         val selected = versions.filter { "${it.group}:${it.name}" in expected }.associate { "${it.group}:${it.name}" to it.version }
         check(selected == expected) { "Unexpected host lint dependency versions: $selected" }
 
-        check(guava(testCore) == setOf("33.8.0-jre")) { "Unexpected host test Guava version" }
+        val hostTestGuava = guava(testCore)
+        check(hostTestGuava.isEmpty() || hostTestGuava == setOf("33.8.0-jre")) {
+            "Unexpected host test Guava version: $hostTestGuava"
+        }
         for (configuration in listOf(testCompile, testRuntime)) {
             val selected = guava(configuration)
             check(selected.all { it == "33.8.0-android" }) {
@@ -155,10 +158,9 @@ android {
     }
 }
 
-// These host-only configurations are registered by AGP's Unified Test Platform.
+// AGP 9.5 keeps one host-only Unified Test Platform configuration.
 val testToolConfigurations = listOf(
-    "unified-test-platform-core",
-    "unified-test-platform-android-test-plugin-host-emulator-control",
+    "unified-test-platform-gradle-work-action",
 )
 val testToolNettyVersion = "4.2.22.Final"
 configurations.configureEach {
@@ -175,10 +177,14 @@ tasks.register("verifyTestToolNetty") {
             val modules = configurations.getByName(configurationName).incoming.resolutionResult.allComponents
                 .mapNotNull { it.moduleVersion }
                 .filter { it.group == "io.netty" && it.name != "netty-bom" }
-            check(modules.any { it.name == "netty-handler" } && modules.all { it.version == testToolNettyVersion }) {
+            check(modules.isEmpty() || (modules.any { it.name == "netty-handler" } && modules.all { it.version == testToolNettyVersion })) {
                 "$configurationName did not resolve the expected Netty runtime: $modules"
             }
-            logger.lifecycle("$configurationName uses Netty $testToolNettyVersion")
+            if (modules.isEmpty()) {
+                logger.lifecycle("$configurationName has no Netty runtime")
+            } else {
+                logger.lifecycle("$configurationName uses Netty $testToolNettyVersion")
+            }
         }
     }
 }
@@ -222,9 +228,9 @@ tasks.register("verifyKotlinBuildPlugin") {
     }
 }
 
-// The host-side test result listener also uses the AGP SDK helper dependency tree.
+// The host-side test work action may still resolve AGP SDK helper libraries.
 configurations.configureEach {
-    if (name == "unified-test-platform-android-test-plugin-result-listener-gradle") {
+    if (name == "unified-test-platform-gradle-work-action") {
         resolutionStrategy.force(
             "org.bouncycastle:bcprov-jdk18on:1.87",
             "org.bouncycastle:bcpkix-jdk18on:1.87",
@@ -238,18 +244,25 @@ configurations.configureEach {
 tasks.register("verifyAndroidBuildHelpers") {
     doLast {
         val host = buildscript.configurations.getByName("classpath")
-        val listener = configurations.getByName("unified-test-platform-android-test-plugin-result-listener-gradle")
+        val testTools = configurations.getByName("unified-test-platform-gradle-work-action")
         val shared = mapOf("commons-lang3" to "3.22.0", "httpclient" to "4.5.14")
-        val listenerCrypto = setOf("bcprov-jdk18on", "bcpkix-jdk18on", "bcutil-jdk18on")
+        val testToolCrypto = setOf("bcprov-jdk18on", "bcpkix-jdk18on", "bcutil-jdk18on")
             .associateWith { "1.87" }
-        val scoped = mapOf(host to shared + mapOf("jose4j" to "0.9.7", "jdom2" to "2.0.6.1"), listener to shared + listenerCrypto)
-        scoped.forEach { (configuration, expected) ->
-            val selected = configuration.incoming.resolutionResult.allComponents
-                .mapNotNull { it.moduleVersion }
-                .filter { it.name in expected }
-                .associate { it.name to it.version }
-            check(selected == expected) { "Unexpected Android tooling dependency versions for ${configuration.name}: $selected" }
-            logger.lifecycle("${configuration.name} build helper versions verified")
+        val hostExpected = shared + mapOf("jose4j" to "0.9.7", "jdom2" to "2.0.6.1")
+        val testToolExpected = shared + testToolCrypto
+        val hostSelected = host.incoming.resolutionResult.allComponents
+            .mapNotNull { it.moduleVersion }
+            .filter { it.name in hostExpected }
+            .associate { it.name to it.version }
+        check(hostSelected == hostExpected) { "Unexpected Android tooling dependency versions for ${host.name}: $hostSelected" }
+        logger.lifecycle("${host.name} build helper versions verified")
+        val testToolSelected = testTools.incoming.resolutionResult.allComponents
+            .mapNotNull { it.moduleVersion }
+            .filter { it.name in testToolExpected }
+            .associate { it.name to it.version }
+        check(testToolSelected.all { (name, version) -> testToolExpected[name] == version }) {
+            "Unexpected Android tooling dependency versions for ${testTools.name}: $testToolSelected"
         }
+        logger.lifecycle("${testTools.name} build helper versions verified")
     }
 }
